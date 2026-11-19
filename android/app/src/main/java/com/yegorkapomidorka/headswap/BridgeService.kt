@@ -1420,6 +1420,7 @@ class BridgeService : Service() {
             core.micModeProvider = { aaPrefs.micMode }
             core.mushafWhileDriving = { com.yegorkapomidorka.headswap.prayer.QuranPrefs(this).mushafDriving }
             core.onCarMedia = { main.post { checkBtMedia("AA MEDIA START") } }
+            core.onFirstCarlifeStart = { main.post { scheduleQuranResume() } }
             core.huMicMemo = com.yegorkapomidorka.headswap.aa.HuMicMemo({ aaPrefs.huMicSilent }, { aaPrefs.huMicSilent = it })
             val audio = getSystemService(AudioManager::class.java)
             // HOG: мусхаф на экране машины (только на стоянке, решает core по скорости от ГУ)
@@ -1535,6 +1536,7 @@ class BridgeService : Service() {
         AppLog.i("сервис: сессия завершена ($reason)")
         if (session !== s) return
         recognizedPrint = null
+        quranResumeDone = false
         // HOG: сессии нет - процессор не держим (ожидание машины по Wi-Fi может идти часами)
         wakeLock?.let { if (it.isHeld) it.release() }
         btMediaHinted = false
@@ -1664,6 +1666,34 @@ class BridgeService : Service() {
         }
     }
 
+    /** HOG: Коран в этой сессии уже продолжали (или решили не продолжать). */
+    private var quranResumeDone = false
+
+    /** HOG: машина приняла экран - через несколько секунд продолжить Коран с места остановки (раз за сессию). */
+    private fun scheduleQuranResume() {
+        if (quranResumeDone) return
+        quranResumeDone = true
+        main.postDelayed({ resumeQuran() }, QURAN_RESUME_DELAY_MS)
+    }
+
+    private fun resumeQuran() {
+        if (session == null) return
+        val q = com.yegorkapomidorka.headswap.prayer.QuranPrefs(this)
+        if (!q.autoResume) return
+        if (com.yegorkapomidorka.headswap.prayer.PrayerPlayer.busy) {
+            AppLog.i("Коран: при подключении уже что-то звучит - не продолжаю", true)
+            return
+        }
+        if (q.lastKind == "HIFZ") {
+            val page = com.yegorkapomidorka.headswap.prayer.HifzPrefs(this).page
+            AppLog.i("Коран: при подключении продолжаю план заучивания со страницы $page", true)
+            com.yegorkapomidorka.headswap.prayer.PrayerPlayer.hifz(this, page)
+        } else if (q.lastSurah in 1..com.yegorkapomidorka.headswap.quran.Quran.SURAHS) {
+            AppLog.i("Коран: при подключении продолжаю суру ${q.lastSurah} с ${q.lastPosMs / 1000} с", true)
+            com.yegorkapomidorka.headswap.prayer.PrayerPlayer.quran(this, q.lastSurah, q.lastPosMs)
+        }
+    }
+
     override fun onDestroy() {
         try {
             unregisterReceiver(detachReceiver)
@@ -1732,6 +1762,8 @@ class BridgeService : Service() {
         private const val MIC_NOTIF_ID = 7
         private const val BT_MEDIA_NOTIF_ID = 8
         private const val CAR_NOTIF_ID = 9
+        /** Пауза после START машины: AA успевает поднять звук, ГУ - переключиться на CarLife. */
+        private const val QURAN_RESUME_DELAY_MS = 6_000L
 
         /** Сервис идёт с типом microphone: микрофон телефона в фоне не глушится. */
         @Volatile var micTyped = false

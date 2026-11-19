@@ -667,8 +667,10 @@ class AaBridgeCore(
             log("BRIDGE CarLife START после PAUSE: отложенный TTS STOP шлю сразу", true)
             stopAudio(CarlifeAudio.CH_TTS)
         }
+        val firstStart = !carlifeStarted
         carlifeStarted = true
         carlifePaused = false
+        if (firstStart) onFirstCarlifeStart()
         if (warm) log("BRIDGE CarLife START без PAUSE: звук не трогаю, INIT не повторяю", true)
         else resetAudio()                      // новый START: MEDIA/TTS init заново на первом пакете
         if (desktopSurfaceEnabled) {
@@ -1858,6 +1860,8 @@ class AaBridgeCore(
     @Volatile var mushafWhileDriving: () -> Boolean = { false }
     /** HOG: звук AA пошёл в машину через CarLife (MEDIA START); ставит BridgeService. */
     @Volatile var onCarMedia: () -> Unit = {}
+    /** HOG: первый CarLife START сессии (экран и звук машины готовы); ставит BridgeService. */
+    @Volatile var onFirstCarlifeStart: () -> Unit = {}
     @Volatile private var mushafParkedSince = NEVER
     /**
      * HOG (батарея): GPS телефона включается, только пока он нужен мусхафу - показан, ждёт возврата или его просили

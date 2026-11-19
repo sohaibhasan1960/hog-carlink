@@ -29,6 +29,16 @@ class QuranPrefs(ctx: Context) {
         get() = sp.getBoolean("mushafDriving", true)
         set(v) = sp.edit().putBoolean("mushafDriving", v).apply()
 
+    /** HOG: при подключении к машине продолжить Коран с места остановки (сура или страница плана заучивания). */
+    var autoResume: Boolean
+        get() = sp.getBoolean("autoResume", true)
+        set(v) = sp.edit().putBoolean("autoResume", v).apply()
+
+    /** Что звучало последним: «QURAN» (сура) или «HIFZ» (план заучивания) - откуда продолжать. */
+    var lastKind: String
+        get() = sp.getString("lastKind", "QURAN") ?: "QURAN"
+        set(v) = sp.edit().putString("lastKind", v).apply()
+
     /** После суры - следующая. */
     var continuous: Boolean
         get() = sp.getBoolean("continuous", true)

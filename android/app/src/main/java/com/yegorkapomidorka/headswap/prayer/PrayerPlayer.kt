@@ -133,6 +133,7 @@ class PrayerPlayer : Service() {
         }
         stopSound()
         current = what
+        busy = true
         if (what == What.BOOK) book = AudioBook.Library(this).book(intent.getStringExtra(EXTRA_BOOK) ?: "")
         title = if (what == What.QURAN) quranTitle(surah) else titleFor(what, prayer)
         startForeground(NOTIF_ID, notification(title, text ?: ""), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -247,6 +248,7 @@ class PrayerPlayer : Service() {
         }
         val prefs = QuranPrefs(this)
         prefs.lastSurah = surah
+        prefs.lastKind = "QURAN"
         val url = prefs.reciter.url(surah)
         val mp = MediaPlayer()
         player = mp
@@ -463,6 +465,7 @@ class PrayerPlayer : Service() {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     /** [showOnCar] - новый запуск плана (не листание): мусхаф сам выходит на экран машины. */
     private fun playHifz(page0: Int, showOnCar: Boolean = false) {
+        QuranPrefs(this).lastKind = "HIFZ"
         surahNow = 0
         startProgress()
         val prefs = HifzPrefs(this)
@@ -1265,6 +1268,7 @@ class PrayerPlayer : Service() {
         AppLog.i("намаз: звук остановлен: $why")
         stopSound()
         current = null
+        busy = false
         PrayerSession.stopped(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -1326,6 +1330,10 @@ class PrayerPlayer : Service() {
          * поля ниже - прежние имена поверх снимка (пишет только сервис на главной нити, поэтому copy без гонок).
          */
         @Volatile var now: NowPlaying = NowPlaying.NONE
+            private set
+
+        /** Что-то звучит (азан, азкары, Коран...): автопродолжение Корана при подключении его не перебивает. */
+        @Volatile var busy = false
             private set
 
         /** Сура загружена (играет или на паузе): кнопки машины управляют ею, а не азкарами. */

@@ -108,4 +108,6 @@
     <string name="mf_resume">Continue</string>
     <string name="hf_open_mushaf">Open the mushaf: page %d</string>
     <string name="hf_plan_sum">Repeat %1$s · %2$d page(s) per session. Set the repeat and listen from the mushaf itself.</string>
+    <string name="qr_auto_resume">Resume on car connect</string>
+    <string name="qr_auto_resume_sub">Plays the Quran from where you stopped as soon as the car connects</string>
 </resources>

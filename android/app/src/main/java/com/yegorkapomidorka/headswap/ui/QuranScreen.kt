@@ -102,6 +102,10 @@ class QuranScreen(host: MainActivity) : Screen(host) {
             buildHifz()
         }, lp(MATCH, WRAP))
         hifzBox.addView(valueRow(c.getString(R.string.hf_voice), voiceName(hifz.voice)) { pickVoice() }, lp(MATCH, WRAP))
+        // HOG: продолжать Коран сам при подключении к машине
+        hifzBox.addView(ToggleRow(c, c.getString(R.string.qr_auto_resume), c.getString(R.string.qr_auto_resume_sub), QuranPrefs(c).autoResume) {
+            QuranPrefs(c).autoResume = it
+        }.view, lp(MATCH, WRAP))
         hifzBox.addView(ToggleRow(c, c.getString(R.string.hf_trim), c.getString(R.string.hf_trim_sub), hifz.trimPauses) {
             hifz.trimPauses = it
             // играет - сразу, тем же действием, что и скорость

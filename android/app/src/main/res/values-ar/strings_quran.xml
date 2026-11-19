@@ -108,4 +108,6 @@
     <string name="mf_resume">متابعة</string>
     <string name="hf_open_mushaf">افتح المصحف: الصفحة %d</string>
     <string name="hf_plan_sum">التكرار %1$s · %2$d صفحة في كل جلسة. اضبط التكرار واستمع من المصحف نفسه.</string>
+    <string name="qr_auto_resume">التشغيل التلقائي عند الاتصال</string>
+    <string name="qr_auto_resume_sub">يُكمل القرآن من آخر موضع توقفتَ عنده بمجرد اتصال السيارة</string>
 </resources>

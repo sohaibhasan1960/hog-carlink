@@ -108,4 +108,6 @@
     <string name="mf_resume">Продолжить</string>
     <string name="hf_open_mushaf">Открыть мусхаф: страница %d</string>
     <string name="hf_plan_sum">Повтор %1$s · страниц за раз: %2$d. Повтор и прослушивание - в самом мусхафе.</string>
+    <string name="qr_auto_resume">Продолжать при подключении</string>
+    <string name="qr_auto_resume_sub">Коран продолжится с места остановки, как только подключится машина</string>
 </resources>
