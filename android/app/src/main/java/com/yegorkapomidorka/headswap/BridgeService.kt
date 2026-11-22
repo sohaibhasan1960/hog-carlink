@@ -101,6 +101,7 @@ class BridgeService : Service() {
 
     private val main = Handler(Looper.getMainLooper())
     private var session: CarLifeSession? = null
+    private var carbitProbe: com.yegorkapomidorka.headswap.link.carbit.CarbitProbe? = null
     private var host: BridgeHost? = null
     private var stopRequested = false
 
@@ -497,6 +498,25 @@ class BridgeService : Service() {
             return
         }
         AppLog.i("сервис: аксессуар открыт: ${MainActivity.describe(acc)}")
+        if (com.yegorkapomidorka.headswap.link.carbit.CarbitProbe.isCarbit(acc.manufacturer)) {
+            // HOG: ГУ Carbit (Bestune) говорит ADB, а не CarLife - пока только диагностика, сессию не начинаем
+            if (carbitProbe != null) {
+                pfd.close()
+                return
+            }
+            val probe = com.yegorkapomidorka.headswap.link.carbit.CarbitProbe(pfd, MainActivity.describe(acc))
+            carbitProbe = probe
+            CarLifeState.status = "Carbit: диагностика"
+            Thread({
+                probe.run()
+                main.post {
+                    if (carbitProbe === probe) carbitProbe = null
+                    CarLifeState.status = "Carbit: диагностика окончена"
+                    failStart()
+                }
+            }, "carbit-probe").start()
+            return
+        }
         if (wifiBMode || pendingTcp6 != null) {
             // кабель побеждает воздух: ожидание машины по Wi-Fi отменяем; после USB-сессии возобновим, только если
             // машина рядом по Bluetooth и кабеля нет (usbToAir)
@@ -1721,6 +1741,8 @@ class BridgeService : Service() {
         }
         stopRequested = true
         alive = false
+        carbitProbe?.cancel()
+        carbitProbe = null
         com.yegorkapomidorka.headswap.aa.PhoneSpeed.stop()
         autoMode = false
         cancelAutoOff()

@@ -4,4 +4,6 @@
     <usb-accessory
         manufacturer="Baidu"
         model="CarLife" />
+    <!-- HOG: ГУ Carbit / EasyConnection (Bestune), пока только диагностика link/carbit/CarbitProbe -->
+    <usb-accessory manufacturer="Carbit" />
 </resources>
