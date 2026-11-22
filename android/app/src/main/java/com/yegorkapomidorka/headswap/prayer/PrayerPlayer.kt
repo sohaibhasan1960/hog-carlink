@@ -143,9 +143,9 @@ class PrayerPlayer : Service() {
             What.ADHAN, What.TEST_ADHAN -> playAdhan()
             What.IQAMA -> iqamaWhenQuiet(++iqamaGen, 0L)
             What.DHIKR -> playShortDhikr(text ?: "")
-            What.QURAN -> playQuran(surah, intent.getLongExtra(EXTRA_POS, 0L), showOnCar = true)
+            What.QURAN -> playQuran(surah, intent.getLongExtra(EXTRA_POS, 0L), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true))
             What.BOOK -> playBook(intent.getLongExtra(EXTRA_POS, -1L))
-            What.HIFZ -> playHifz(intent.getIntExtra(EXTRA_PAGE, HifzPrefs(this).page), showOnCar = true)
+            What.HIFZ -> playHifz(intent.getIntExtra(EXTRA_PAGE, HifzPrefs(this).page), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true))
             What.MORNING, What.EVENING -> {
                 // своя запись азкаров (файл с телефона) вместо синтеза речи
                 val file = PrayerPrefs(this).adhkarUri(what == What.MORNING)
@@ -1390,10 +1390,13 @@ class PrayerPlayer : Service() {
         const val EXTRA_POS = "pos"
         const val EXTRA_BOOK = "book"
         const val EXTRA_PAGE = "page"
+        /** false - только звук, мусхаф на экран машины сам не выходит (автопродолжение при подключении). */
+        const val EXTRA_SHOW = "showOnCar"
 
         /** План заучивания: страница [page] мусхафа (повторы и число страниц - из [HifzPrefs]). */
-        fun hifz(ctx: Context, page: Int) {
+        fun hifz(ctx: Context, page: Int, showOnCar: Boolean = true) {
             val i = Intent(ctx, PrayerPlayer::class.java).putExtra(EXTRA_WHAT, What.HIFZ.name).putExtra(EXTRA_PAGE, page)
+                .putExtra(EXTRA_SHOW, showOnCar)
             try {
                 ctx.startForegroundService(i)
             } catch (e: Exception) {
@@ -1421,8 +1424,9 @@ class PrayerPlayer : Service() {
         }
 
         /** Сура [surah] с позиции [posMs] (0 - с начала). */
-        fun quran(ctx: Context, surah: Int, posMs: Long = 0) {
+        fun quran(ctx: Context, surah: Int, posMs: Long = 0, showOnCar: Boolean = true) {
             val i = Intent(ctx, PrayerPlayer::class.java).putExtra(EXTRA_WHAT, What.QURAN.name).putExtra(EXTRA_SURAH, surah).putExtra(EXTRA_POS, posMs)
+                .putExtra(EXTRA_SHOW, showOnCar)
             try {
                 ctx.startForegroundService(i)
             } catch (e: Exception) {

@@ -160,6 +160,8 @@ class BridgeService : Service() {
     private var carBtNear = false
     /** HOG CarLink: повторы запроса сети машины в этом ожидании ([CarNetPolicy.retryDelayMs]). */
     private var carNetRetries = 0
+    /** HOG: сколько раз за это ожидание переключались на другую сохранённую машину (CarWifi.rotate). */
+    private var carNetRotations = 0
     private var carNetKickAt = 0L
     /** HOG CarLink: когда ушёл последний запрос сети машины и звали ли уже экран «Подключаюсь» в это появление машины. */
     private var carNetRequestedAt = 0L
@@ -548,6 +550,7 @@ class BridgeService : Service() {
         waitSince = SystemClock.elapsedRealtime()
         carBtNear = false
         carNetRetries = 0
+        carNetRotations = 0
         p2pThisWait = false
         carSkipLogged = false
         btAcceptsThisWait = 0
@@ -593,6 +596,10 @@ class BridgeService : Service() {
 
     private fun requestCarNet() {
         val w = CarWifi(this)
+        // HOG: несколько машин - просим ту, чья сеть видна сейчас (SSID в лог не пишем)
+        if (w.count > 1 && w.preferVisible(com.yegorkapomidorka.headswap.link.car.WifiScan.nearby(this).map { it.ssid }.toSet())) {
+            WLog.ev(WLog.LINK, "car-wifi-switch", "why" to "visible", "saved" to w.count)
+        }
         val ssid = w.ssid ?: return
         val ok = CarNetPolicy.shouldRequest(
             carWifiSet = w.isSet,
@@ -618,6 +625,7 @@ class BridgeService : Service() {
      */
     private fun kickCarNet(why: String) {
         carNetRetries = 0
+        carNetRotations = 0
         if (why != "foreground") carNetFgAsked = false
         if (!CarWifi(this).isSet || wifiDirectCar || sixReady || session != null) return
         val now = SystemClock.elapsedRealtime()
@@ -671,6 +679,7 @@ class BridgeService : Service() {
     private fun onCarNetAvailable(@Suppress("UNUSED_PARAMETER") network: Network) {
         markCarSeen()
         carNetRetries = 0
+        carNetRotations = 0
         restartForCarNet()
     }
 
@@ -690,6 +699,16 @@ class BridgeService : Service() {
     private fun onCarNetUnavailable(reason: String) {
         if (wifiDirectCar) return
         maybeAskForeground()
+        // HOG: сеть текущей машины не нашлась (не мгновенный отказ из фона) - пробуем следующую сохранённую, по разу за ожидание
+        val w = CarWifi(this)
+        val instant = SystemClock.elapsedRealtime() - carNetRequestedAt < CAR_NET_INSTANT_MS
+        if (!instant && carNetRotations < w.count - 1 && wifiBMode && linkWaiting && !stopRequested && session == null && !sixReady && w.rotate()) {
+            carNetRotations++
+            WLog.ev(WLog.LINK, "car-wifi-switch", "why" to "unavailable", "n" to carNetRotations, "saved" to w.count)
+            main.removeCallbacks(carNetTick)
+            main.postDelayed(carNetTick, 1_000L)
+            return
+        }
         val retry = CarNetPolicy.retryDelayMs(carNetRetries, reason)
         if (retry != null && wifiBMode && linkWaiting && !stopRequested && session == null && !sixReady) {
             carNetRetries++
@@ -1687,10 +1706,11 @@ class BridgeService : Service() {
         if (q.lastKind == "HIFZ") {
             val page = com.yegorkapomidorka.headswap.prayer.HifzPrefs(this).page
             AppLog.i("Коран: при подключении продолжаю план заучивания со страницы $page", true)
-            com.yegorkapomidorka.headswap.prayer.PrayerPlayer.hifz(this, page)
+            // только звук: мусхаф сам на экран не выходит, иначе прячет карту в начале поездки (лог 2026-11-22)
+            com.yegorkapomidorka.headswap.prayer.PrayerPlayer.hifz(this, page, showOnCar = false)
         } else if (q.lastSurah in 1..com.yegorkapomidorka.headswap.quran.Quran.SURAHS) {
             AppLog.i("Коран: при подключении продолжаю суру ${q.lastSurah} с ${q.lastPosMs / 1000} с", true)
-            com.yegorkapomidorka.headswap.prayer.PrayerPlayer.quran(this, q.lastSurah, q.lastPosMs)
+            com.yegorkapomidorka.headswap.prayer.PrayerPlayer.quran(this, q.lastSurah, q.lastPosMs, showOnCar = false)
         }
     }
 
