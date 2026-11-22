@@ -181,6 +181,13 @@ class CarLogicTest {
         assertFalse(CarNetPolicy.shouldRelease(CarNetEvent.SESSION_END))
     }
 
+    @Test
+    fun pendingCarNetCancelledWhenWirelessSessionCameOverAnotherLan() {
+        assertTrue(CarNetPolicy.releaseOnSessionStart(wireless = true, requesting = true))      // 21:43: Wi-Fi дома
+        assertFalse(CarNetPolicy.releaseOnSessionStart(wireless = true, requesting = false))    // сессия по сети машины
+        assertFalse(CarNetPolicy.releaseOnSessionStart(wireless = false, requesting = true))    // USB: USB_WINS
+    }
+
     /** Все условия выполнены; тесты по одному ломают по условию. */
     private fun btHint(
         waiting: Boolean = true,

@@ -136,6 +136,14 @@ object CarNetPolicy {
     fun retryDelayMs(attempt: Int, reason: String): Long? =
         if (reason.startsWith("error:") || attempt >= CAR_NET_RETRY_MAX) null else CAR_NET_RETRY_MS
 
+    /**
+     * HOG CarLink: сессия началась, а запрос сети машины ещё висит ([requesting], сеть не выдана) - значит ГУ пришла по
+     * другой сети (лог 2026-11-22 21:43: Wi-Fi дома, ГУ в той же сети). Запрос снимаем: иначе телефон уходит в сеть
+     * машины и рвёт только что поднятую сессию (через 0,36 с), а новая поднимается лишь через 1,5 мин.
+     * Сеть уже выдана (AVAILABLE) - сессия идёт по ней, её держим. USB снимает запрос сам (USB_WINS).
+     */
+    fun releaseOnSessionStart(wireless: Boolean, requesting: Boolean): Boolean = wireless && requesting
+
     fun shouldRelease(event: CarNetEvent): Boolean = when (event) {
         CarNetEvent.AUTO_OFF, CarNetEvent.STOP, CarNetEvent.USB_WINS, CarNetEvent.DESTROY -> true
         CarNetEvent.SESSION_START, CarNetEvent.SESSION_END -> false

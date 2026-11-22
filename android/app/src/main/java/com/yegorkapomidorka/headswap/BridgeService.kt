@@ -1081,6 +1081,14 @@ class BridgeService : Service() {
         usbToAirPending = false
         getSystemService(NotificationManager::class.java).cancel(USB_TO_AIR_NOTIF_ID)
         main.removeCallbacks(carNetTick)      // сессия идёт: новых запросов сети машины нет (сам запрос держим, CarNetEvent.SESSION_START)
+        // HOG: ГУ пришла по другой сети, пока запрос сети машины висел - снять его, чтобы телефон не ушёл из этой сети
+        if (CarNetPolicy.releaseOnSessionStart(
+                wireless = transport.caps.kind == TransportCaps.TCP6.kind,
+                requesting = carNetImpl?.state == CarNetState.REQUESTING,
+            )) {
+            WLog.ev(WLog.LINK, "car-net-cancel", "why" to "session-other-lan")
+            carNetImpl?.release("session-other-lan")
+        }
         cancelBtHint()
         CarLifeState.accessory = transport.label
         CarLifeState.wirelessSession = transport.caps.kind == TransportCaps.TCP6.kind
