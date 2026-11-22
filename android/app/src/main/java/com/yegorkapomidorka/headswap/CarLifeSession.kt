@@ -89,6 +89,10 @@ class CarLifeSession(
     /** Транспорт сессии: usb-aoa, tcp-debug или tcp6. */
     val transportKind: String get() = transport.caps.kind
 
+    /** HOG: описание транспорта (для USB - аксессуар) и дошло ли до видео - для автоотчёта о новой машине. */
+    val transportLabel: String get() = transport.label
+    val everStarted: Boolean get() = carlifeStarted
+
     /** Воздух (6 сокетов): своя лесенка битрейта, PAUSE-keepalive чаще, WL-строки видео. USB и tcp-debug - как было. */
     private val air = transport.caps == TransportCaps.TCP6
     private val bitrateProfile = if (air) BitrateProfile.WIFI else BitrateProfile.USB

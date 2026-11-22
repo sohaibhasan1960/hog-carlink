@@ -56,6 +56,49 @@ object AutoReport {
 
     fun pending(ctx: Context): String? = sp(ctx).getString(K_PENDING, null)?.takeIf { it.isNotBlank() }
 
+    // ---------------- HOG: неудачная связь с новой машиной ----------------
+
+    private const val K_CARS_OK = "cars_ok"            // ГУ, с которыми уже было видео: о них не сообщаем
+    private const val K_CARS_SENT = "cars_reported"    // "ключ|версия": об этой ГУ в этой версии уже сообщили
+    private const val MAX_KEYS = 30
+
+    /** С этой ГУ дошло до видео: её неудачные попытки больше не отчёт о «новой машине». */
+    fun markCarOk(ctx: Context, key: String) {
+        val p = sp(ctx)
+        val set = p.getStringSet(K_CARS_OK, emptySet())!!
+        if (key in set) return
+        p.edit().putStringSet(K_CARS_OK, capped(set + key)).apply()
+    }
+
+    /**
+     * Связь с ГУ не дошла до видео (или ГУ не CarLife, как Carbit): отчёт с журналом владельцу - один раз на ГУ и версию
+     * приложения, только если с этой ГУ видео ещё не было. Согласие есть - уходит сразу (нет сети - при следующем
+     * открытии приложения), согласия ещё не спрашивали - спросит MainActivity при открытии.
+     */
+    fun linkFailed(ctx: Context, key: String, reason: String) {
+        val p = sp(ctx)
+        if (consent(ctx) == Consent.NO) return
+        val ver = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
+        val tag = "$key|$ver"
+        val sent = p.getStringSet(K_CARS_SENT, emptySet())!!
+        if (!shouldReportLink(key, tag, p.getStringSet(K_CARS_OK, emptySet())!!, sent)) return
+        p.edit().putStringSet(K_CARS_SENT, capped(sent + tag)).apply()
+        markPending(ctx, "LINK-FAIL $reason", AppLog.file)
+        AppLog.i("автоотчёт: связь с новой ГУ не удалась ($reason)", true)
+        if (consent(ctx) == Consent.YES) sendInBackground(ctx.applicationContext)
+    }
+
+    /** Чистая проверка (под тестом): с ГУ ещё не было видео и в этой версии о ней не сообщали. */
+    fun shouldReportLink(key: String, tag: String, ok: Set<String>, sent: Set<String>): Boolean = key !in ok && tag !in sent
+
+    private val ACC = Regex("""manufacturer="([^"]*)" model="([^"]*)"""")
+
+    /** Ключ ГУ: для USB - производитель/модель аксессуара (без серийника), иначе вид транспорта. Чистая, под тестом. */
+    fun carKey(label: String, kind: String): String =
+        ACC.find(label)?.let { "usb:${it.groupValues[1]}/${it.groupValues[2]}" } ?: kind
+
+    private fun capped(s: Set<String>): Set<String> = if (s.size <= MAX_KEYS) s else s.toList().takeLast(MAX_KEYS).toSet()
+
     /** Лимит в сутки: day - номер суток, count - сколько уже ушло в эти сутки. */
     fun allowed(day: Long, sentDay: Long, sentCount: Int): Boolean = day != sentDay || sentCount < DAY_LIMIT
 

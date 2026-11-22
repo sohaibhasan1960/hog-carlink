@@ -504,7 +504,8 @@ class BridgeService : Service() {
                 pfd.close()
                 return
             }
-            val probe = com.yegorkapomidorka.headswap.link.carbit.CarbitProbe(pfd, MainActivity.describe(acc))
+            val label = MainActivity.describe(acc)
+            val probe = com.yegorkapomidorka.headswap.link.carbit.CarbitProbe(pfd, label)
             carbitProbe = probe
             CarLifeState.status = "Carbit: диагностика"
             Thread({
@@ -512,6 +513,9 @@ class BridgeService : Service() {
                 main.post {
                     if (carbitProbe === probe) carbitProbe = null
                     CarLifeState.status = "Carbit: диагностика окончена"
+                    com.yegorkapomidorka.headswap.support.AutoReport.linkFailed(
+                        this, com.yegorkapomidorka.headswap.support.AutoReport.carKey(label, TransportCaps.USB_AOA.kind),
+                        "carbit: ГУ говорит ADB, не CarLife - журнал пробы")
                     failStart()
                 }
             }, "carbit-probe").start()
@@ -1574,6 +1578,10 @@ class BridgeService : Service() {
     private fun onSessionClosed(s: CarLifeSession, reason: String) {
         AppLog.i("сервис: сессия завершена ($reason)")
         if (session !== s) return
+        // HOG: с новой ГУ не дошло до видео - отчёт владельцу (один раз на ГУ и версию, с согласия)
+        val carKey = com.yegorkapomidorka.headswap.support.AutoReport.carKey(s.transportLabel, s.transportKind)
+        if (s.everStarted) com.yegorkapomidorka.headswap.support.AutoReport.markCarOk(this, carKey)
+        else if (!stopRequested) com.yegorkapomidorka.headswap.support.AutoReport.linkFailed(this, carKey, "${s.transportKind}: $reason")
         recognizedPrint = null
         quranResumeDone = false
         // HOG: сессии нет - процессор не держим (ожидание машины по Wi-Fi может идти часами)
