@@ -145,7 +145,15 @@ class BridgeService : Service() {
     private var usbToAirPending = false
     private val usbToAirTick = Runnable { usbToAir() }
     private val autoOff = AutoOffDebounce(AUTO_OFF_DEBOUNCE_MS) { SystemClock.elapsedRealtime() }
-    private val autoOffTick = Runnable { if (autoOff.fire()) applyAutoOff() }
+    /** HOG: срок ещё не наступил (тик пришёл раньше часов debounce) - не теряем отбой, а ждём ещё (лог 2026-11-25 11:14). */
+    private val autoOffTick: Runnable = object : Runnable {
+        override fun run() {
+            when {
+                autoOff.fire() -> applyAutoOff()
+                autoOff.pending -> main.postDelayed(this, AUTO_OFF_RECHECK_MS)
+            }
+        }
+    }
     /** Подсказка «подключи телефон к Wi-Fi машины» уже показана (один раз на заход авторежима). */
     private var hintShown = false
     private val hintTick = Runnable { showWifiHint() }
@@ -1055,10 +1063,22 @@ class BridgeService : Service() {
                         // (порт занят и т.п.) сюда не попадает: иначе цикл раз в 1,5 с
                         val timedOut = SystemClock.elapsedRealtime() - waitStart >= waitMs
                         if (beacon != null && wifiBMode && autoMode && !stopRequested && session == null && timedOut) {
-                            WLog.ev(WLog.LINK, "rearm", "after" to "timeout-auto")
-                            main.postDelayed({
-                                if (wifiBMode && autoMode && !stopRequested && session == null && !linkWaiting) startWifiB()
-                            }, WIFI_B_REARM_MS)
+                            // HOG: новый круг - только если машина правда рядом по Bluetooth. Отбой мог потеряться
+                            // (2026-11-25: машина ушла в 11:14, ожидание шло кругами по 10 мин 5 часов, с запросом сети
+                            // машины каждый круг - расход батареи)
+                            CarBtState.check(this, CarProfile(this).btMac) { near ->
+                                if (!(wifiBMode && autoMode && !stopRequested && session == null && !linkWaiting)) return@check
+                                if (near) {
+                                    WLog.ev(WLog.LINK, "rearm", "after" to "timeout-auto")
+                                    main.postDelayed({
+                                        if (wifiBMode && autoMode && !stopRequested && session == null && !linkWaiting) startWifiB()
+                                    }, WIFI_B_REARM_MS)
+                                } else {
+                                    WLog.ev(WLog.TRIGGER, "auto-off", "why" to "timeout-no-bt")
+                                    cancelAutoOff()
+                                    applyAutoOff()
+                                }
+                            }
                             return@post
                         }
                         if (beacon != null && wifiBMode) {
@@ -1916,6 +1936,7 @@ class BridgeService : Service() {
         private const val WIFI_B_REARM_MS = 1_500L
         /** Авторежим: сколько ждать нового ACL_CONNECTED после ACL_DISCONNECTED, прежде чем гасить ожидание. */
         private const val AUTO_OFF_DEBOUNCE_MS = 10_000L
+        private const val AUTO_OFF_RECHECK_MS = 1_000L
         /** Авторежим: через сколько ожидания без 6/6 показать подсказку про Wi-Fi. */
         private const val AUTO_HINT_MS = 30_000L
     }
