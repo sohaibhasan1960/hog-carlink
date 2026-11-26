@@ -632,6 +632,7 @@ class AaBridgeCore(
         huVwCns2Delphi = false                 // STATISTIC_INFO придёт заново в этой сессии
         huIdleVideoHeartbeat = false           // STATISTIC_INFO придёт заново в этой сессии
         vrReply = false
+        oneFingerZoom.reset()
         touchDecimator.reset()
         touchDecimationLogged = 1
         touchPacer.reset()
@@ -1137,7 +1138,19 @@ class AaBridgeCore(
             touchDecimationLogged = every
             log("BRIDGE тач: прореживание MOVE ${if (every > 1) "×$every" else "выкл"} (настройка)", true)
         }
-        touchDecimator.onTouch(action, x, y, px, py, every)
+        if (desktopInputEnabled) {
+            touchDecimator.onTouch(action, x, y, px, py, every)
+            return
+        }
+        // HOG: AA - двойное касание с протяжкой = щипок (масштаб карты на ГУ с одним пальцем)
+        val before = oneFingerZoom.pinches
+        oneFingerZoom.onTouch(action, x, y, px, py, clockMs())
+        if (oneFingerZoom.pinches != before) log("BRIDGE тач: масштаб одним пальцем, щипок #${oneFingerZoom.pinches}", true)
+    }
+
+    /** HOG: двойное касание + протяжка одним пальцем -> щипок двумя пальцами (см. [OneFingerZoom]). */
+    private val oneFingerZoom = OneFingerZoom({ videoMode.outW }) { a, x, y, px, py ->
+        touchDecimator.onTouch(a, x, y, px, py, touchDecimationProvider().every)
     }
 
     /** Выход прореживателя: на Delphi через пейсер пачек, на остальных ГУ сразу в AA. */
