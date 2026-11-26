@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aa_srv_channel">Сервер Android Auto</string>
+    <string name="aa_srv_title">Сервер ГУ Android Auto остановлен</string>
+    <string name="aa_srv_text">Телефон остановил его в фоне. Нажмите, затем в настройках Android Auto откройте ⋮ и выберите «Запустить сервер ГУ».</string>
+    <string name="aa_srv_action">Запустить сервер</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HOG: the Android Auto head unit server was stopped by the phone -->
+    <string name="aa_srv_channel">Android Auto server</string>
+    <string name="aa_srv_title">Android Auto head unit server is stopped</string>
+    <string name="aa_srv_text">The phone stopped it in the background. Tap, then in Android Auto settings open ⋮ and choose «Start head unit server».</string>
+    <string name="aa_srv_action">Start the server</string>
+</resources>

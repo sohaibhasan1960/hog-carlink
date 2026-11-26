@@ -1875,6 +1875,13 @@ class AaBridgeCore(
     @Volatile var onCarMedia: () -> Unit = {}
     /** HOG: первый CarLife START сессии (экран и звук машины готовы); ставит BridgeService. */
     @Volatile var onFirstCarlifeStart: () -> Unit = {}
+
+    /**
+     * HOG: сервер ГУ Android Auto не отвечает дольше порога подсказки (true) или снова принял сессию (false). Сервер живёт
+     * в процессе gearhead:car, его убивают iAware SmartClean, нехватка памяти и обновление AA (exit-info 2026-11-26).
+     * Зовётся с нити коннектора.
+     */
+    @Volatile var onServerDown: (Boolean) -> Unit = {}
     @Volatile private var mushafParkedSince = NEVER
     /**
      * HOG (батарея): GPS телефона включается, только пока он нужен мусхафу - показан, ждёт возврата или его просили
@@ -3569,6 +3576,7 @@ class AaConnector(
 
     private fun connectLoop() {
         var unavailableLogged = false
+        var serverDownShown = false          // HOG: уведомление «сервер ГУ остановлен» на телефоне уже показано
         // решение о звуке зависит от FEATURE_CONFIG ГУ (BT-режим): ждём его до 2.5 с перед первым подключением
         if (core.usbAudioEnabled && core.expectFeatureConfig) {
             var waited = 0
@@ -3600,6 +3608,10 @@ class AaConnector(
                 // пассивная диагностика для главного экрана: сессия установилась - сервер жив, прежние отказы не в счёт
                 if (s.established) {
                     if (!establishedNoted) failures.onEstablished()
+                    if (serverDownShown) {
+                        serverDownShown = false
+                        core.onServerDown(false)
+                    }
                     establishedNoted = true
                 } else if (s.connected) {
                     failures.onTcpAccepted()
@@ -3628,7 +3640,13 @@ class AaConnector(
                 else -> failures.reset()
             }
             // на ГУ «Запустите сервер ГУ» только когда он правда не отвечает; короткий отказ после ByeBye - «Подключаю»
-            if (failures.needsStart()) core.showStatus(AaBridgeCore.TEXT_START_SERVER)
+            if (failures.needsStart()) {
+                core.showStatus(AaBridgeCore.TEXT_START_SERVER)
+                if (!serverDownShown) {              // HOG: и на телефоне - уведомление с кнопкой в настройки AA
+                    serverDownShown = true
+                    core.onServerDown(true)
+                }
+            }
             if (!s.connected) {
                 if (!unavailableLogged) {
                     log("BRIDGE сервер ГУ Android Auto недоступен (connection refused), повторяю каждые ${retryMs / 1000.0} с", true)

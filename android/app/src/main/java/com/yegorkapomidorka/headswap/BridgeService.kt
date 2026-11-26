@@ -5,6 +5,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
+import android.graphics.drawable.Icon
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -1472,6 +1474,7 @@ class BridgeService : Service() {
             core.mushafWhileDriving = { com.yegorkapomidorka.headswap.prayer.QuranPrefs(this).mushafDriving }
             core.onCarMedia = { main.post { checkBtMedia("AA MEDIA START") } }
             core.onFirstCarlifeStart = { main.post { scheduleQuranResume() } }
+            core.onServerDown = { down -> main.post { aaServerNotice(down) } }
             core.huMicMemo = com.yegorkapomidorka.headswap.aa.HuMicMemo({ aaPrefs.huMicSilent }, { aaPrefs.huMicSilent = it })
             val audio = getSystemService(AudioManager::class.java)
             // HOG: мусхаф на экране машины (только на стоянке, решает core по скорости от ГУ)
@@ -1640,6 +1643,7 @@ class BridgeService : Service() {
 
     private fun finish() {
         if (desktopUsed) cancelDesktopRecovery()
+        getSystemService(NotificationManager::class.java).cancel(AA_SERVER_NOTIF_ID)      // HOG: машины нет - подсказка не нужна
         stopCarNet(CarNetEvent.STOP, "finish")
         CarLifeState.running = false
         carStateChanged()
@@ -1660,6 +1664,46 @@ class BridgeService : Service() {
         val w = wakeLock ?: getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:session").also { wakeLock = it }
         if (!w.isHeld) w.acquire(4 * 60 * 60 * 1000L)
+    }
+
+    /**
+     * HOG: сервер ГУ Android Auto остановлен (его убивает система, см. [com.yegorkapomidorka.headswap.aa.AaBridgeCore.onServerDown]) -
+     * заметное уведомление на телефоне: нажатие открывает настройки AA, где «⋮ → Запустить сервер ГУ». Сервер снова
+     * принял сессию или сервис закрывается - уведомление убираем. Только главная нить.
+     */
+    private fun aaServerNotice(down: Boolean) {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (!down || stopRequested) {
+            nm.cancel(AA_SERVER_NOTIF_ID)
+            if (!down) AppLog.i("сервис: сервер ГУ AA снова отвечает, уведомление убрано")
+            return
+        }
+        nm.createNotificationChannel(
+            NotificationChannel(AA_SERVER_CHANNEL, getString(R.string.aa_srv_channel), NotificationManager.IMPORTANCE_HIGH),
+        )
+        val open = PendingIntent.getActivity(
+            this, 11,
+            Intent().setComponent(ComponentName(AA_PACKAGE, AA_SETTINGS_ACTIVITY)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = getString(R.string.aa_srv_text)
+        val n = Notification.Builder(this, AA_SERVER_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_headswap)
+            .setColor(0xFF0B5D3B.toInt())
+            .setContentTitle(getString(R.string.aa_srv_title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setCategory(Notification.CATEGORY_ERROR)
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_open), getString(R.string.aa_srv_action), open).build())
+            .setAutoCancel(true)
+            .build()
+        try {
+            nm.notify(AA_SERVER_NOTIF_ID, n)
+            AppLog.i("сервис: сервер ГУ AA остановлен - уведомление с кнопкой в настройки AA", true)
+        } catch (e: SecurityException) {      // нет разрешения на уведомления
+            AppLog.i("сервис: уведомление о сервере ГУ не показано: ${e.message}")
+        }
     }
 
     /** HOG: какую машину уже опознали в этой сессии (отпечаток копится в два приёма - не повторять). */
@@ -1820,6 +1864,10 @@ class BridgeService : Service() {
         private const val MIC_NOTIF_ID = 7
         private const val BT_MEDIA_NOTIF_ID = 8
         private const val CAR_NOTIF_ID = 9
+        private const val AA_SERVER_NOTIF_ID = 12
+        private const val AA_SERVER_CHANNEL = "aa_server"
+        private const val AA_PACKAGE = "com.google.android.projection.gearhead"
+        private const val AA_SETTINGS_ACTIVITY = "com.google.android.projection.gearhead.companion.settings.DefaultSettingsActivity"
         /** Пауза после START машины: AA успевает поднять звук, ГУ - переключиться на CarLife. */
         private const val QURAN_RESUME_DELAY_MS = 6_000L
 
