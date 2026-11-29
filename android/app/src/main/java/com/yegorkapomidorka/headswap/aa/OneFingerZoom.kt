@@ -108,7 +108,10 @@ class OneFingerZoom(
     private fun startPinch() {
         state = State.PINCH
         pinches++
-        cx = downX
+        // центр щипка не у края кадра: иначе пальцам некуда расходиться (лог 2026-11-27 22:16: касание у x=1171 из 1280,
+        // пальцы разошлись лишь на 107 px, карта почти не приблизилась, четыре попытки за 20 с)
+        val w = width()
+        cx = if (w > 4 * MIN_HALF_PX) downX.coerceIn(w / 4, w - w / 4) else downX
         cy = downY
         half = clampHalf(START_HALF_PX)
         sink(AapMessages.TOUCH_DOWN, cx - half, cy, 0, 0)

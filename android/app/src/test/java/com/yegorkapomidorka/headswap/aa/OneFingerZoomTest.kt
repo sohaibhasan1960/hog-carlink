@@ -18,6 +18,17 @@ class OneFingerZoomTest {
         zoom.onTouch(up, x, y, 0, 0, t + 80)
     }
 
+    @Test fun pinchNearEdgeStillHasRoomToZoomIn() {
+        tap(1171, 621, 0)                                          // как в логе 2026-11-27: у правого края
+        out.clear()
+        zoom.onTouch(down, 1171, 621, 0, 0, 200)
+        zoom.onTouch(move, 1171, 861, 0, 0, 260)                   // вниз на 240 px: пальцы должны разойтись в e² раз
+        val last = out.last().split(" ", ",").drop(1).map(String::toInt)
+        val spread = last[2] - last[0]
+        assertTrue("spread=$spread", spread >= 600)                // раньше упиралось в 214
+        assertTrue(last[0] >= 1 && last[2] <= 1278)
+    }
+
     @Test fun singleTapPassesThrough() {
         tap(400, 300, 0)
         assertEquals(listOf("0 400,300", "1 400,300"), out)
