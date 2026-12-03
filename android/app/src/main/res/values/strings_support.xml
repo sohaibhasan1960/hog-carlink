@@ -31,6 +31,7 @@
     <string name="sup_owner_code">Owner code</string>
     <string name="sup_owner_ok">Owner mode on: incoming requests appear above.</string>
     <string name="sup_owner_bad">Wrong code.</string>
+    <string name="sup_owner_wait">Too many wrong codes. Try again in %1$d min.</string>
     <string name="sup_notif_new_title">New support request</string>
     <string name="sup_notif_new_text">%1$d new · from %2$s</string>
     <string name="sup_notif_reply_title">Reply to your support request</string>

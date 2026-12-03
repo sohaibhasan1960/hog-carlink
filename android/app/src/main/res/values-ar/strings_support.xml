@@ -31,6 +31,7 @@
     <string name="sup_owner_code">رمز المالك</string>
     <string name="sup_owner_ok">وضع المالك مفعّل: الطلبات الواردة تظهر في الأعلى.</string>
     <string name="sup_owner_bad">الرمز غير صحيح.</string>
+    <string name="sup_owner_wait">محاولات خاطئة كثيرة. حاول مجددًا بعد %1$d دقيقة.</string>
     <string name="sup_notif_new_title">طلب دعم جديد</string>
     <string name="sup_notif_new_text">جديد: %1$d · من %2$s</string>
     <string name="sup_notif_reply_title">وصلك رد على طلب الدعم</string>

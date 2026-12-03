@@ -147,7 +147,10 @@ class PrayerPlayer : Service() {
             What.ADHAN, What.TEST_ADHAN -> playAdhan()
             What.IQAMA -> iqamaWhenQuiet(++iqamaGen, 0L)
             What.DHIKR -> playShortDhikr(text ?: "")
-            What.QURAN -> playQuran(surah, intent.getLongExtra(EXTRA_POS, 0L), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true))
+            What.QURAN -> {
+                streamRetries = 0
+                playQuran(surah, intent.getLongExtra(EXTRA_POS, 0L), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true))
+            }
             What.BOOK -> playBook(intent.getLongExtra(EXTRA_POS, -1L))
             What.HIFZ -> playHifz(intent.getIntExtra(EXTRA_PAGE, HifzPrefs(this).page), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true),
                 plan = intent.getBooleanExtra(EXTRA_PLAN, true))
@@ -237,6 +240,9 @@ class PrayerPlayer : Service() {
     // ---------------- Коран (поток) ----------------
 
     /** [showOnCar] - новый запуск суры (не следующая по порядку): мусхаф сам выходит на экран машины. */
+    /** HOG: повторов потока суры подряд (сброс - новая сура по команде или дочитанная). */
+    private var streamRetries = 0
+
     private fun playQuran(surah0: Int, startMs: Long, showOnCar: Boolean = false) {
         val surah = surah0.coerceIn(1, com.yegorkapomidorka.headswap.quran.Quran.SURAHS)
         quranSurah = surah
@@ -276,6 +282,7 @@ class PrayerPlayer : Service() {
             }
             mp.setOnSeekCompleteListener { if (player === it) quranState() }
             mp.setOnCompletionListener {
+                streamRetries = 0
                 prefs.lastPosMs = 0
                 val next = com.yegorkapomidorka.headswap.quran.Quran.next(surah)
                 if (next != null && prefs.continuous) {
@@ -285,8 +292,18 @@ class PrayerPlayer : Service() {
                     finish("сура дочитана")
                 }
             }
-            mp.setOnErrorListener { _, w, x ->
+            mp.setOnErrorListener { failed, w, x ->
                 AppLog.i("Коран: ошибка потока $w/$x ($url)")
+                // HOG: туннель или слабый сигнал - не конец чтения: до 2 повторов с того же места (ревью 2026-12-03, п.36)
+                val retryIn = PrayerResume.streamRetryMs(streamRetries)
+                if (retryIn != null && current == What.QURAN) {
+                    streamRetries++
+                    val pos = if (quranPrepared) quranPos() else startMs
+                    AppLog.i("Коран: повтор потока ${streamRetries} через ${retryIn / 1000} с с ${pos / 1000} с", true)
+                    notify(title, getString(R.string.qr_loading))
+                    main.postDelayed({ if (player === failed && current == What.QURAN) switchSurah(surah, pos) }, retryIn)
+                    return@setOnErrorListener true
+                }
                 finish("ошибка потока")
                 notify(title, getString(R.string.qr_net_error), ongoing = false)
                 true

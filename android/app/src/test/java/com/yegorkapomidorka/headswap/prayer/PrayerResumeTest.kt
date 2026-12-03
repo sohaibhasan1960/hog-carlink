@@ -57,4 +57,10 @@ class PrayerResumeTest {
         assertEquals(604, PrayerResume.nextPlanPage(603))
         assertEquals(301, PrayerResume.nextPlanPage(300))
     }
+
+    @Test fun streamErrorRetriesTwiceThenStops() {
+        org.junit.Assert.assertEquals(3_000L, PrayerResume.streamRetryMs(0))
+        org.junit.Assert.assertEquals(10_000L, PrayerResume.streamRetryMs(1))
+        org.junit.Assert.assertNull(PrayerResume.streamRetryMs(2))
+    }
 }

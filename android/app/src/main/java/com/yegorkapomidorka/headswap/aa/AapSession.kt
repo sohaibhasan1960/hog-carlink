@@ -131,7 +131,9 @@ class AapSession(
     private val reasm = F.Reassembler { log("AA reassembly: $it", true) }
     private val frames = ArrayDeque<F.Frame>()
     private val sessionIds = HashMap<Int, Int>()
-    private val outQueue = LinkedBlockingQueue<Job>()
+    // HOG: с потолком: если AA перестала читать, сообщения (касания, микрофон) не копятся в памяти без конца -
+    // лишние отбрасываются (offer вернёт false), сессию к тому времени закрывает сторож живости (ревью 2026-12-03, п.24)
+    private val outQueue = LinkedBlockingQueue<Job>(OUT_QUEUE_MAX)
     private var writer: Thread? = null
     @Volatile private var writerActive = false
     @Volatile private var fatal = false
@@ -887,6 +889,8 @@ class AapSession(
     private fun u16(b: ByteArray, i: Int) = ((b[i].toInt() and 0xFF) shl 8) or (b[i + 1].toInt() and 0xFF)
 
     companion object {
+        /** HOG: потолок очереди исходящих сообщений к AA (касания, микрофон, служебные), ревью п.24. */
+        const val OUT_QUEUE_MAX = 2_000
         const val MEDIA_LOG_FIRST = 20
         const val MEDIA_LOG_EVERY = 300
 

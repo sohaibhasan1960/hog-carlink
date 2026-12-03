@@ -88,6 +88,12 @@ object InnerCodec {
     private fun hexBytes(b: ByteArray) = b.joinToString(" ") { "%02X".format(it) }
 }
 
+/** HOG: решение о новом круге подключений ГУ (чистая логика, JVM-тесты). */
+object Tcp6Round {
+    fun restart(dupChannel: Boolean, samePeer: Boolean, accepted: Int, total: Int): Boolean =
+        dupChannel && samePeer && accepted in 1 until total
+}
+
 class LinkSetupException(msg: String) : Exception(msg)
 
 /**
@@ -205,6 +211,16 @@ class Tcp6Listener(
         val addr = s.inetAddress
         val port = s.localPort
         synchronized(lock) {
+            // HOG: повторное подключение того же канала с того же адреса, пока набор неполный (k из 6) - ГУ начала
+            // попытку заново: прежние сокеты брошены, начинаем набор с нуля, а не отбиваем её до таймаута (ревью п.2)
+            if (!closed && Tcp6Round.restart(chan != DATA_CHAN && accepted.containsKey(chan), addr == peer, accepted.size, ports.size)) {
+                WLog.ev(WLog.TCP, "round-restart", "chan" to chanName(chan), "had" to "${accepted.size}/${ports.size}")
+                for (old in accepted.values) quiet { old.close() }
+                accepted.clear()
+                dataSocket?.let { quiet { it.close() } }
+                dataSocket = null
+                peer = null
+            }
             val reject = when {
                 closed -> "closed"
                 chan == DATA_CHAN && dataSocket != null -> "dup"

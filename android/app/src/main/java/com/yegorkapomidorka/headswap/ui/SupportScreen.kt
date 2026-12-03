@@ -358,12 +358,18 @@ class SupportScreen(host: MainActivity) : Screen(host) {
             .setView(c.vbox().apply { pad(c, 20, 8, 20, 0); addView(input, lp(MATCH, c.dp(52))) })
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val code = input.text.toString().trim()
-                if (code.isNotEmpty()) bg {
+                val wait = com.yegorkapomidorka.headswap.support.OwnerCodeGate.waitMs(c)
+                if (code.isNotEmpty() && wait > 0) {
+                    show(c.getString(R.string.sup_owner_wait, ((wait + 59_999) / 60_000).toInt()), R.color.warn)
+                } else if (code.isNotEmpty()) bg {
+                    var netErr = false
                     val ok = try {
                         cloud.claimOwner(code) || cloud.checkOwner()
                     } catch (e: Exception) {
-                        AppLog.i("поддержка: проверка владельца не прошла: ${e.message}", true); false
+                        AppLog.i("поддержка: проверка владельца не прошла: ${e.message}", true); netErr = true; false
                     }
+                    // сбой сети - не неверный код: в счёт попыток не идёт
+                    if (!netErr) com.yegorkapomidorka.headswap.support.OwnerCodeGate.onResult(c, ok)
                     main.post {
                         show(c.getString(if (ok) R.string.sup_owner_ok else R.string.sup_owner_bad), if (ok) R.color.ok else R.color.warn)
                         if (ok) {

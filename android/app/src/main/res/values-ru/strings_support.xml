@@ -31,6 +31,7 @@
     <string name="sup_owner_code">Код владельца</string>
     <string name="sup_owner_ok">Режим владельца включён: входящие запросы выше.</string>
     <string name="sup_owner_bad">Неверный код.</string>
+    <string name="sup_owner_wait">Слишком много неверных кодов. Повторите через %1$d мин.</string>
     <string name="sup_notif_new_title">Новый запрос в поддержку</string>
     <string name="sup_notif_new_text">Новых: %1$d · от %2$s</string>
     <string name="sup_notif_reply_title">Ответ на ваш запрос</string>

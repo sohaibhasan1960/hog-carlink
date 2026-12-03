@@ -49,4 +49,8 @@ object PrayerResume {
 
     /** Страница плана после ворда: следующая, а после хатма - снова первая (повторение). */
     fun nextPlanPage(lastPage: Int): Int = if (khatm(lastPage)) 1 else lastPage + 1
+
+    /** HOG: пауза перед повтором потока суры после ошибки; null - повторы исчерпаны (ревью п.36). */
+    private val STREAM_RETRY_MS = longArrayOf(3_000L, 10_000L)
+    fun streamRetryMs(done: Int): Long? = STREAM_RETRY_MS.getOrNull(done)
 }
