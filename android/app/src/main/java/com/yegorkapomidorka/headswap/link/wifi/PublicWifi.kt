@@ -22,7 +22,9 @@ object PublicWifi {
         @Suppress("DEPRECATION")
         cm.allNetworks.firstNotNullOfOrNull { n ->
             val caps = cm.getNetworkCapabilities(n) ?: return@firstNotNullOfOrNull null
-            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) cm.getLinkProperties(n)?.interfaceName else null
+            // VPN тоже сообщает транспорт Wi-Fi под собой: его интерфейс (tun0) - не сеть дома
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+                cm.getLinkProperties(n)?.interfaceName else null
         }
     } catch (e: Exception) {
         WLog.ev(WLog.LINK, "sta-check-fail", "err" to e.javaClass.simpleName)

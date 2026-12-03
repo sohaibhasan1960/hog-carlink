@@ -580,11 +580,13 @@ class BridgeService : Service() {
                     // домашний Wi-Fi рвётся при выезде. Не пришла - как раньше, через дом
                     val cw = CarWifi(this)
                     val waited = SystemClock.elapsedRealtime() - waitSince
-                    val hold = if (skip == null && !CarNetPolicy.staLanAllowed(cw.isSet, cw.proven, waited))
+                    val hold = if (skip == null &&
+                        !CarNetPolicy.staLanAllowed(cw.isSet, cw.proven, waited, carNetRequested = carNetBusy && !wifiDirectCar))
                         com.yegorkapomidorka.headswap.link.wifi.PublicWifi.staIface(this) else null
                     if (hold != null && all.any { it.name == hold } && preferCarLogged.compareAndSet(false, true))
                         WLog.ev(WLog.LINK, "prefer-car-net", "iface" to hold, "holdMs" to CarNetPolicy.PREFER_CAR_NET_MS)
-                    if (skip == null && hold == null && preferCarLogged.get() && staOpenLogged.compareAndSet(false, true))
+                    if (skip == null && hold == null && preferCarLogged.get() && waited >= CarNetPolicy.PREFER_CAR_NET_MS &&
+                        staOpenLogged.compareAndSet(false, true))
                         WLog.ev(WLog.LINK, "prefer-car-net-timeout", "waitedMs" to waited)
                     val drop = skip ?: hold
                     if (drop == null) all else all.filter { it.name != drop }

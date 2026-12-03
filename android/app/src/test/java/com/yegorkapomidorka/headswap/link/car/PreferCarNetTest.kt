@@ -16,4 +16,7 @@ class PreferCarNetTest {
 
     @Test fun noCarNetworkChangesNothing() =
         assertTrue(CarNetPolicy.staLanAllowed(carNetSet = false, carNetProven = false, waitedMs = 0))
+
+    @Test fun noHoldWhenTheCarNetworkIsNotBeingRequested() =
+        assertTrue(CarNetPolicy.staLanAllowed(carNetSet = true, carNetProven = true, waitedMs = 0, carNetRequested = false))
 }

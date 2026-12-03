@@ -106,9 +106,12 @@ object CarNetPolicy {
      */
     const val PREFER_CAR_NET_MS = 20_000L
 
-    /** Пускать ли ГУ через Wi-Fi-сеть телефона (не машины) сейчас: сеть машины не задана или не проверена, или ждали её достаточно. */
-    fun staLanAllowed(carNetSet: Boolean, carNetProven: Boolean, waitedMs: Long): Boolean =
-        !carNetSet || !carNetProven || waitedMs >= PREFER_CAR_NET_MS
+    /**
+     * Пускать ли ГУ через Wi-Fi-сеть телефона (не машины) сейчас: сеть машины не задана, не проверена, сейчас не
+     * запрашивается (Wi-Fi Direct, ошибка запроса, повторы кончились) или ждали её достаточно.
+     */
+    fun staLanAllowed(carNetSet: Boolean, carNetProven: Boolean, waitedMs: Long, carNetRequested: Boolean = true): Boolean =
+        !carNetSet || !carNetProven || !carNetRequested || waitedMs >= PREFER_CAR_NET_MS
 
     /** HOG: паузы перед повтором после отказа ожидания раньше срока в авторежиме; null - повторы исчерпаны, сдаёмся. */
     val EARLY_FAIL_RETRY_MS = longArrayOf(5_000L, 15_000L, 30_000L)
