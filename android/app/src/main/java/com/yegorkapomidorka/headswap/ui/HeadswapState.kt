@@ -97,9 +97,9 @@ object HomeLogic {
 
     fun compute(i: Inputs): HomeState {
         val st = i.aaStatus
-        val reconnecting = i.bridgeRunning && "USB потерян" in st
-        val connected = i.bridgeRunning && st.startsWith("мост: AA -> CarLife")
-        val refused = i.bridgeRunning && "жду сервер ГУ" in st
+        val reconnecting = i.bridgeRunning && AaState.isUsbLost(st)
+        val connected = i.bridgeRunning && AaState.isConnected(st)
+        val refused = i.bridgeRunning && AaState.isRefused(st)
         val total = if (i.graceTotalS > 0) i.graceTotalS else 8
         // кабель есть, мост пробует подключиться, а сервер, который раньше работал, не отвечает на настоящие попытки
         val serverDown = i.bridgeRunning && i.serverWorked && (i.refusedForMs >= REFUSED_DOWN_MS || i.versionHangs >= HANGS_DOWN)
@@ -163,7 +163,7 @@ object HomeLogic {
             )
             i.bridgeRunning -> state(
                 Phase.WAITING, Tone.PRI, HeroIcon.PLUG, UiText.res(R.string.home_title_connecting),
-                UiText.res(if ("отключился" in st) R.string.home_sub_aa_dropped else R.string.home_sub_cable_ok),
+                UiText.res(if (AaState.isAaDropped(st)) R.string.home_sub_aa_dropped else R.string.home_sub_cable_ok),
                 listOf(
                     StageState.ACTIVE to UiText.res(R.string.home_stage_connecting),
                     if (i.protocolKnown) StageState.DONE to CARLIFE else StageState.ACTIVE to UiText.res(R.string.home_stage_handshake),
@@ -285,8 +285,8 @@ object HeadswapStatus {
         val now = SystemClock.elapsedRealtime()
         val running = CarLifeState.running
         val st = AaState.status
-        val connectedNow = running && st.startsWith("мост: AA -> CarLife")
-        val reconnectingNow = running && "USB потерян" in st
+        val connectedNow = running && AaState.isConnected(st)
+        val reconnectingNow = running && AaState.isUsbLost(st)
 
         if (running && !prevRunning) {
             ended = false

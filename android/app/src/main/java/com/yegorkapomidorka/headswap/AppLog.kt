@@ -70,24 +70,38 @@ object AppLog {
      */
     private fun prune(dir: File, current: File) = Thread({
         try {
-            val all = dir.listFiles { x -> x.name.startsWith(LOG_PREFIX) && x.name.endsWith(".log") && x != current }
-                ?.sortedByDescending { it.name }.orEmpty()
-            val edge = System.currentTimeMillis() - KEEP_DAYS * 86_400_000L
-            val gone = all.drop(KEEP_FILES - 1).filter { it.lastModified() < edge && it.delete() }.toMutableList()
-            var total = current.length()
-            for (f in all) {
-                if (f in gone) continue
-                total += f.length()
-                if (total > MAX_TOTAL_BYTES && f.delete()) gone += f
-            }
+            val all = dir.listFiles { x -> x.name.startsWith(LOG_PREFIX) && x.name.endsWith(".log") && x != current }.orEmpty()
+            val byName = all.associateBy { it.name }
+            val victims = pruneVictims(all.map { LogFileInfo(it.name, it.lastModified(), it.length()) }, current.length(), System.currentTimeMillis())
+            val gone = victims.mapNotNull { byName[it] }.filter { it.delete() }
             if (gone.isNotEmpty()) i("лог: удалено старых файлов ${gone.size}", ui = false)
         } catch (e: Exception) {
             Log.w(TAG, "очистка логов", e)
         }
     }, "log-prune").apply { isDaemon = true }.start()
 
-    private const val KEEP_FILES = 15
-    private const val KEEP_DAYS = 3
+    /** HOG: файл журнала для решения об удалении (чистая логика, JVM-тест, ревью п.93). */
+    data class LogFileInfo(val name: String, val modifiedMs: Long, val bytes: Long)
+
+    /**
+     * Какие старые журналы удалить: сверх [KEEP_FILES] новейших (по имени - в нём время) те, что старше [KEEP_DAYS]
+     * дней; затем, от новых к старым, всё, что не влезает в [MAX_TOTAL_BYTES] вместе с текущим файлом.
+     */
+    fun pruneVictims(files: List<LogFileInfo>, currentBytes: Long, nowMs: Long): List<String> {
+        val all = files.sortedByDescending { it.name }
+        val edge = nowMs - KEEP_DAYS * 86_400_000L
+        val gone = all.drop(KEEP_FILES - 1).filter { it.modifiedMs < edge }.map { it.name }.toMutableList()
+        var total = currentBytes
+        for (f in all) {
+            if (f.name in gone) continue
+            total += f.bytes
+            if (total > MAX_TOTAL_BYTES) gone += f.name
+        }
+        return gone
+    }
+
+    const val KEEP_FILES = 15
+    const val KEEP_DAYS = 3
     const val MAX_FILE_BYTES = 5L * 1024 * 1024
     const val MAX_TOTAL_BYTES = 40L * 1024 * 1024
     private const val FLUSH_MS = 500L

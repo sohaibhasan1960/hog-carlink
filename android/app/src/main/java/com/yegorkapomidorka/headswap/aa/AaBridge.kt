@@ -2357,7 +2357,7 @@ class AaBridgeCore(
             } else {
                 log("BRIDGE IDR -> CarLife ${payload.size} Б nal=${AnnexB.nalTypes(payload)} (SPS/PPS ${if (payload.size != b.size) "склеены" else "в кадре"})", true)
             }
-            AaState.status = "мост: AA -> CarLife"
+            AaState.status = AaState.ST_CONNECTED
             return
         }
         val out = if (5 in types) spsCrop(b) else b
@@ -3150,7 +3150,7 @@ class AaBridgeCore(
             } else {
                 log("BRIDGE IDR энкодера -> CarLife ${payload.size} Б nal=${AnnexB.nalTypes(payload)}", true)
             }
-            AaState.status = if (desktopSurfaceEnabled) "мост: DeX -> CarLife (${videoMode.outLabel}, одно кодирование)" else "мост: AA -> CarLife (перекодирование)"
+            AaState.status = if (desktopSurfaceEnabled) "мост: DeX -> CarLife (${videoMode.outLabel}, одно кодирование)" else "${AaState.ST_CONNECTED} (перекодирование)"
             if (desktopSurfaceEnabled && !desktopSurfaceFirstFrame) {
                 desktopSurfaceFirstFrame = true
                 val generation = desktopSurfaceGeneration
@@ -3669,11 +3669,11 @@ class AaConnector(
                     log("BRIDGE сервер ГУ Android Auto недоступен (connection refused), повторяю каждые ${retryMs / 1000.0} с", true)
                     unavailableLogged = true
                 }
-                AaState.status = "мост: жду сервер ГУ AA"
+                AaState.status = AaState.ST_REFUSED
             } else {
                 unavailableLogged = false
                 log("BRIDGE AA-сессия завершена (established=${s.established}, video=${s.videoStarted})", true)
-                AaState.status = "мост: AA отключился"
+                AaState.status = AaState.ST_AA_DROPPED
                 core.onAaEnded(s.established)
                 if (s.established) {
                     bareEofs = 0

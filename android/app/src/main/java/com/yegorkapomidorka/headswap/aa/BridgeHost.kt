@@ -116,7 +116,7 @@ class BridgeHost(
         }
         grace?.cancel(false)
         log("BRIDGE USB закрыт: держу AA тёплой ${graceMs} мс", true)
-        AaState.status = "мост: USB потерян, AA жива ${graceMs / 1000} с"
+        AaState.status = "${AaState.ST_USB_LOST}, AA жива ${graceMs / 1000} с"
         grace = scheduler.schedule({ onGraceExpired() }, graceMs, TimeUnit.MILLISECONDS)
     }
 

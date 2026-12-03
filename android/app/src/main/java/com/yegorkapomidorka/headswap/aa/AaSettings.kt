@@ -338,6 +338,17 @@ val CAR_MAKES = listOf(
 /** Состояние AA-режима для экрана; пишет сервис, читает activity (один процесс). */
 object AaState {
     @Volatile var status: String = "не запущено"
+
+    // HOG: строки статуса, по которым главный экран узнаёт состояние, - в одном месте: мост пишет их, экран
+    // проверяет через is*(); смена формулировки больше не ломает экран молча (ревью 2026-12-03, п.53)
+    const val ST_CONNECTED = "мост: AA -> CarLife"
+    const val ST_USB_LOST = "мост: USB потерян"
+    const val ST_REFUSED = "мост: жду сервер ГУ AA"
+    const val ST_AA_DROPPED = "мост: AA отключился"
+    fun isConnected(st: String) = st.startsWith(ST_CONNECTED)
+    fun isUsbLost(st: String) = st.startsWith(ST_USB_LOST)
+    fun isRefused(st: String) = st.startsWith(ST_REFUSED)
+    fun isAaDropped(st: String) = st.startsWith(ST_AA_DROPPED)
     @Volatile var running: Boolean = false
     @Volatile var cert: String = "-"
     val frames = AtomicLong(0)
