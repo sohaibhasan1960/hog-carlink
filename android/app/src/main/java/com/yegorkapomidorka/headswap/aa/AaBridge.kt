@@ -3681,9 +3681,17 @@ class AaConnector(
                 }
             }
             var left = if (s.connected && !s.established) bareEofBackoffMs(bareEofs) else retryMs
+            var sinceTick = 0L
             while (left > 0 && !stopping) {
                 Thread.sleep(minOf(left, 100))
                 left -= 100
+                // HOG: обслуживание ядра и без сессии AA (сервер ГУ молчит): выход мусхафа по скорости, отключение
+                // GPS и статистика иначе замирали на всё время ожидания сервера (ревью 2026-12-03, п.18)
+                sinceTick += 100
+                if (sinceTick >= 500) {
+                    sinceTick = 0
+                    core.tick()
+                }
             }
         }
     }

@@ -4,4 +4,6 @@
     <string name="aa_srv_title">Сервер ГУ Android Auto остановлен</string>
     <string name="aa_srv_text">Телефон остановил его в фоне. Нажмите, затем в настройках Android Auto откройте ⋮ и выберите «Запустить сервер ГУ».</string>
     <string name="aa_srv_action">Запустить сервер</string>
+    <string name="aa_srv_battery_hint">Он часто останавливается: Android Auto не исключён из оптимизации батареи. Нажмите «Настройки батареи», снимите оптимизацию для Android Auto и разрешите ему работу в фоне в «Запуске приложений».</string>
+    <string name="aa_srv_action_battery">Настройки батареи</string>
 </resources>

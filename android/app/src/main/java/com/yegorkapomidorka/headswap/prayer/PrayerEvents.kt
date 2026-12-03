@@ -20,7 +20,7 @@ object PrayerEvents {
 
     fun fire(ctx: Context, kind: Kind, prayer: Prayer?) {
         val prefs = PrayerPrefs(ctx)
-        val car = PrayerAlarms.inCar()
+        val car = PrayerAlarms.inCar(ctx)
         val sound = car || prefs.soundAlways
         AppLog.i("намаз: событие $kind ${prayer ?: ""} в машине=$car")
         when (kind) {

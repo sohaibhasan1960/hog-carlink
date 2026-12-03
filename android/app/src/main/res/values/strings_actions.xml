@@ -18,5 +18,5 @@
     <string name="share_size_kib">%1$d KiB</string>
 
     <!-- BridgeService.kt -->
-    <string name="svc_bridge_failed">Bridge failed to start: %1$s</string>
+    <string name="svc_bridge_failed_user">The bridge did not start. Restart HOG CarLink; if it happens again, send a request from Support (the details are in the log).</string>
 </resources>

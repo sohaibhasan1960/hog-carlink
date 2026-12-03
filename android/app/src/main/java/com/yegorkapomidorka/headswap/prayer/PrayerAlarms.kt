@@ -38,7 +38,7 @@ object PrayerAlarms {
         if (!prefs.enabled || !prefs.hasLocation) return
         // HOG (батарея): вне машины будильники не ставим - телефон не просыпается ради уведомлений. Сессия моста
         // или машина рядом по Bluetooth ставят их снова (BridgeService). Исключение - «азан везде» (soundAlways).
-        if (!inCar() && !prefs.soundAlways) {
+        if (!inCar(app) && !prefs.soundAlways) {
             AppLog.i("намаз: вне машины - будильники не ставлю")
             return
         }
@@ -73,8 +73,29 @@ object PrayerAlarms {
         return PendingIntent.getBroadcast(ctx, req, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-    /** Телефон в машине: идёт сессия моста или выбранная машина рядом по Bluetooth. */
-    fun inCar(): Boolean = CarLifeState.running || CarLifeState.carAuto
+    /**
+     * Телефон в машине: идёт сессия моста или выбранная машина рядом по Bluetooth. HOG: флаги в памяти теряются, если
+     * система убила процесс посреди поездки - тогда азан приходил немым уведомлением и следующие будильники снимались
+     * (ревью 2026-12-03, п.46). Поэтому ещё и отметка на диске, не старше [CAR_MEMORY_MS].
+     */
+    fun inCar(ctx: Context): Boolean =
+        CarLifeState.running || CarLifeState.carAuto || carRemembered(carAt(ctx), System.currentTimeMillis())
+
+    /** Чистое решение (под тест): отметка «в машине» свежее [CAR_MEMORY_MS] (и не из будущего). */
+    fun carRemembered(carAt: Long, now: Long): Boolean = carAt > 0 && now - carAt in 0..CAR_MEMORY_MS
+
+    /** Машина появилась (отметка = сейчас) или ушла штатно (отметка стирается). */
+    fun rememberCar(ctx: Context, inCar: Boolean) {
+        val sp = ctx.applicationContext.getSharedPreferences(CAR_PREFS, Context.MODE_PRIVATE)
+        if (inCar) sp.edit().putLong(K_CAR_AT, System.currentTimeMillis()).apply() else sp.edit().remove(K_CAR_AT).apply()
+    }
+
+    private fun carAt(ctx: Context): Long =
+        ctx.applicationContext.getSharedPreferences(CAR_PREFS, Context.MODE_PRIVATE).getLong(K_CAR_AT, 0L)
+
+    const val CAR_MEMORY_MS = 3 * 60 * 60_000L
+    private const val CAR_PREFS = "prayer_car"
+    private const val K_CAR_AT = "car_at"
 }
 
 /** События системы (перезагрузка, смена времени/пояса, обновление приложения): пересчёт будильников. Экспортирован ради них. */

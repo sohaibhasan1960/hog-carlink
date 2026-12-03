@@ -18,5 +18,5 @@
     <string name="share_size_kib">%1$d KiB</string>
 
     <!-- BridgeService.kt -->
-    <string name="svc_bridge_failed">تعذّر تشغيل الجسر: %1$s</string>
+    <string name="svc_bridge_failed_user">تعذّر تشغيل الجسر. أعد تشغيل HOG CarLink، وإن تكرر أرسل طلبًا من «الدعم» (التفاصيل في السجل).</string>
 </resources>

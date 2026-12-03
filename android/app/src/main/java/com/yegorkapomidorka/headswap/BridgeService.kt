@@ -1574,7 +1574,9 @@ class BridgeService : Service() {
             null
         } catch (e: Throwable) {
             AppLog.e("BRIDGE не стартовал (сертификаты AA)", e)
-            AaState.setupError = getString(R.string.svc_bridge_failed, "${e.javaClass.simpleName}: ${e.message}")
+            // HOG: на главном экране - понятный текст и следующий шаг; класс и текст исключения - только в журнал выше
+            // (ревью 2026-12-03, п.52: водитель видел «IllegalStateException: …»)
+            AaState.setupError = getString(R.string.svc_bridge_failed_user)
             AaState.status = "ошибка: мост не стартовал"
             null
         }
@@ -1723,8 +1725,15 @@ class BridgeService : Service() {
             Intent().setComponent(ComponentName(AA_PACKAGE, AA_SETTINGS_ACTIVITY)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = getString(R.string.aa_srv_text)
-        val n = Notification.Builder(this, AA_SERVER_CHANNEL)
+        // HOG: AA не в списке исключений батареи - главная причина остановок сервера (exit-info 2026-11-26: iAware
+        // SmartClean, нехватка памяти). Подсказка и вторая кнопка - страница AA в настройках (ревью 2026-12-03, п.31)
+        val aaOptimized = try {
+            !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(AA_PACKAGE)
+        } catch (_: Exception) {
+            false
+        }
+        val text = getString(R.string.aa_srv_text) + if (aaOptimized) "\n\n" + getString(R.string.aa_srv_battery_hint) else ""
+        val b = Notification.Builder(this, AA_SERVER_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_headswap)
             .setColor(0xFF0B5D3B.toInt())
             .setContentTitle(getString(R.string.aa_srv_title))
@@ -1734,10 +1743,19 @@ class BridgeService : Service() {
             .setContentIntent(open)
             .addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_open), getString(R.string.aa_srv_action), open).build())
             .setAutoCancel(true)
-            .build()
+        if (aaOptimized) {
+            val details = PendingIntent.getActivity(
+                this, 12,
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$AA_PACKAGE"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_open), getString(R.string.aa_srv_action_battery), details).build())
+        }
+        val n = b.build()
         try {
             nm.notify(AA_SERVER_NOTIF_ID, n)
-            AppLog.i("сервис: сервер ГУ AA остановлен - уведомление с кнопкой в настройки AA", true)
+            AppLog.i("сервис: сервер ГУ AA остановлен - уведомление с кнопкой в настройки AA (AA в оптимизации батареи: $aaOptimized)", true)
         } catch (e: SecurityException) {      // нет разрешения на уведомления
             AppLog.i("сервис: уведомление о сервере ГУ не показано: ${e.message}")
         }
@@ -1796,6 +1814,8 @@ class BridgeService : Service() {
     /** HOG: телефон сел в машину или вышел - будильники намаза ставятся только в машине (PrayerAlarms). */
     private fun carStateChanged() {
         try {
+            // HOG: «в машине» и на диск - переживает убийство процесса посреди поездки (ревью п.46)
+            com.yegorkapomidorka.headswap.prayer.PrayerAlarms.rememberCar(this, CarLifeState.running || CarLifeState.carAuto)
             com.yegorkapomidorka.headswap.prayer.PrayerAlarms.reschedule(this)
         } catch (e: Exception) {
             AppLog.i("намаз: пересчёт будильников не прошёл: ${e.javaClass.simpleName}: ${e.message}")

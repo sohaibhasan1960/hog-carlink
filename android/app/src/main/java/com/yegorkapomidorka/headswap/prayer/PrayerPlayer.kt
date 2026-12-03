@@ -266,7 +266,8 @@ class PrayerPlayer : Service() {
                 if (player !== it) return@setOnPreparedListener
                 quranPrepared = true
                 if (startMs > 0) it.seekTo(startMs, MediaPlayer.SEEK_CLOSEST)
-                it.start()
+                // HOG: пауза (кнопка или звонок) пришла, пока сура загружалась - не начинать поверх (ревью п.40)
+                if (!quranPaused) it.start() else AppLog.i("Коран: загружена на паузе", true)
                 applySpeed(it)
                 main.removeCallbacks(savePos)
                 main.postDelayed(savePos, 10_000)
@@ -357,7 +358,17 @@ class PrayerPlayer : Service() {
 
     private fun pauseQuran(byFocus: Boolean) {
         if (player == null && exo == null) return
-        if (!quranPrepared || quranPaused) return
+        if (quranPaused) return
+        if (!quranPrepared) {
+            // HOG: ещё грузится - запомнить паузу: MediaPlayer не стартует в onPrepared, ExoPlayer - playWhenReady=false.
+            // Раньше пауза терялась, и сура начиналась поверх звонка (ревью 2026-12-03, п.40)
+            quranPaused = true
+            pausedByFocus = byFocus
+            exo?.playWhenReady = false
+            notify(title, getString(R.string.qr_paused))
+            AppLog.i("Коран: пауза во время загрузки", true)
+            return
+        }
         try {
             exo?.pause() ?: player?.pause()
         } catch (e: Exception) {
@@ -379,7 +390,8 @@ class PrayerPlayer : Service() {
         pausedByFocus = false
         try {
             val e = exo
-            if (e != null) e.play() else player?.let { it.start(); applySpeed(it) }
+            // MediaPlayer ещё не готов - стартует сам в onPrepared (quranPaused уже false)
+            if (e != null) e.play() else player?.let { if (quranPrepared) { it.start(); applySpeed(it) } }
         } catch (x: Exception) {
             AppLog.i("Коран: продолжение не удалось: ${x.javaClass.simpleName} ${x.message}", true)
         }
