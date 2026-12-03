@@ -64,6 +64,14 @@ object HifzPageAudio {
     }
 
     /** Собрать страницу (сеть + декодирование, секунды): не с главной нити. null - не вышло, играть по файлам. */
+    /**
+     * HOG: ждать сборки страниц перед первым звуком, только если не собрана одна страница; больше - звучать сразу по
+     * аятам, а страницы собрать в фоне на следующий раз (ревью 2026-12-03, п.45: минута тишины на мобильной сети).
+     */
+    const val WAIT_BUILD_MAX = 1
+
+    fun waitForBuild(missing: Int): Boolean = missing in 1..WAIT_BUILD_MAX
+
     fun build(ctx: Context, voice: QuranPages.Voice, page: Int): Page? =
         // одна и та же страница из двух нитей (заранее + запуск) - вторая ждёт и берёт готовую
         synchronized(locks.getOrPut("${voice.name}:$page") { Any() }) { buildLocked(ctx, voice, page) }

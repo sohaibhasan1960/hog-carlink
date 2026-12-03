@@ -376,6 +376,11 @@ private fun RowView(row: CarRow, selected: Boolean, look: NavLook, d: NavDims, o
     Pressable(Modifier.fillMaxWidth().heightIn(min = m.dp(if (row.texts.isEmpty()) 92 * d.btn / 90 else d.rowMin))
         .background(if (selected) look.sel else Color.Transparent), onTap = tap) { pressed ->
         if (pressed) Box(Modifier.matchParentSize().background(Pal.SURFACE_PRESSED))
+        // арабские места и подсказки - справа налево (номер и значок справа, стрелка слева), латинские - как раньше
+        val localeRtl = LocalLocaleDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        val rowRtl = remember(row.title, row.texts, localeRtl) { TextDir.rowRtl(listOf(row.title) + row.texts, localeRtl) }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides
+            if (rowRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth().padding(horizontal = m.dp(28), vertical = m.dp(16)), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(m.dp(24))) {
             if (row.image != null) CarIconView(row.image, d.btnIc + d.gap, null)
@@ -392,7 +397,8 @@ private fun RowView(row: CarRow, selected: Boolean, look: NavLook, d: NavDims, o
             }
             val tg = row.toggle
             if (tg != null) Switch(checked, look, d)
-            else if (row.browsable) SvgIcon(Ico.CHEV_R, d.btnIc * 36 / 44, look.fg2, stroke = 2.4f)
+            else if (row.browsable) SvgIcon(Ico.CHEV_R, d.btnIc * 36 / 44, look.fg2, Modifier.mirrorRtl(), stroke = 2.4f)
+        }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(m.dp(2)).background(look.divider))
     }
@@ -476,7 +482,8 @@ private fun SearchScreen(s: CarUi.Search, look: NavLook, d: NavDims) {
                     onValueChange = { v -> text = v; s.changed?.invoke(v) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     singleLine = true,
-                    textStyle = TextStyle(color = look.fg, fontSize = m.sp(d.title), fontWeight = FontWeight.Medium),
+                    textStyle = TextStyle(color = look.fg, fontSize = m.sp(d.title), fontWeight = FontWeight.Medium,
+                        textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                     cursorBrush = SolidColor(look.acc),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { s.submitted?.invoke(text) }),

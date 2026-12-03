@@ -534,7 +534,18 @@ class PrayerPlayer : Service() {
         // страницы одним звуком без щелей между аятами; ещё не собраны - собрать в фоне и прийти сюда снова
         val pages = queue.map { it.page }.distinct()
         val merged = if (hifzNoMerge) null else pages.associateWith { HifzPageAudio.cached(this, voice, it) }
-        if (merged != null && merged.values.any { it == null }) {
+        val missing = merged?.values?.count { it == null } ?: 0
+        if (merged != null && missing > 0 && !HifzPageAudio.waitForBuild(missing)) {
+            // много несобранных страниц: звучать сразу по аятам, собрать страницы в фоне на следующий раз
+            AppLog.i("حفظ: hifz-no-wait, не собрано страниц $missing - играю по аятам", true)
+            val app = applicationContext
+            val todo = merged.filterValues { it == null }.keys.toList()
+            Thread({ todo.forEach { HifzPageAudio.build(app, voice, it) } }, "hifz-page-build-bg").apply { priority = Thread.MIN_PRIORITY }.start()
+            hifzNoMerge = true
+            try { playHifz(page, showOnCar, plan) } finally { hifzNoMerge = false }
+            return
+        }
+        if (merged != null && missing > 0) {
             val gen = ++hifzBuildGen
             notify(title, getString(R.string.qr_loading))
             PrayerSession.quran(this, getString(R.string.hf_title), getString(R.string.qr_loading),
