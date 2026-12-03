@@ -17,4 +17,9 @@ class EarlyFailRetryTest {
         org.junit.Assert.assertTrue(CarNetPolicy.instantRetryLeft(instant = true, instantDone = 0))
         org.junit.Assert.assertFalse(CarNetPolicy.instantRetryLeft(instant = true, instantDone = CarNetPolicy.INSTANT_RETRY_MAX))
     }
+
+    @Test fun wifiDirectMarkIsForgottenAfterTwoMisses() {
+        org.junit.Assert.assertFalse(CarNetPolicy.forgetWifiDirect(1))
+        org.junit.Assert.assertTrue(CarNetPolicy.forgetWifiDirect(2))
+    }
 }

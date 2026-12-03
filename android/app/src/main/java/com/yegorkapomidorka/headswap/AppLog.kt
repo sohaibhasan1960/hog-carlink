@@ -14,7 +14,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
- * Лог в три места: logcat (тег Headswap), файл headswap-<timestamp>.log в getExternalFilesDir(null)
+ * Лог в три места: logcat (тег Headswap; в релизе - только пометки об ошибках), файл headswap-<timestamp>.log в getExternalFilesDir(null)
  * и кольцо последних строк для экрана. Подробности (hexdump) идут только в logcat и файл.
  *
  * HOG CarLink (ревью 2026-12-03, п.87-88): файл пишет одна фоновая нить через буфер, а не каждая нить с flush на
@@ -91,12 +91,18 @@ object AppLog {
     const val MAX_FILE_BYTES = 5L * 1024 * 1024
     const val MAX_TOTAL_BYTES = 40L * 1024 * 1024
     private const val FLUSH_MS = 500L
+
+    /**
+     * HOG: полный текст журнала в logcat - только в отладочной сборке. Logcat читает любой компьютер с отладкой по USB,
+     * а в строках бывают сети, места и адреса; в релизе журнал только в файле приложения (ревью 2026-12-03, п.79).
+     */
+    private val LOGCAT_FULL = BuildConfig.DEBUG
     private const val QUEUE_MAX = 20_000
 
     /** Строка для всех приёмников (экран тоже, если ui=true). */
     @Synchronized
     fun i(line: String, ui: Boolean = true) {
-        Log.i(TAG, line)
+        if (LOGCAT_FULL) Log.i(TAG, line)
         write(line)
         if (ui) {
             ring.addLast(tsFmt.format(Date()) + " " + line)
@@ -107,13 +113,13 @@ object AppLog {
     /** Подробности: только logcat и файл. */
     @Synchronized
     fun detail(text: String) {
-        for (l in text.split('\n')) Log.d(TAG, l)
+        if (LOGCAT_FULL) for (l in text.split('\n')) Log.d(TAG, l)
         write(text)
     }
 
     @Synchronized
     fun e(line: String, t: Throwable? = null) {
-        Log.e(TAG, line, t)
+        if (LOGCAT_FULL) Log.e(TAG, line, t) else Log.e(TAG, "ошибка, подробности в журнале: ${t?.javaClass?.name ?: "-"}")
         val full = if (t != null) "$line: ${t.javaClass.simpleName}: ${t.message}" else line
         write("ERROR $full")
         ring.addLast(tsFmt.format(Date()) + " ERROR " + full)

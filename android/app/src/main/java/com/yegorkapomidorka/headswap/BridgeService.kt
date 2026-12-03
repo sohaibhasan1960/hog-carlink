@@ -589,6 +589,7 @@ class BridgeService : Service() {
 
     /** Новое ожидание по Wi-Fi (авто или ручное): сброс счётчиков и таймер подсказки про Bluetooth. */
     private fun beginWait() {
+        notePrevWaitP2p()
         waitSince = SystemClock.elapsedRealtime()
         carBtNear = false
         carNetRetries = 0
@@ -618,6 +619,8 @@ class BridgeService : Service() {
         if (!CarWifi(this).isSet) return
         if (wifiDirectCar) {
             logCarSkip()
+            // HOG: рядом ли машина - нужно, чтобы снять устаревшую метку Wi-Fi Direct (notePrevWaitP2p)
+            if (!p2pThisWait) checkCarBtNear()
             return
         }
         val since = sinceCarMs()
@@ -698,12 +701,30 @@ class BridgeService : Service() {
         WLog.ev(WLog.LINK, "car-skip", "why" to "wifi-direct")
     }
 
+    /** HOG: итог прошлого ожидания для метки Wi-Fi Direct: машина была рядом, а TARGET_INFO не пришёл - промах (ревью п.10). */
+    private fun notePrevWaitP2p() {
+        if (waitSince == 0L || !carBtNear || p2pThisWait) return
+        val profile = CarProfile(this)
+        if (profile.connMode != CarConnMode.BT_CARLIFE) return
+        val misses = profile.p2pMisses + 1
+        if (CarNetPolicy.forgetWifiDirect(misses)) {
+            profile.connMode = CarConnMode.UNKNOWN
+            profile.p2pMisses = 0
+            WLog.ev(WLog.LINK, "p2p-forget", "misses" to misses)
+        } else {
+            profile.p2pMisses = misses
+        }
+    }
+
     /** ГУ прислала TARGET_INFO (Wi-Fi Direct): сеть машины не нужна, wifi-подсказка тоже. */
     private fun onBtTargetInfo(mac: String?) {
         if (!wifiBMode || stopRequested) return
         val profile = CarProfile(this)
         // машина выбрана и это она: запоминаем навсегда; не выбрана или чужая - только на это ожидание
-        if (CarMac.same(profile.btMac, mac)) profile.connMode = CarConnMode.BT_CARLIFE
+        if (CarMac.same(profile.btMac, mac)) {
+            profile.connMode = CarConnMode.BT_CARLIFE
+            profile.p2pMisses = 0
+        }
         p2pThisWait = true
         main.removeCallbacks(carNetTick)
         if (carNetBusy) carNetImpl?.release("p2p")      // колбэки снимаются без вызовов: onUnavailable/onLost не придут
@@ -1910,6 +1931,15 @@ class BridgeService : Service() {
             AppLog.i("Коран: при подключении продолжаю суру ${q.lastSurah} с ${q.lastPosMs / 1000} с", true)
             com.yegorkapomidorka.headswap.prayer.PrayerPlayer.quran(this, q.lastSurah, q.lastPosMs, showOnCar = false)
         }
+    }
+
+    /** HOG: система просит память - в журнал (уровень и идёт ли сессия) и сброс буфера лога: следующим может быть убийство (ревью п.89). */
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return
+        WLog.ev(WLog.LINK, "trim-memory", "level" to level, "session" to (session != null))
+        AppLog.flushNow()
     }
 
     override fun onDestroy() {

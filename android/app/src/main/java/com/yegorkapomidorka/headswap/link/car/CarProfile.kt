@@ -32,9 +32,16 @@ class CarProfile(ctx: Context) {
             if (isSet) sp.edit().putString("connMode", v.name).apply()
         }
 
+    /** HOG: сколько ожиданий подряд машина была рядом по Bluetooth, а TARGET_INFO (Wi-Fi Direct) не прислала. */
+    var p2pMisses: Int
+        get() = sp.getInt("p2pMisses", 0)
+        set(v) {
+            sp.edit().putInt("p2pMisses", v).apply()
+        }
+
     fun save(mac: String, name: String?, associationId: Int) {
         val ed = sp.edit()
-        if (!CarMac.same(btMac, mac)) ed.remove("connMode")
+        if (!CarMac.same(btMac, mac)) ed.remove("connMode").remove("p2pMisses")
         ed.putString("btMac", mac).putString("btName", name).putInt("cdmAssociationId", associationId).apply()
     }
 

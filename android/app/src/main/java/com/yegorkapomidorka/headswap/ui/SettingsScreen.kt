@@ -271,11 +271,19 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
     private fun advancedHeader(card: View): View {
         val c = ctx
         val arrow = c.icon(R.drawable.ic_chevron, 20, c.clr(R.color.on2))
+        var header: View? = null
         fun mark() {
-            arrow.rotation = c.chevronRotation(card.visibility == View.VISIBLE)
+            val open = card.visibility == View.VISIBLE
+            arrow.rotation = c.chevronRotation(open)
+            // HOG: TalkBack должен знать, раскрыт ли раздел (ревью 2026-12-03, п.62)
+            header?.let { h ->
+                val state = c.getString(if (open) R.string.set_state_expanded else R.string.set_state_collapsed)
+                if (android.os.Build.VERSION.SDK_INT >= 30) h.stateDescription = state
+                else h.contentDescription = c.getString(R.string.set_group_advanced) + ", " + state
+            }
         }
-        mark()
         return c.hbox(10).apply {
+            header = this
             pad(c, 4, 0, 4, 0)
             minimumHeight = c.dp(56)
             gravity = Gravity.CENTER_VERTICAL
@@ -290,6 +298,7 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
                 card.visibility = if (advancedOpen) View.VISIBLE else View.GONE
                 mark()
             }
+            mark()
         }
     }
 

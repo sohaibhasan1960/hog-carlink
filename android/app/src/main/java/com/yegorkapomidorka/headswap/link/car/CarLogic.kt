@@ -152,6 +152,13 @@ object CarNetPolicy {
     const val INSTANT_RETRY_MAX = 30
     fun instantRetryLeft(instant: Boolean, instantDone: Int): Boolean = !instant || instantDone < INSTANT_RETRY_MAX
 
+    /**
+     * HOG: метка «Wi-Fi Direct» снимается, если машина [P2P_MISS_MAX] ожиданий подряд была рядом по Bluetooth, но
+     * TARGET_INFO не прислала: одна случайная посылка не должна навсегда выключать запрос сети машины (ревью п.10).
+     */
+    const val P2P_MISS_MAX = 2
+    fun forgetWifiDirect(missesAfterThisWait: Int): Boolean = missesAfterThisWait >= P2P_MISS_MAX
+
     fun shouldRelease(event: CarNetEvent): Boolean = when (event) {
         CarNetEvent.AUTO_OFF, CarNetEvent.STOP, CarNetEvent.USB_WINS, CarNetEvent.DESTROY -> true
         CarNetEvent.SESSION_START, CarNetEvent.SESSION_END -> false

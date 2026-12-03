@@ -80,7 +80,7 @@ object CrashLog {
             val trace = if (x.reason == ApplicationExitInfo.REASON_ANR || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
                 dumpTrace(x)
             } else null
-            if (x.reason in REPORT_REASONS) {
+            if (shouldReport(x.reason, x.importance)) {
                 // HOG: начало трейса (у ANR сверху - главная нить) прямо в причину: сам трейс пишется в новый журнал, а в
                 // отчёт уходил прошлый - самое важное не доходило (ревью 2026-12-03, п.73)
                 val head = trace?.take(REPORT_TRACE_CHARS)?.let { "\n--- трейс (начало) ---\n$it" } ?: ""
@@ -128,6 +128,14 @@ object CrashLog {
     private val REPORT_REASONS = setOf(
         ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
     )
+
+    /**
+     * HOG: в автоотчёт - настоящие сбои, а также убийство за нехватку памяти, если процесс в тот момент работал как
+     * служба переднего плана (мост в машине): иначе такие обрывы в поездке видны только в журнале (ревью 2026-12-03, п.89).
+     */
+    fun shouldReport(reason: Int, importance: Int): Boolean =
+        reason in REPORT_REASONS ||
+            (reason == ApplicationExitInfo.REASON_LOW_MEMORY && importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE)
 
     /** Журнал прошлого запуска: второй по новизне (первый - только что открытый). */
     private fun previousLog(ctx: Context): java.io.File? =

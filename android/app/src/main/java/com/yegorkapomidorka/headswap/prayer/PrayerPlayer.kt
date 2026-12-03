@@ -1447,7 +1447,8 @@ class PrayerPlayer : Service() {
 
     companion object {
         const val ACTION_STOP = "com.hog.carlink.PRAYER_STOP"
-        private const val IQAMA_WAIT_MS = 4 * 60_000L
+        // HOG: не дольше 2 минут: музыка или подкаст тоже «чужой звук», и 4 минуты ожидания уводили икаму Магриба за начало намаза (ревью п.44)
+        private const val IQAMA_WAIT_MS = 2 * 60_000L
         private const val IQAMA_STEP_MS = 5_000L
         const val ACTION_Q_PAUSE = "com.hog.carlink.QURAN_PAUSE"
         const val ACTION_Q_RESUME = "com.hog.carlink.QURAN_RESUME"
