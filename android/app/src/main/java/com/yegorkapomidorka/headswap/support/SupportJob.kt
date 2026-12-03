@@ -88,7 +88,7 @@ class SupportJob : JobService() {
             }
         }
 
-        private fun notify(ctx: Context, id: Int, title: String, text: String) {
+        internal fun notify(ctx: Context, id: Int, title: String, text: String) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.sup_title), NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(

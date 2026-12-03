@@ -90,7 +90,7 @@ object AutoReport {
         val first = !p.getBoolean(K_FIRST_AUTO, false)
         if (sendWithoutAsking(consent(ctx), firstUsed = !first)) {
             if (consent(ctx) == Consent.ASK) {
-                p.edit().putBoolean(K_FIRST_AUTO, true).apply()
+                p.edit().putBoolean(K_FIRST_AUTO, true).putBoolean(K_FIRST_NOTICE, true).apply()
                 AppLog.i("автоотчёт: первый отчёт о новой ГУ отправляю без вопроса", true)
             }
             sendInBackground(ctx.applicationContext)
@@ -98,6 +98,8 @@ object AutoReport {
     }
 
     private const val K_FIRST_AUTO = "first_auto_sent"
+    private const val K_FIRST_NOTICE = "first_auto_notice"     // показать, что отчёт ушёл без вопроса
+    const val NOTIF_FIRST = 7311
 
     /** Чистая проверка: согласие есть, или его ещё не спрашивали и первый отчёт без вопроса не уходил. */
     fun sendWithoutAsking(c: Consent, firstUsed: Boolean): Boolean = c == Consent.YES || (c == Consent.ASK && !firstUsed)
@@ -182,6 +184,11 @@ object AutoReport {
         SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", AaPrefs(ctx).lastHuLabel, ver, redact(reason).take(2000), report)
         p.edit().remove(K_PENDING).remove(K_LOG).putLong(K_SENT_DAY, day).putInt(K_SENT_COUNT, count + 1).apply()
         AppLog.i("автоотчёт отправлен (${report.length} символов)", true)
+        // HOG: отчёт ушёл без вопроса - сказать об этом (и где выключить), один раз
+        if (p.getBoolean(K_FIRST_NOTICE, false)) {
+            p.edit().remove(K_FIRST_NOTICE).apply()
+            SupportJob.notify(ctx, NOTIF_FIRST, ctx.getString(R.string.ar_first_title), ctx.getString(R.string.ar_first_text))
+        }
     }
 
     fun tail(f: File, max: Int): String = RandomAccessFile(f, "r").use { r ->
