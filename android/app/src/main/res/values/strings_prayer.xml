@@ -113,4 +113,8 @@
     <string name="pr_m_kemenag">Kemenag (Indonesia)</string>
     <string name="pr_m_france">UOIF (France)</string>
     <string name="pr_m_russia">Russia (DUM)</string>
+    <string name="pr_pre_adhan">Reminder before the adhan</string>
+    <string name="pr_min_before">%1$d min before</string>
+    <string name="pr_pre_adhan_of">%1$s adhan soon</string>
+    <string name="pr_pre_adhan_in">The adhan is in %1$d min</string>
 </resources>

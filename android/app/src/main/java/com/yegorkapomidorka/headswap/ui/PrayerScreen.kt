@@ -241,6 +241,7 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         more.addView(ToggleRow(c, c.getString(R.string.pr_full_repeat), c.getString(R.string.pr_full_repeat_sub), prefs.fullRepeat) {
             prefs.fullRepeat = it
         }.view, lp(MATCH, WRAP))
+        more.addView(valueRow(c.getString(R.string.pr_pre_adhan), preAdhanLabel(prefs.preAdhanMinutes)) { pickPreAdhan() })
         more.addView(valueRow(c.getString(R.string.pr_dhikr_every), dhikrLabel(prefs.dhikrEvery)) { pickDhikr() })
         more.addView(ToggleRow(c, c.getString(R.string.pr_human), c.getString(R.string.pr_human_sub), prefs.adhkarHuman) {
             prefs.adhkarHuman = it
@@ -371,6 +372,18 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
                 changed()
             }.show()
     }
+
+    private fun pickPreAdhan() {
+        val steps = PrayerPrefs.PRE_ADHAN_STEPS
+        AlertDialog.Builder(host).setTitle(R.string.pr_pre_adhan)
+            .setSingleChoiceItems(steps.map { preAdhanLabel(it) }.toTypedArray(), steps.indexOf(prefs.preAdhanMinutes).coerceAtLeast(0)) { d, i ->
+                prefs.preAdhanMinutes = steps[i]
+                d.dismiss()
+                changed()
+            }.show()
+    }
+
+    private fun preAdhanLabel(m: Int) = if (m == 0) ctx.getString(R.string.pr_off) else ctx.getString(R.string.pr_min_before, m)
 
     private fun dhikrLabel(m: Int) = if (m == 0) ctx.getString(R.string.pr_off) else ctx.getString(R.string.pr_every_min, m)
 

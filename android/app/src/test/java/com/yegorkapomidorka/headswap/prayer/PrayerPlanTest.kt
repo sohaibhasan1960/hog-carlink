@@ -76,4 +76,15 @@ class PrayerPlanTest {
         assertFalse(PrayerPlan.stale(100 * MIN, 105 * MIN))
         assertTrue(PrayerPlan.stale(100 * MIN, 111 * MIN))
     }
+
+    @Test
+    fun preAdhanReminderOnlyForAdhanPrayersAndOffByDefault() {
+        assertFalse(PrayerPlan.events(today, PrayerPlan.Config()).any { it.kind == Kind.PRE_ADHAN })
+        val cfg = PrayerPlan.Config(adhan = setOf(Prayer.DHUHR, Prayer.ASR), preAdhanMinutes = 10)
+        val pre = PrayerPlan.events(today, cfg).filter { it.kind == Kind.PRE_ADHAN }
+        assertEquals(listOf(Prayer.DHUHR to 12 * h - 10 * MIN, Prayer.ASR to 15 * h - 10 * MIN), pre.map { it.prayer to it.at })
+        assertEquals(Triple(Kind.PRE_ADHAN, 12 * h - 10 * MIN, Prayer.DHUHR), t(PrayerPlan.next(6 * h, today, tomorrow, cfg)))
+        val fired = setOf(pre[0].key)
+        assertEquals(Triple(Kind.ADHAN, 12 * h, Prayer.DHUHR), t(PrayerPlan.next(12 * h - 10 * MIN, today, tomorrow, cfg, fired)))
+    }
 }

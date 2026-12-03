@@ -113,4 +113,8 @@
     <string name="pr_m_kemenag">Kemenag (Индонезия)</string>
     <string name="pr_m_france">UOIF (Франция)</string>
     <string name="pr_m_russia">ДУМ РФ</string>
+    <string name="pr_pre_adhan">Напоминание перед азаном</string>
+    <string name="pr_min_before">За %1$d мин</string>
+    <string name="pr_pre_adhan_of">Скоро азан: %1$s</string>
+    <string name="pr_pre_adhan_in">Азан через %1$d мин</string>
 </resources>

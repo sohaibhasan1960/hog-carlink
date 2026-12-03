@@ -113,4 +113,8 @@
     <string name="pr_m_kemenag">إندونيسيا (Kemenag)</string>
     <string name="pr_m_france">فرنسا (UOIF)</string>
     <string name="pr_m_russia">روسيا</string>
+    <string name="pr_pre_adhan">تذكير قبل الأذان</string>
+    <string name="pr_min_before">قبل %1$d دقيقة</string>
+    <string name="pr_pre_adhan_of">اقترب أذان %1$s</string>
+    <string name="pr_pre_adhan_in">الأذان بعد %1$d دقيقة</string>
 </resources>

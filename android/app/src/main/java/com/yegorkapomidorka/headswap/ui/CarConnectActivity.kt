@@ -57,6 +57,9 @@ class CarConnectActivity : Activity() {
             finish()
             return
         }
+        // HOG: экран на виду в момент появления машины - лучший шанс получить микрофон телефона для AA, если мост
+        // поднялся из фона (лог: 198 отказов «тип microphone из фона не дали»), ревью 2026-12-03, п.30
+        BridgeService.requestMicType(this)
         main.postDelayed(poll, 400)
     }
 

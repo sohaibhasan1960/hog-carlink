@@ -6,7 +6,7 @@ package com.yegorkapomidorka.headswap.prayer
  * и отдельный на напоминание зикра ([Kind.DHIKR]); после срабатывания планируется следующее.
  */
 object PrayerPlan {
-    enum class Kind { ADHAN, IQAMA, MORNING, EVENING, DHIKR }
+    enum class Kind { ADHAN, IQAMA, MORNING, EVENING, DHIKR, PRE_ADHAN }
 
     /** Пять намазов (восход - не намаз, азана нет). */
     val FARD = listOf(Prayer.FAJR, Prayer.DHUHR, Prayer.ASR, Prayer.MAGHRIB, Prayer.ISHA)
@@ -30,6 +30,8 @@ object PrayerPlan {
         val eveningAfterAsr: Int = 30,
         /** Напоминание зикра каждые N минут между восходом и Иша; 0 - выключено. */
         val dhikrEvery: Int = 0,
+        /** Напоминание за N минут до азана (только для намазов с включённым азаном); 0 - выключено. */
+        val preAdhanMinutes: Int = 0,
     )
 
     val DEFAULT_IQAMA = mapOf(Prayer.FAJR to 25, Prayer.DHUHR to 15, Prayer.ASR to 15, Prayer.MAGHRIB to 7, Prayer.ISHA to 15)
@@ -38,6 +40,7 @@ object PrayerPlan {
     fun events(day: DayTimes, cfg: Config): List<Event> {
         val out = ArrayList<Event>()
         for (p in FARD) {
+            if (p in cfg.adhan && cfg.preAdhanMinutes > 0) out.add(Event(Kind.PRE_ADHAN, day[p] - cfg.preAdhanMinutes * MIN, p, day.date))
             if (p in cfg.adhan) out.add(Event(Kind.ADHAN, day[p], p, day.date))
             if (cfg.iqama) out.add(Event(Kind.IQAMA, day[p] + (cfg.iqamaMinutes[p] ?: 0) * MIN, p, day.date))
         }

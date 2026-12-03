@@ -121,6 +121,11 @@ class PrayerPrefs(ctx: Context) {
         get() = sp.getInt("dhikr_every", 60)
         set(v) = sp.edit().putInt("dhikr_every", v).apply()
 
+    /** Напоминание за N минут до азана; 0 - выключено. */
+    var preAdhanMinutes: Int
+        get() = sp.getInt("pre_adhan_min", 0)
+        set(v) = sp.edit().putInt("pre_adhan_min", v).apply()
+
     /** Порядковый номер следующего короткого зикра (по кругу). */
     var dhikrIndex: Int
         get() = sp.getInt("dhikr_index", 0)
@@ -144,6 +149,7 @@ class PrayerPrefs(ctx: Context) {
         evening = eveningOn,
         eveningAfterAsr = eveningAfterAsr,
         dhikrEvery = dhikrEvery,
+        preAdhanMinutes = preAdhanMinutes,
     )
 
     /** Времена на дату по сохранённому месту; null - места ещё нет. */
@@ -154,6 +160,7 @@ class PrayerPrefs(ctx: Context) {
 
     companion object {
         val DHIKR_STEPS = intArrayOf(0, 15, 30, 60, 120)
+        val PRE_ADHAN_STEPS = intArrayOf(0, 5, 10, 15, 20, 30)
         const val ADHAN_CALM = "calm"
         const val ADHAN_FAST = "fast"
         val ADHAN_SPEEDS = floatArrayOf(1f, 1.15f, 1.3f)
