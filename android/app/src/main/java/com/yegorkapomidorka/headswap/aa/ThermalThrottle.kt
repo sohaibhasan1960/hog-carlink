@@ -14,6 +14,9 @@ interface ThermalSource {
      */
     fun inCall(): Boolean = false
 
+    /** HOG CarLink: температура батареи, °C (липкий ACTION_BATTERY_CHANGED); NaN - неизвестна. Только для журнала. */
+    fun batteryTempC(): Float = Float.NaN
+
     object NONE : ThermalSource {
         override fun status() = 0
         override fun headroom() = Float.NaN

@@ -10,6 +10,7 @@ import com.yegorkapomidorka.headswap.aa.ThermalSource
 class PhoneThermal(ctx: Context) : ThermalSource {
     private val pm = ctx.getSystemService(PowerManager::class.java)
     private val am = ctx.getSystemService(AudioManager::class.java)
+    private val app = ctx.applicationContext
 
     /**
      * Звонок: режим аудио IN_CALL (GSM/VoLTE) или IN_COMMUNICATION с идущей записью микрофона (VoIP: WhatsApp и т.п.).
@@ -22,6 +23,14 @@ class PhoneThermal(ctx: Context) : ThermalSource {
             (m == AudioManager.MODE_IN_COMMUNICATION && am?.activeRecordingConfigurations?.isNotEmpty() == true)
     } catch (_: Exception) {
         false
+    }
+
+    override fun batteryTempC(): Float = try {
+        val i = app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+        val t = i?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+        if (t == Int.MIN_VALUE) Float.NaN else t / 10f
+    } catch (_: Exception) {
+        Float.NaN
     }
 
     override fun status(): Int = try {

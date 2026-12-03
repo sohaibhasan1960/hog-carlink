@@ -107,6 +107,7 @@ class CarLifeSession(
     private var thermalStatus = 0                       // только нить cl-sched
     private var thermalHeadroom = Float.NaN
     private var headroomAtMs = NEVER_MS
+    private var tempLogAtMs = NEVER_MS
     private var thermalPassthroughLogged = false
     private var inCall = false                          // только нить cl-sched
     private var callSinceMs = NEVER_MS
@@ -1607,6 +1608,13 @@ class CarLifeSession(
                 headroomAtMs = now
                 thermalHeadroom = thermal.headroom()
             }
+            // HOG CarLink: раз в минуту - температура батареи и нагрев в журнал (замер перекодирования, п.50 этап 0)
+            if (tempLogAtMs == NEVER_MS || now - tempLogAtMs >= TEMP_LOG_MS) {
+                tempLogAtMs = now
+                val t = thermal.batteryTempC()
+                WLog.ev(WLog.VIDEO, "thermal", "batteryC" to (if (t.isNaN()) "-" else String.format(java.util.Locale.US, "%.1f", t)),
+                    "status" to thermalName(status), "headroom" to headroomText(), "transcode" to bridge.transcodeEnabled)
+            }
             if (status != thermalStatus) {
                 AppLog.i("нагрев: статус телефона ${thermalName(thermalStatus)} -> ${thermalName(status)} (headroom ${headroomText()})")
                 thermalStatus = status
@@ -1738,6 +1746,7 @@ class CarLifeSession(
 
         /** getThermalHeadroom чаще раза в секунду отдаёт NaN, прогноз на 10 с - хватает раза в 10 с. */
         private const val HEADROOM_POLL_MS = 10_000L
+        private const val TEMP_LOG_MS = 60_000L
 
         /** PowerManager.THERMAL_STATUS_* по порядку. */
         private val THERMAL_NAMES = listOf("NONE", "LIGHT", "MODERATE", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")
