@@ -263,10 +263,13 @@ private fun Context.pill(label: String, iconRes: Int, heightDp: Int, sp: Float, 
         )
         isClickable = true
         isFocusable = true
-        pad(this@pill, 20, 0, 20, 0)
+        // HOG: высота - минимум, а не жёсткая: экраны, что ставят lp(MATCH, WRAP), больше не сжимают кнопку до ~20 dp,
+        // а крупный системный шрифт растит кнопку вместо обрезки текста (ревью 2026-12-03, п.55-56)
+        minimumHeight = dp(heightDp)
+        pad(this@pill, 20, 6, 20, 6)
         if (iconRes != 0) addView(icon(iconRes, 22, fg))
         addView(text(label, sp, 600, fg).apply { gravity = Gravity.CENTER })
-        layoutParams = LinearLayout.LayoutParams(MATCH, dp(heightDp))
+        layoutParams = LinearLayout.LayoutParams(MATCH, WRAP)
     }
 
 /** Круглая кнопка-иконка 48dp (шапка). */

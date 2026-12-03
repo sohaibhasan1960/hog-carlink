@@ -52,8 +52,11 @@ object CarSecPolicy {
     }
 
     /** Повтор WPA3 после неудачи WPA2 - только пока удачная защита неизвестна (иначе машина просто не в эфире). */
-    fun retryWpa3(remembered: String?, tried: String, hasPass: Boolean): Boolean =
-        hasPass && tried == "wpa2" && remembered == null
+    fun retryWpa3(remembered: String?, tried: String, hasPass: Boolean, sinceWpa3Ms: Long? = null): Boolean =
+        hasPass && tried == "wpa2" && remembered == null && (sinceWpa3Ms == null || sinceWpa3Ms !in 0 until WPA3_RETRY_GAP_MS)
+
+    /** HOG: WPA3 после WPA2 для новой машины - не чаще раза в 10 минут: каждая попытка - лишний поиск сети (ревью п.11). */
+    const val WPA3_RETRY_GAP_MS = 10 * 60_000L
 }
 
 /** Через сколько ожидания по Wi-Fi без 6/6 просим вход в сеть машины (до этого ГУ может успеть сама прийти в сеть телефона). */
@@ -158,6 +161,16 @@ object CarNetPolicy {
      */
     const val P2P_MISS_MAX = 2
     fun forgetWifiDirect(missesAfterThisWait: Int): Boolean = missesAfterThisWait >= P2P_MISS_MAX
+
+    /**
+     * HOG: метка машины для журнала вместо SSID: 4 hex-знака SHA-256 имени сети. По ней видно, какую из сохранённых машин
+     * пробовали, а само имя сети (может содержать имя или номер машины) в журнал не попадает (ревью п.14).
+     */
+    fun carTag(ssid: String): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(ssid.toByteArray()).take(2).joinToString("") { "%02x".format(it) }
+
+    /** HOG: вид отказа сети машины для журнала: мгновенный отказ из фона или сеть не найдена за время запроса. */
+    fun missKind(instant: Boolean): String = if (instant) "bg-refused" else "not-found"
 
     fun shouldRelease(event: CarNetEvent): Boolean = when (event) {
         CarNetEvent.AUTO_OFF, CarNetEvent.STOP, CarNetEvent.USB_WINS, CarNetEvent.DESTROY -> true

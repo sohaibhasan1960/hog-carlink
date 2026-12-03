@@ -3601,7 +3601,7 @@ class AaConnector(
         }
         while (!stopping) {
             // ручная проба сервера (AaServerCheck, кнопка в «Для разработчиков») не должна держать сервер 5277, когда подключаемся мы
-            AaServerCheck.beforeBridgeConnect()
+            AaServerCheck.beforeBridgeConnect { stopping }
             if (stopping) break      // Стоп мог прийти за время ожидания: подключаться уже нельзя, сессию на handshake не оборвать штатно
             val ended = CountDownLatch(1)
             var endReason = ""

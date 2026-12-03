@@ -173,7 +173,10 @@ class CarNetwork(ctx: Context, private val onState: (CarNetState) -> Unit = {}) 
             if (stale()) return
             unregister()
             WLog.ev(NET, "car-unavailable", "sec" to sec.label)
-            if (CarSecPolicy.retryWpa3(rememberedSec(p.ssid), sec.label, p.pass.isNotEmpty())) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val since = wpa3TriedAt[p.ssid]?.let { now - it }
+            if (CarSecPolicy.retryWpa3(rememberedSec(p.ssid), sec.label, p.pass.isNotEmpty(), since)) {
+                wpa3TriedAt[p.ssid] = now
                 start(p, Sec.WPA3)      // сеть могла быть WPA3: одна повторная попытка
                 return
             }
@@ -210,5 +213,7 @@ class CarNetwork(ctx: Context, private val onState: (CarNetState) -> Unit = {}) 
     private companion object {
         const val NET = "net"
         @Volatile var staLogged = false
+        /** HOG: когда для этой сети последний раз пробовали WPA3 (elapsedRealtime). */
+        val wpa3TriedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     }
 }

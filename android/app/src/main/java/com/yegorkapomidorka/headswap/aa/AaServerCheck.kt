@@ -310,6 +310,7 @@ object AaServerCheck {
 
     /** Сколько мост ждёт конец ручной пробы перед подключением. Попытка сама укладывается в ~35 с. */
     private const val AWAIT_MS = 45_000L
+    private const val AWAIT_SLICE_MS = 500L
 
     /** Повторно открытый экран чаще этого сервер не трогает: каждая проба - короткая сессия AA. */
     private const val AUTO_EVERY_MS = 15_000L
@@ -398,8 +399,15 @@ object AaServerCheck {
         checker(ctx).start { result, err -> onDone(result, err ?: if (result == ProbeResult.ERROR) probe?.lastDetail else null) }
 
     /** AaConnector перед каждым подключением к серверу ГУ (нить коннектора, не main): ручная проба не должна держать сервер. */
-    fun beforeBridgeConnect() {
+    fun beforeBridgeConnect(stopped: () -> Boolean = { false }) {
         val c = manual ?: return
-        if (!c.awaitIdle(AWAIT_MS)) AppLog.i("SRVCHECK проба не закончилась за $AWAIT_MS мс, подключаюсь всё равно")
+        // HOG: ждём кусками по [AWAIT_SLICE_MS]: «Стоп» прерывает ожидание сразу, а не через 45 с (ревью 2026-12-03, п.23)
+        var waited = 0L
+        while (waited < AWAIT_MS) {
+            if (stopped()) return
+            if (c.awaitIdle(AWAIT_SLICE_MS)) return
+            waited += AWAIT_SLICE_MS
+        }
+        AppLog.i("SRVCHECK проба не закончилась за $AWAIT_MS мс, подключаюсь всё равно")
     }
 }

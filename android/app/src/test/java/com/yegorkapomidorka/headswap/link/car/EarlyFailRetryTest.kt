@@ -22,4 +22,13 @@ class EarlyFailRetryTest {
         org.junit.Assert.assertFalse(CarNetPolicy.forgetWifiDirect(1))
         org.junit.Assert.assertTrue(CarNetPolicy.forgetWifiDirect(2))
     }
+
+    @Test fun carTagHidesTheNetworkName() {
+        val tag = CarNetPolicy.carTag("My Car 123")
+        org.junit.Assert.assertEquals(4, tag.length)
+        org.junit.Assert.assertEquals(tag, CarNetPolicy.carTag("My Car 123"))
+        org.junit.Assert.assertNotEquals(tag, CarNetPolicy.carTag("Other Car"))
+        org.junit.Assert.assertEquals("bg-refused", CarNetPolicy.missKind(true))
+        org.junit.Assert.assertEquals("not-found", CarNetPolicy.missKind(false))
+    }
 }

@@ -120,6 +120,9 @@ class CarLogicTest {
         assertTrue(CarSecPolicy.retryWpa3(null, "wpa2", hasPass = true))         // защита ещё не известна: пробуем WPA3
         assertFalse(CarSecPolicy.retryWpa3("wpa2", "wpa2", hasPass = true))     // WPA2 уже удавался: машины просто нет в эфире
         assertFalse(CarSecPolicy.retryWpa3(null, "wpa3", hasPass = true))
+        // HOG: WPA3 недавно уже пробовали - не повторяем раньше чем через 10 минут
+        assertFalse(CarSecPolicy.retryWpa3(null, "wpa2", hasPass = true, sinceWpa3Ms = 60_000L))
+        assertTrue(CarSecPolicy.retryWpa3(null, "wpa2", hasPass = true, sinceWpa3Ms = CarSecPolicy.WPA3_RETRY_GAP_MS))
         assertEquals(CAR_NET_DELAY_MS, CarNetPolicy.delayMs(CAR_RECENT_MS, carNetProven = false))
     }
 

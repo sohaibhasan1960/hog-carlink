@@ -663,6 +663,8 @@ class BridgeService : Service() {
         }
         val ssid = w.ssid ?: return
         carNetRequestedAt = SystemClock.elapsedRealtime()
+        WLog.ev(WLog.LINK, "car-net-ask", "car" to CarNetPolicy.carTag(ssid), "saved" to w.count, "proven" to w.proven,
+            "retry" to carNetRetries, "instant" to carNetInstantRetries)
         carNet.request(ssid, w.pass, CAR_NET_TIMEOUT_MS, ::onCarNetAvailable, ::onCarNetUnavailable, ::onCarNetLost)
     }
 
@@ -770,7 +772,10 @@ class BridgeService : Service() {
         maybeAskForeground()
         // HOG: сеть текущей машины не нашлась (не мгновенный отказ из фона) - пробуем следующую сохранённую, по разу за ожидание
         val w = CarWifi(this)
-        val instant = SystemClock.elapsedRealtime() - carNetRequestedAt < CAR_NET_INSTANT_MS
+        val afterMs = SystemClock.elapsedRealtime() - carNetRequestedAt
+        val instant = afterMs < CAR_NET_INSTANT_MS
+        WLog.ev(WLog.LINK, "car-net-miss", "kind" to CarNetPolicy.missKind(instant), "afterMs" to afterMs, "why" to reason,
+            "car" to w.ssid?.let { CarNetPolicy.carTag(it) })
         if (!instant && carNetRotations < w.count - 1 && wifiBMode && linkWaiting && !stopRequested && session == null && !sixReady && w.rotate()) {
             carNetRotations++
             WLog.ev(WLog.LINK, "car-wifi-switch", "why" to "unavailable", "n" to carNetRotations, "saved" to w.count)
