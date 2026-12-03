@@ -31,6 +31,7 @@
     <string name="upd_err_incomplete">файл скачался не полностью</string>
     <string name="upd_err_checksum">контрольная сумма не совпала</string>
     <string name="upd_err_not_apk">файл не является APK HOG CarLink</string>
+    <string name="upd_err_bad_signature">скачанный файл подписан не так, как установленный HOG CarLink, поэтому не установлен</string>
     <string name="upd_err_not_newer">версия на GitHub (%1$s) не новее установленной (%2$s)</string>
     <string name="upd_err_conflict">конфликт с установленным приложением (подписано другим ключом?)</string>
 </resources>

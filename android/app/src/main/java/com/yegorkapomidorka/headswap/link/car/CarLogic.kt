@@ -97,6 +97,10 @@ enum class CarNetEvent { AUTO_OFF, STOP, USB_WINS, DESTROY, SESSION_START, SESSI
 
 /** Чистая логика запроса сети машины, без android.*: проверяется JVM-тестами. */
 object CarNetPolicy {
+    /** HOG: паузы перед повтором после отказа ожидания раньше срока в авторежиме; null - повторы исчерпаны, сдаёмся. */
+    val EARLY_FAIL_RETRY_MS = longArrayOf(5_000L, 15_000L, 30_000L)
+    fun earlyFailRetryMs(done: Int): Long? = EARLY_FAIL_RETRY_MS.getOrNull(done)
+
     /**
      * Пора ли слать запрос: сеть машины задана, идёт ожидание по Wi-Fi (авто или ручное), никакой сессии (ни USB, ни
      * воздух) и 6/6 ещё нет, запрос не висит и не выдан, с начала ожидания прошло не меньше [delayMs].
@@ -143,6 +147,10 @@ object CarNetPolicy {
      * Сеть уже выдана (AVAILABLE) - сессия идёт по ней, её держим. USB снимает запрос сам (USB_WINS).
      */
     fun releaseOnSessionStart(wireless: Boolean, requesting: Boolean): Boolean = wireless && requesting
+
+    /** HOG: мгновенные отказы из фона считаются отдельно и не исчерпывают [CAR_NET_RETRY_MAX]; их предел - [INSTANT_RETRY_MAX]. */
+    const val INSTANT_RETRY_MAX = 30
+    fun instantRetryLeft(instant: Boolean, instantDone: Int): Boolean = !instant || instantDone < INSTANT_RETRY_MAX
 
     fun shouldRelease(event: CarNetEvent): Boolean = when (event) {
         CarNetEvent.AUTO_OFF, CarNetEvent.STOP, CarNetEvent.USB_WINS, CarNetEvent.DESTROY -> true

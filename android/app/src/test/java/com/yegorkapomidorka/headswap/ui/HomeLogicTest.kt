@@ -21,9 +21,11 @@ class HomeLogicTest {
         worked: Boolean = false,
         refusedFresh: Boolean = false,
         checking: Boolean = false,
+        connectingMs: Long = 0,
     ) = Inputs(
         running, status, protocol, serverRunning, ended, graceLeft, 8, usbAudio, setupError, wireless = wireless,
         refusedForMs = refusedMs, versionHangs = hangs, serverWorked = worked, refusedFresh = refusedFresh, serverChecking = checking,
+        connectingForMs = connectingMs,
     )
 
     @Test
@@ -265,5 +267,15 @@ class HomeLogicTest {
         assertEquals(Phase.WAITING, s.phase)
         assertEquals(UiText.res(R.string.home_title_connecting), s.title)
         assertNull(s.primary)
+    }
+
+    @Test
+    fun diagnoseAppearsWhenConnectingTakesLong() {
+        val quick = HomeLogic.compute(inp(running = true, status = "мост: жду кабель", connectingMs = 10_000))
+        assertEquals(Phase.WAITING, quick.phase)
+        assertEquals(false, quick.logLink)
+        val slow = HomeLogic.compute(inp(running = true, status = "мост: жду кабель", connectingMs = HomeLogic.CONNECTING_SLOW_MS))
+        assertEquals(Phase.WAITING, slow.phase)
+        assertEquals(true, slow.logLink)
     }
 }

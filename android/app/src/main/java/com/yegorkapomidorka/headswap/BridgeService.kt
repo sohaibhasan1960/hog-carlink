@@ -173,6 +173,8 @@ class BridgeService : Service() {
     private var carNetRetries = 0
     /** HOG: сколько раз за это ожидание переключались на другую сохранённую машину (CarWifi.rotate). */
     private var carNetRotations = 0
+    private var carNetInstantRetries = 0
+    private var earlyFails = 0          // HOG: повторы после отказа раньше срока в авторежиме (ревью п.4)
     private var carNetKickAt = 0L
     /** HOG CarLink: когда ушёл последний запрос сети машины и звали ли уже экран «Подключаюсь» в это появление машины. */
     private var carNetRequestedAt = 0L
@@ -590,7 +592,9 @@ class BridgeService : Service() {
         waitSince = SystemClock.elapsedRealtime()
         carBtNear = false
         carNetRetries = 0
+        carNetInstantRetries = 0
         carNetRotations = 0
+        earlyFails = 0
         p2pThisWait = false
         carSkipLogged = false
         btAcceptsThisWait = 0
@@ -667,6 +671,7 @@ class BridgeService : Service() {
      */
     private fun kickCarNet(why: String) {
         carNetRetries = 0
+        carNetInstantRetries = 0
         carNetRotations = 0
         if (why != "foreground") carNetFgAsked = false
         if (!CarWifi(this).isSet || wifiDirectCar || sixReady || session != null) return
@@ -721,6 +726,7 @@ class BridgeService : Service() {
     private fun onCarNetAvailable(@Suppress("UNUSED_PARAMETER") network: Network) {
         markCarSeen()
         carNetRetries = 0
+        carNetInstantRetries = 0
         carNetRotations = 0
         restartForCarNet()
     }
@@ -752,9 +758,12 @@ class BridgeService : Service() {
             return
         }
         val retry = CarNetPolicy.retryDelayMs(carNetRetries, reason)
-        if (retry != null && wifiBMode && linkWaiting && !stopRequested && session == null && !sixReady) {
-            carNetRetries++
-            WLog.ev(WLog.LINK, "car-retry", "n" to carNetRetries, "why" to reason)
+        // HOG: мгновенный отказ из фона (приложение не на экране) - не настоящая попытка, не тратит запас повторов;
+        // у таких свой предел [CarNetPolicy.INSTANT_RETRY_MAX], чтобы не крутиться всю поездку (ревью 2026-12-03, п.7)
+        if (retry != null && wifiBMode && linkWaiting && !stopRequested && session == null && !sixReady &&
+            CarNetPolicy.instantRetryLeft(instant, carNetInstantRetries)) {
+            if (instant) carNetInstantRetries++ else carNetRetries++
+            WLog.ev(WLog.LINK, "car-retry", "n" to carNetRetries, "instant" to carNetInstantRetries, "why" to reason)
             main.removeCallbacks(carNetTick)
             main.postDelayed(carNetTick, retry)      // ГУ могла ещё не поднять Wi-Fi
             return
@@ -1106,6 +1115,17 @@ class BridgeService : Service() {
                                     applyAutoOff()
                                 }
                             }
+                            return@post
+                        }
+                        // HOG: отказ раньше срока в авторежиме (порт занят остатком прошлого сокета или другим приложением) -
+                        // не сдаваться на всю поездку: до 3 повторов через 5/15/30 с (ревью 2026-12-03, п.4)
+                        val retryIn = CarNetPolicy.earlyFailRetryMs(earlyFails)
+                        if (beacon != null && wifiBMode && autoMode && !stopRequested && session == null && !timedOut && retryIn != null) {
+                            earlyFails++
+                            WLog.ev(WLog.LINK, "rearm", "after" to "early-fail", "n" to earlyFails, "ms" to retryIn)
+                            main.postDelayed({
+                                if (wifiBMode && autoMode && !stopRequested && session == null && !linkWaiting) startWifiB()
+                            }, retryIn)
                             return@post
                         }
                         if (beacon != null && wifiBMode) {

@@ -31,6 +31,7 @@
     <string name="upd_err_incomplete">the file was not downloaded completely</string>
     <string name="upd_err_checksum">checksum mismatch</string>
     <string name="upd_err_not_apk">the file is not a HOG CarLink APK</string>
+    <string name="upd_err_bad_signature">the downloaded file is not signed like the installed HOG CarLink, so it was not installed</string>
     <string name="upd_err_not_newer">version on GitHub (%1$s) is not newer than the installed one (%2$s)</string>
     <string name="upd_err_conflict">it conflicts with the installed app (signed with a different key?)</string>
 </resources>

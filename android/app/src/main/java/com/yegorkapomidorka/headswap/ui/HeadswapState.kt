@@ -72,6 +72,8 @@ class Inputs(
     val refusedFresh: Boolean = false,
     /** Идёт автопроба сервера ГУ (короткая сессия AA, ~1 с). */
     val serverChecking: Boolean = false,
+    /** HOG: сколько мс мост подряд пытается подключиться (запущен, не подключён и не в grace); 0 - не пытается. */
+    val connectingForMs: Long = 0,
 )
 
 object HomeLogic {
@@ -80,6 +82,9 @@ object HomeLogic {
 
     /** Столько попыток подряд «TCP есть, VERSION_RESPONSE нет» - сервер завис. */
     const val HANGS_DOWN = 2
+
+    /** HOG: «Подключаюсь» дольше этого - на главном появляется «Самодиагностика» (ревью 2026-12-03, п.60). */
+    const val CONNECTING_SLOW_MS = 60_000L
 
     val LABELS = listOf(
         UiText.res(R.string.home_stage_server), UiText.res(R.string.home_stage_headunit), UiText.res(R.string.home_stage_aa),
@@ -164,6 +169,7 @@ object HomeLogic {
                     if (i.protocolKnown) StageState.DONE to CARLIFE else StageState.ACTIVE to UiText.res(R.string.home_stage_handshake),
                     StageState.PEND to NONE, StageState.PEND to NONE, StageState.PEND to NONE,
                 ),
+                logLink = i.connectingForMs >= CONNECTING_SLOW_MS,
                 notifText = UiText.res(R.string.notif_cable_waiting),
             )
             i.serverRunning == false -> offState()
@@ -265,6 +271,7 @@ object HeadswapStatus {
     private var graceTotalS = 0
     var connectedSince = 0L
         private set
+    private var connectingSince = 0L
 
     private val graceRe = Regex("""жива\s+(\d+)\s*с""")
 
@@ -307,6 +314,11 @@ object HeadswapStatus {
             connectedSince = 0
         }
         prevRunning = running
+        if (running && !connectedNow && !reconnectingNow) {
+            if (connectingSince == 0L) connectingSince = now
+        } else {
+            connectingSince = 0
+        }
 
         val aaPrefs = AaPrefs(ctx)
         // AaConnector знает об установленных сессиях только в процессе; признак запоминаем, чтобы пережить перезапуск приложения
@@ -332,6 +344,7 @@ object HeadswapStatus {
             serverWorked = serverWorked,
             carAuto = CarProfile(ctx).isSet && CarWifi(ctx).isSet,
             refusedFresh = AaState.serverFailures.refusedFresh,
+            connectingForMs = if (connectingSince > 0) now - connectingSince else 0,
         )
     }
 

@@ -31,6 +31,7 @@
     <string name="upd_err_incomplete">لم يكتمل تنزيل الملف</string>
     <string name="upd_err_checksum">المجموع الاختباري غير مطابق</string>
     <string name="upd_err_not_apk">الملف ليس ملف APK لتطبيق HOG CarLink</string>
+    <string name="upd_err_bad_signature">الملف الذي نُزّل غير موقّع بتوقيع HOG CarLink المثبّت، فلم يُثبَّت</string>
     <string name="upd_err_not_newer">الإصدار على GitHub (%1$s) ليس أحدث من الإصدار المثبّت (%2$s)</string>
     <string name="upd_err_conflict">يتعارض مع التطبيق المثبّت (ربما موقّع بمفتاح مختلف؟)</string>
 </resources>

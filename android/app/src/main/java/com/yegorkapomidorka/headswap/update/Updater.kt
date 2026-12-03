@@ -435,7 +435,27 @@ object Updater {
                 "APK ${arc.versionName} (${arc.longVersionCode}) не новее установленной ${cur.versionName} (${cur.longVersionCode})",
             )
         }
+        // HOG: подпись скачанного APK = подпись установленного. Раньше проверялись только имя пакета и версия, а без
+        // хэша из API (запасной путь при лимите GitHub) целостность держалась на TLS и системе (ревью 2026-12-03, п.75)
+        val installed = signers(pm.getPackageInfo(app.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES))
+        val archive = signers(pm.getPackageArchiveInfo(f.path, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES))
+        if (!signersMatch(installed, archive)) {
+            f.delete()
+            throw Fail(UiText.res(R.string.upd_err_bad_signature), "подпись APK не совпадает с установленной (APK ${archive.size}, установлено ${installed.size})")
+        }
     }
+
+    /** SHA-256 текущих сертификатов подписи пакета (пусто - не удалось прочитать). */
+    private fun signers(p: android.content.pm.PackageInfo?): Set<String> {
+        val si = p?.signingInfo ?: return emptySet()
+        val certs = if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return certs.orEmpty().map { c -> md.digest(c.toByteArray()).joinToString("") { "%02x".format(it) } }.toSet()
+    }
+
+    /** Чистое решение (под тест): у APK есть подписи, и хотя бы одна - из подписей установленного приложения. */
+    fun signersMatch(installed: Set<String>, archive: Set<String>): Boolean =
+        installed.isNotEmpty() && archive.isNotEmpty() && archive.any { it in installed }
 
     private fun install(app: Context, f: File) {
         val installer = app.packageManager.packageInstaller

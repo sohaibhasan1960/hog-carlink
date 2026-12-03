@@ -462,15 +462,20 @@ private fun GoldHandle(modifier: Modifier = Modifier) {
     // язычок цвета акцента; перелив - акцент, высветленный к белому (у золота - #FFF1B8)
     val gold = LocalAccent.current
     val goldLight = if (gold == Pal.GOLD) GOLD_LIGHT else androidx.compose.ui.graphics.lerp(gold, Color.White, 0.7f)
-    val tr = rememberInfiniteTransition(label = "gold-handle")
-    val shimmer = tr.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "shimmer")
-    val glow = tr.animateFloat(0.35f, 0.85f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
+    // HOG: бесконечная анимация только при включённых анимациях - иначе она будит кадры зря (ревью 2026-12-03, п.64)
+    val (shimmer, glow) = if (anim) {
+        val tr = rememberInfiniteTransition(label = "gold-handle")
+        tr.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "shimmer") to
+            tr.animateFloat(0.35f, 0.85f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
+    } else {
+        null to null
+    }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val wDp = with(density) { (lineW + 2 * pad).toDp() }
     val hDp = with(density) { (lineH + 2 * pad).toDp() }
     Canvas(modifier.size(wDp, hDp)) {
-        val g = if (anim) glow.value else 0.55f
-        val x = if (anim) shimmer.value else 0.5f
+        val g = glow?.value ?: 0.55f
+        val x = shimmer?.value ?: 0.5f
         val left = pad
         val top = pad
         // свечение: несколько расширяющихся слоёв всё прозрачнее
