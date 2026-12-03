@@ -85,8 +85,22 @@ object AutoReport {
         p.edit().putStringSet(K_CARS_SENT, capped(sent + tag)).apply()
         markPending(ctx, "LINK-FAIL $reason", AppLog.file)
         AppLog.i("автоотчёт: связь с новой ГУ не удалась ($reason)", true)
-        if (consent(ctx) == Consent.YES) sendInBackground(ctx.applicationContext)
+        // HOG: ревью п.100 - первый такой отчёт уходит сам, даже если согласия ещё не спрашивали: новая машина обычно
+        // у человека, который приложение больше не откроет; следующие - как раньше, после вопроса
+        val first = !p.getBoolean(K_FIRST_AUTO, false)
+        if (sendWithoutAsking(consent(ctx), firstUsed = !first)) {
+            if (consent(ctx) == Consent.ASK) {
+                p.edit().putBoolean(K_FIRST_AUTO, true).apply()
+                AppLog.i("автоотчёт: первый отчёт о новой ГУ отправляю без вопроса", true)
+            }
+            sendInBackground(ctx.applicationContext)
+        }
     }
+
+    private const val K_FIRST_AUTO = "first_auto_sent"
+
+    /** Чистая проверка: согласие есть, или его ещё не спрашивали и первый отчёт без вопроса не уходил. */
+    fun sendWithoutAsking(c: Consent, firstUsed: Boolean): Boolean = c == Consent.YES || (c == Consent.ASK && !firstUsed)
 
     /** Чистая проверка (под тестом): с ГУ ещё не было видео и в этой версии о ней не сообщали. */
     fun shouldReportLink(key: String, tag: String, ok: Set<String>, sent: Set<String>): Boolean = key !in ok && tag !in sent

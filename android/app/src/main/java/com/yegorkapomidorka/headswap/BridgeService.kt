@@ -568,7 +568,16 @@ class BridgeService : Service() {
         val carIface = carNetImpl?.ifaceName
         val carNetwork = if (carIface != null) carNetImpl?.current else null
         val beacon = HotspotBeacon(
-            ifaces = { LanIface.scan().let { all -> if (carNetwork != null) all.filter { it.name == carIface } else all } },
+            ifaces = { LanIface.scan().let { all ->
+                if (carNetwork != null) all.filter { it.name == carIface }
+                else {
+                    // HOG: ревью п.13 - открытая или гостевая сеть Wi-Fi (кафе, офис): маяк в неё не шлём, ГУ из неё не пускаем
+                    val skip = com.yegorkapomidorka.headswap.link.wifi.PublicWifi.untrustedIface(this)
+                    if (skip != null && all.any { it.name == skip } && publicLanLogged.compareAndSet(false, true))
+                        WLog.ev(WLog.LINK, "public-wifi-skip", "iface" to skip)
+                    if (skip == null) all else all.filter { it.name != skip }
+                }
+            } },
             bindNetwork = carNetwork,
             onIfaces = { list ->
                 // Wi-Fi Direct-машине хотспот не нужен, а включённый он занимает Wi-Fi Direct (h214): не просим его включить
@@ -588,7 +597,11 @@ class BridgeService : Service() {
     }
 
     /** Новое ожидание по Wi-Fi (авто или ручное): сброс счётчиков и таймер подсказки про Bluetooth. */
+    /** HOG: «public-wifi-skip» в журнал один раз за ожидание. */
+    private val publicLanLogged = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private fun beginWait() {
+        publicLanLogged.set(false)
         notePrevWaitP2p()
         waitSince = SystemClock.elapsedRealtime()
         carBtNear = false
