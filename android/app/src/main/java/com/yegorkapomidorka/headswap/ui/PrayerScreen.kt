@@ -206,6 +206,8 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
             prefs.soundAlways = it
         }.view, lp(MATCH, WRAP))
         box.addView(valueRow(c.getString(R.string.pr_adhan_sound), prefs.adhanName.ifBlank { adhanBuiltinLabel() }) { pickAdhan() })
+        // HOG: напоминание до азана - в разделе азана (было в «المزيد» среди азкаров)
+        box.addView(valueRow(c.getString(R.string.pr_pre_adhan), preAdhanLabel(prefs.preAdhanMinutes)) { pickPreAdhan() })
 
         box.addView(c.sectionTitle(c.getString(R.string.pr_sec_iqama)))
         box.addView(ToggleRow(c, c.getString(R.string.pr_iqama_on), c.getString(R.string.pr_iqama_on_sub), prefs.iqamaOn) {
@@ -241,7 +243,6 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         more.addView(ToggleRow(c, c.getString(R.string.pr_full_repeat), c.getString(R.string.pr_full_repeat_sub), prefs.fullRepeat) {
             prefs.fullRepeat = it
         }.view, lp(MATCH, WRAP))
-        more.addView(valueRow(c.getString(R.string.pr_pre_adhan), preAdhanLabel(prefs.preAdhanMinutes)) { pickPreAdhan() })
         more.addView(valueRow(c.getString(R.string.pr_dhikr_every), dhikrLabel(prefs.dhikrEvery)) { pickDhikr() })
         more.addView(ToggleRow(c, c.getString(R.string.pr_human), c.getString(R.string.pr_human_sub), prefs.adhkarHuman) {
             prefs.adhkarHuman = it
