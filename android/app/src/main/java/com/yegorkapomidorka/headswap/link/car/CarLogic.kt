@@ -100,6 +100,16 @@ enum class CarNetEvent { AUTO_OFF, STOP, USB_WINS, DESTROY, SESSION_START, SESSI
 
 /** Чистая логика запроса сети машины, без android.*: проверяется JVM-тестами. */
 object CarNetPolicy {
+    /**
+     * HOG (улучшение №3, 2026-12-03): сколько ждать сети машины, прежде чем пускать ГУ через домашний Wi-Fi телефона.
+     * Сессия через дом рвётся при выезде (журнал 26.11: 31 с без связи); сеть машины ([CarWifi.proven]) её не рвёт.
+     */
+    const val PREFER_CAR_NET_MS = 20_000L
+
+    /** Пускать ли ГУ через Wi-Fi-сеть телефона (не машины) сейчас: сеть машины не задана или не проверена, или ждали её достаточно. */
+    fun staLanAllowed(carNetSet: Boolean, carNetProven: Boolean, waitedMs: Long): Boolean =
+        !carNetSet || !carNetProven || waitedMs >= PREFER_CAR_NET_MS
+
     /** HOG: паузы перед повтором после отказа ожидания раньше срока в авторежиме; null - повторы исчерпаны, сдаёмся. */
     val EARLY_FAIL_RETRY_MS = longArrayOf(5_000L, 15_000L, 30_000L)
     fun earlyFailRetryMs(done: Int): Long? = EARLY_FAIL_RETRY_MS.getOrNull(done)
