@@ -531,7 +531,7 @@ class OnboardingScreen(host: MainActivity, private val showAll: Boolean, startAt
                 } else {
                     ssid.setText(net.ssid)
                     pass.setText(net.pass)
-                    AppLog.i("онбординг: QR Wi-Fi машины: сеть «${net.ssid}», пароль " + if (net.pass.isEmpty()) "пустой" else "${net.pass.length} симв.")
+                    AppLog.i("онбординг: QR Wi-Fi машины: сеть (имя ${net.ssid.length} симв., в лог не пишем), пароль " + if (net.pass.isEmpty()) "пустой" else "${net.pass.length} симв.")
                     show(c.getString(R.string.wl_cw_qr_filled), R.color.ok)
                 }
             },

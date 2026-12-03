@@ -1227,6 +1227,14 @@ class PrayerPlayer : Service() {
                 // потеря (другой плеер по просьбе водителя) или временная (звонок) - замолкаем
                 // Коран при звонке - пауза и продолжение после него
                 main.post {
+                    // HOG: подсказка навигации (CAN_DUCK). Для речи (CONTENT_TYPE_SPEECH) Android сам не приглушает, а
+                    // отдаёт решение приложению - раньше чтение шло на полной громкости поверх «поверните направо»
+                    // (ревью 2026-12-03, п.38). Приглушаем и возвращаем громкость на GAIN.
+                    if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                        duck(true)
+                        return@post
+                    }
+                    if (change == AudioManager.AUDIOFOCUS_GAIN) duck(false)
                     when {
                         change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && longForm -> pauseQuran(true)
                         change == AudioManager.AUDIOFOCUS_GAIN && longForm && pausedByFocus -> resumeQuran()
@@ -1240,11 +1248,26 @@ class PrayerPlayer : Service() {
         return am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
     }
 
+    /** HOG: приглушить звучащее на время подсказки навигации ([DUCK_VOLUME]) или вернуть полную громкость. */
+    private var ducked = false
+    private fun duck(on: Boolean) {
+        if (on == ducked) return
+        ducked = on
+        val v = if (on) DUCK_VOLUME else 1f
+        try {
+            player?.setVolume(v, v)
+            exo?.volume = v
+        } catch (_: Exception) {
+        }
+        AppLog.i("намаз: ${if (on) "приглушил под подсказку навигации" else "громкость обратно"}", false)
+    }
+
     private fun startSession() = PrayerSession.playing(this, title, "")
 
     private fun stopSound() {
         saveQuranPos()
         main.removeCallbacks(savePos)
+        ducked = false      // новый звук начинается на полной громкости
         player?.let {
             try {
                 it.stop()
@@ -1418,6 +1441,8 @@ class PrayerPlayer : Service() {
             private set(v) { now = now.copy(paused = v) }
         /** Сколько следующих страниц плана собирать заранее одним звуком. */
         const val PREFETCH_PAGES = 2
+        /** HOG: громкость на время подсказки навигации (п.38 ревью). */
+        const val DUCK_VOLUME = 0.25f
         /** План заучивания: страница и аят (код surah*1000+ayah, 0 - басмала), которые сейчас звучат; 0 / -1 - тишина. Читает MushafActivity. */
         var hifzNowPage: Int
             get() = now.page

@@ -44,7 +44,7 @@ object PrayerLocation {
                 Thread({
                     val (place, country) = describe(app, l)
                     PrayerPrefs(app).setLocation(l.latitude, l.longitude, place, country)
-                    AppLog.i("намаз: место %.3f, %.3f %s %s".format(Locale.US, l.latitude, l.longitude, place, country ?: "-"))
+                    AppLog.i("намаз: место %.3f, %.3f %s".format(Locale.US, l.latitude, l.longitude, country ?: "-"))      // HOG: без названия города (п.70 ревью)
                     PrayerAlarms.reschedule(app)
                     main.post { done(true) }
                 }, "prayer-location").start()
@@ -92,6 +92,40 @@ object PrayerLocation {
 
     private fun fine(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * HOG: при подключении машины - только последняя известная точка (без GPS), и если телефон дальше [MOVED_KM] от
+     * сохранённого места, обновить место и время намаза (ревью 2026-12-03, п.42: после поездки в другой город
+     * время оставалось прежним, пока не откроешь экран намаза).
+     */
+    fun refreshIfMoved(ctx: Context) {
+        val app = ctx.applicationContext
+        val prefs = PrayerPrefs(app)
+        if (!prefs.enabled || !granted(app)) return
+        val lm = app.getSystemService(LocationManager::class.java) ?: return
+        val l = lastKnown(lm)?.takeIf { System.currentTimeMillis() - it.time < FRESH_MS } ?: return
+        val km = if (prefs.hasLocation) distanceKm(prefs.lat, prefs.lon, l.latitude, l.longitude) else Double.MAX_VALUE
+        if (!shouldRefresh(prefs.hasLocation, km)) return
+        AppLog.i("намаз: телефон в %.0f км от сохранённого места - обновляю место и время".format(Locale.US, km.coerceAtMost(99_999.0)), true)
+        refresh(app) {}
+    }
+
+    /** Чистое решение (под тест): места нет или сдвиг больше [MOVED_KM]. */
+    fun shouldRefresh(hasLocation: Boolean, movedKm: Double): Boolean = !hasLocation || movedKm > MOVED_KM
+
+    /** Расстояние по большому кругу, км. */
+    fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val r = 6371.0
+        val dLat = Math.toRadians(lat2 - lat1)
+        val dLon = Math.toRadians(lon2 - lon1)
+        val s1 = Math.sin(dLat / 2)
+        val s2 = Math.sin(dLon / 2)
+        val a = s1 * s1 + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * s2 * s2
+        return 2 * r * Math.asin(Math.sqrt(a.coerceIn(0.0, 1.0)))
+    }
+
+    const val MOVED_KM = 20.0
+    private const val FRESH_MS = 6 * 60 * 60_000L
+
     /** Место по названию города (если геолокация недоступна): Geocoder, нужна сеть. [done] на главной нити. */
     fun byName(ctx: Context, name: String, done: (Boolean) -> Unit) {
         val app = ctx.applicationContext
@@ -102,7 +136,7 @@ object PrayerLocation {
                 val a = if (Geocoder.isPresent()) Geocoder(app, Locale.getDefault()).getFromLocationName(name, 1)?.firstOrNull() else null
                 if (a != null) {
                     PrayerPrefs(app).setLocation(a.latitude, a.longitude, a.locality ?: a.featureName ?: name, a.countryCode)
-                    AppLog.i("намаз: место по названию «$name»: %.3f, %.3f %s".format(Locale.US, a.latitude, a.longitude, a.countryCode ?: "-"))
+                    AppLog.i("намаз: место по названию: %.3f, %.3f %s".format(Locale.US, a.latitude, a.longitude, a.countryCode ?: "-"))
                     PrayerAlarms.reschedule(app)
                     true
                 } else false

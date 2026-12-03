@@ -310,18 +310,21 @@ object SettingsGrid {
 
 /** Подпись типа сети в рейке. Типы - константы TelephonyManager.NETWORK_TYPE_*. */
 object NetLabel {
-    const val NONE = "нет"
+    /** HOG: пусто, а не русское «нет» на экране машины арабского водителя (ревью 2026-12-03, п.58). */
+    const val NONE = ""
     private const val NR = 20
     private const val LTE = 13
+    private const val LTE_CA = 19
     private val G3 = setOf(3, 8, 9, 10, 15, 17)
     private val G2 = setOf(1, 2, 4, 7, 11, 16)
 
+    /** Неизвестный тип, нет связи или нет разрешения - пусто, а не выдуманное «4G». */
     fun cellular(type: Int?): String = when {
         type == NR -> "5G"
-        type == LTE -> "4G"
+        type == LTE || type == LTE_CA -> "4G"
         type in G3 -> "3G"
         type in G2 -> "2G"
-        else -> "4G"
+        else -> NONE
     }
 }
 

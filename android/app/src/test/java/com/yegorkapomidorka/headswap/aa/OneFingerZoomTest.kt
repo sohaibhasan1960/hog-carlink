@@ -18,6 +18,24 @@ class OneFingerZoomTest {
         zoom.onTouch(up, x, y, 0, 0, t + 80)
     }
 
+    @Test fun sidewaysDragAfterTapIsAPanNotAZoom() {
+        tap(400, 300, 0)
+        out.clear()
+        zoom.onTouch(down, 400, 300, 0, 0, 150)
+        zoom.onTouch(move, 430, 305, 0, 0, 170)                    // вбок больше, чем вниз
+        zoom.onTouch(move, 480, 306, 0, 0, 190)
+        zoom.onTouch(up, 480, 306, 0, 0, 300)
+        assertEquals(listOf("0 400,300", "2 430,305", "2 480,306", "1 480,306"), out)
+        assertEquals(0, zoom.pinches)
+    }
+
+    @Test fun mostlyVerticalDragAfterTapIsStillAZoom() {
+        tap(640, 344, 0)
+        zoom.onTouch(down, 640, 344, 0, 0, 150)
+        zoom.onTouch(move, 650, 400, 0, 0, 170)                    // вниз больше, чем вбок
+        assertEquals(1, zoom.pinches)
+    }
+
     @Test fun pinchNearEdgeStillHasRoomToZoomIn() {
         tap(1171, 621, 0)                                          // как в логе 2026-11-27: у правого края
         out.clear()

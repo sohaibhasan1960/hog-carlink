@@ -116,7 +116,15 @@ object LogShare {
             Toast.makeText(ctx, ctx.getString(R.string.share_no_log), Toast.LENGTH_SHORT).show()
             return
         }
-        shareFile(ctx, f, "text/plain", ctx.getString(R.string.share_subject_log, f.name))
+        // HOG: делимся очищенной копией (MAC, координаты, ключи - как в автоотчёте), не сырым файлом (ревью п.69)
+        val copy = File(reportDir(ctx), f.name)
+        try {
+            copy.outputStream().buffered().use { copyTail(f, it) }
+        } catch (e: Exception) {
+            AppLog.e("не подготовить копию лога", e)
+            return
+        }
+        shareFile(ctx, copy, "text/plain", ctx.getString(R.string.share_subject_log, f.name))
     }
 
     /** Архив: логи + сведения об устройстве и настройках. Без контактов и геопозиции. */
@@ -200,6 +208,7 @@ object LogShare {
     fun wirelessLines(lines: List<String>): List<String> = wirelessLines(lines.asSequence()).toList()
 
     /** Файл целиком или только последние MAX_FILE_BYTES (hexdump'ы раздувают лог). */
+    /** Хвост файла (до [MAX_FILE_BYTES]) построчно через [AutoReport.redact]: в архив и «поделиться» - без личного. */
     private fun copyTail(f: File, to: java.io.OutputStream) {
         RandomAccessFile(f, "r").use { raf ->
             val len = raf.length()
@@ -207,12 +216,14 @@ object LogShare {
                 raf.seek(len - MAX_FILE_BYTES)
                 to.write("[... начало обрезано, показаны последние ${MAX_FILE_BYTES / 1024} КиБ ...]\n".toByteArray())
             }
-            val buf = ByteArray(64 * 1024)
+            val reader = java.io.BufferedReader(java.io.InputStreamReader(java.nio.channels.Channels.newInputStream(raf.channel), Charsets.UTF_8))
+            val w = to.bufferedWriter(Charsets.UTF_8)
             while (true) {
-                val n = raf.read(buf)
-                if (n <= 0) break
-                to.write(buf, 0, n)
+                val line = reader.readLine() ?: break
+                w.write(com.yegorkapomidorka.headswap.support.AutoReport.redact(line))
+                w.write("\n")
             }
+            w.flush()
         }
     }
 

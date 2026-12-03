@@ -1089,8 +1089,18 @@ class AaBridgeCore(
         }
         synchronized(touchLock) {
             if (desktopInputEnabled && fingers.isNotEmpty()) peer?.let { sendFingers(it, 3, 0, "CANCEL") }
+            // HOG: AA живёт дальше - пальцы, прижатые на момент обрыва CarLife, отпустить (у AA нет CANCEL): иначе после
+            // переподключения карта «залипала», первые касания терялись (ревью 2026-12-03, п.19)
+            if (!desktopInputEnabled && fingers.isNotEmpty()) peer?.let { p ->
+                if (fingers.size > 1) {
+                    sendFingers(p, AapMessages.TOUCH_POINTER_UP, 1, "POINTER_UP (обрыв)")
+                    fingers.removeAt(1)
+                }
+                sendFingers(p, AapMessages.TOUCH_UP, 0, "UP (обрыв)")
+            }
             fingers.clear()
         }
+        oneFingerZoom.reset()
         log("BRIDGE CarLife закрыт (AA ${if (aaVideoSeen) "жива" else "без видео"}, держим)", true)
         return true
     }

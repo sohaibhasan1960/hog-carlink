@@ -96,15 +96,15 @@
     <string name="home_share">مشاركة التطبيق</string>
     <string name="home_share_text">HOG CarLink: تطبيق Android Auto للسيارات ذات شاشة CarLife (السيارات الصينية التي لا تدعم Android Auto). اضغط الرابط ثم «تثبيت»:</string>
     <!-- HOG CarLink: نصوص 4.0 من المشروع الأصلي -->
-    <string name="home_title_unknown">تحقق من خادم شاشة السيارة</string>
-    <string name="home_title_checking">جارٍ فحص خادم شاشة السيارة</string>
-    <string name="home_sub_unknown">لم يتمكن HOG CarLink من فحص الخادم. في Android Auto ← ⋮: إذا رأيت «إيقاف خادم وحدة الرأس» فهو يعمل؛ وإذا رأيت «بدء خادم وحدة الرأس» فشغّله.</string>
+    <string name="home_title_unknown">تحقق من خادم الوحدة الرئيسية</string>
+    <string name="home_title_checking">جارٍ فحص خادم الوحدة الرئيسية</string>
+    <string name="home_sub_unknown">لم يتمكن HOG CarLink من فحص الخادم. في Android Auto ← ⋮: إذا رأيت «إيقاف خادم الوحدة الرئيسية» فهو يعمل؛ وإذا رأيت «بدء خادم الوحدة الرئيسية» فشغّله.</string>
     <string name="home_sub_checking">ثانيتان: يتصل HOG CarLink بـ Android Auto لحظة قصيرة.</string>
-    <string name="home_sub_parked_unknown">الرحلة القادمة: إذا لم يظهر Android Auto، تحقق من خادم شاشة السيارة: Android Auto ← ⋮.</string>
+    <string name="home_sub_parked_unknown">الرحلة القادمة: إذا لم يظهر Android Auto، تحقق من خادم الوحدة الرئيسية: Android Auto ← ⋮.</string>
     <string name="home_stage_unknown">لم يُفحص</string>
     <string name="home_stage_checking">جارٍ الفحص</string>
     <string name="notif_parked_unknown">انفصلت السيارة</string>
-    <string name="notif_server_unknown">تحقق من أن خادم شاشة السيارة يعمل</string>
+    <string name="notif_server_unknown">تحقق من أن خادم الوحدة الرئيسية يعمل</string>
     <string name="mock_dev_title">خيارات المطوّرين</string>
     <string name="mock_dev_wifi">تصحيح الأخطاء اللاسلكي</string>
     <string name="mock_dev_pair">إقران الجهاز برمز الإقران</string>

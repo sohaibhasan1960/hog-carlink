@@ -75,7 +75,17 @@ class OneFingerZoom(
     private fun onMove(x: Int, y: Int) {
         when (state) {
             State.PENDING -> {
-                if (abs(y - downY) < START_PX) return
+                val dx = abs(x - downX)
+                val dy = abs(y - downY)
+                if (dx < START_PX && dy < START_PX) return
+                if (dx > dy) {
+                    // HOG: сдвиг вбок - это протяжка карты после быстрого касания, а не масштаб: отдать как обычный
+                    // жест сразу, без скачка в конце (ревью 2026-12-03, п.20)
+                    state = State.FIRST_DOWN
+                    sink(AapMessages.TOUCH_DOWN, downX, downY, 0, 0)
+                    sink(AapMessages.TOUCH_MOVE, x, y, 0, 0)
+                    return
+                }
                 startPinch()
                 movePinch(y)
             }

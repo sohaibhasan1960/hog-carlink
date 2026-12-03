@@ -2,6 +2,6 @@
 <resources>
     <string name="aa_srv_channel">خادم Android Auto</string>
     <string name="aa_srv_title">خادم الوحدة الرئيسية في Android Auto متوقف</string>
-    <string name="aa_srv_text">أوقفه الهاتف في الخلفية. اضغط هنا، ثم في إعدادات Android Auto افتح ⋮ واختر «بدء تشغيل خادم الوحدة الرئيسية».</string>
+    <string name="aa_srv_text">أوقفه الهاتف في الخلفية. اضغط هنا، ثم في إعدادات Android Auto افتح ⋮ واختر «بدء خادم الوحدة الرئيسية».</string>
     <string name="aa_srv_action">تشغيل الخادم</string>
 </resources>

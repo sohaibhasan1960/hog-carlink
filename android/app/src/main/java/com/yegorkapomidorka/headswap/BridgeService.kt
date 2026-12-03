@@ -1499,7 +1499,10 @@ class BridgeService : Service() {
             core.micModeProvider = { aaPrefs.micMode }
             core.mushafWhileDriving = { com.yegorkapomidorka.headswap.prayer.QuranPrefs(this).mushafDriving }
             core.onCarMedia = { main.post { checkBtMedia("AA MEDIA START") } }
-            core.onFirstCarlifeStart = { main.post { scheduleQuranResume() } }
+            core.onFirstCarlifeStart = { main.post {
+                scheduleQuranResume()
+                com.yegorkapomidorka.headswap.prayer.PrayerLocation.refreshIfMoved(this)      // HOG: время намаза после поездки
+            } }
             core.onServerDown = { down -> main.post { aaServerNotice(down) } }
             core.huMicMemo = com.yegorkapomidorka.headswap.aa.HuMicMemo({ aaPrefs.huMicSilent }, { aaPrefs.huMicSilent = it })
             val audio = getSystemService(AudioManager::class.java)

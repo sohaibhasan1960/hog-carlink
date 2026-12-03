@@ -160,10 +160,11 @@ object AutoReport {
         }
         val log = p.getString(K_LOG, null)?.let { File(it) }?.takeIf { it.isFile }
         val report = buildString {
-            append(LogShare.deviceInfo(ctx)).append("\n\n=== ").append(reason).append('\n')
+            // HOG: причина (текст исключения) тоже через redact - раньше уходила как есть (ревью п.71)
+            append(LogShare.deviceInfo(ctx)).append("\n\n=== ").append(redact(reason)).append('\n')
             if (log != null) append("\n=== ").append(log.name).append(" (конец)\n").append(redact(tail(log, LOG_TAIL)))
         }
-        SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", AaPrefs(ctx).lastHuLabel, ver, reason.take(2000), report)
+        SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", AaPrefs(ctx).lastHuLabel, ver, redact(reason).take(2000), report)
         p.edit().remove(K_PENDING).remove(K_LOG).putLong(K_SENT_DAY, day).putInt(K_SENT_COUNT, count + 1).apply()
         AppLog.i("автоотчёт отправлен (${report.length} символов)", true)
     }
@@ -197,14 +198,20 @@ object AutoReport {
     private val MAC = Regex("""\b([0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2})[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}\b""")
     private val PLACE = Regex("""(место[^:\n]*:? )(-?\d+)\.(\d)\d*, (-?\d+)\.(\d)\d*""")
     private val TESLA_KEY = Regex("""([?&]k=)[A-Za-z0-9]+""")
+    /** Название города после координат в старых строках «намаз: место …» - оставить только код страны. */
+    private val PLACE_NAME = Regex("""(место[^:\n]*:? -?\d+\.\d, -?\d+\.\d) [^\n]*?(\b[A-Z]{2}|-)?$""", RegexOption.MULTILINE)
+    /** Имя сети машины в старых строках «сеть «…»» (с 2026-12-03 в лог не пишется). */
+    private val SSID = Regex("""(сеть «)[^»\n]{1,64}(»)""")
 
     /**
      * HOG: личное перед отправкой в поддержку. MAC - только производитель (первые 3 байта), место для намаза -
-     * до 0,1° (~10 км, для времени намаза хватает), ключ страницы Tesla - скрыт.
+     * до 0,1° (~10 км, для времени намаза хватает) без названия города, имя сети машины и ключ страницы Tesla - скрыты.
      */
     fun redact(s: String): String = s
         .replace(MAC) { "${it.groupValues[1]}:xx:xx:xx" }
         .replace(PLACE) { m -> val g = m.groupValues; "${g[1]}${g[2]}.${g[3]}, ${g[4]}.${g[5]}" }
+        .replace(PLACE_NAME) { m -> m.groupValues[1] + " " + m.groupValues[2].ifEmpty { "-" } }
+        .replace(SSID) { "${it.groupValues[1]}***${it.groupValues[2]}" }
         .replace(TESLA_KEY) { "${it.groupValues[1]}***" }
 
     private val NOISE = Regex(

@@ -140,7 +140,11 @@ class LauncherLogicTest {
         assertEquals("4G", NetLabel.cellular(13))
         assertEquals("3G", NetLabel.cellular(3))
         assertEquals("2G", NetLabel.cellular(1))
-        assertEquals("4G", NetLabel.cellular(null))
+        assertEquals("4G", NetLabel.cellular(19))           // LTE_CA
+        // HOG: нет разрешения, нет связи (0) или неизвестный тип - пусто, не «4G» и не русское «нет»
+        assertEquals("", NetLabel.cellular(null))
+        assertEquals("", NetLabel.cellular(0))
+        assertEquals("", NetLabel.NONE)
     }
 
     @Test fun cardViewRestoresOldPrefs() {
