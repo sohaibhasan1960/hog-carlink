@@ -175,10 +175,45 @@ private fun Context.updateStatus(): Pair<String, Int> {
     }
 }
 
-/** Главный экран настроек: разделы с текущими значениями, помощь, версия. */
 /** HOG: «متقدّم» раскрыт (пока жив процесс; по умолчанию свёрнут). */
 private var advancedOpen = false
 
+/** Заголовок-раскрывашка со стрелкой (56 dp): касание раскрывает/сворачивает [card]; TalkBack слышит состояние. */
+private fun collapsibleHeader(c: Context, card: View, label: String, onToggle: (Boolean) -> Unit): View {
+    val arrow = c.icon(R.drawable.ic_chevron, 20, c.clr(R.color.on2))
+    var header: View? = null
+    fun mark() {
+        val open = card.visibility == View.VISIBLE
+        arrow.rotation = c.chevronRotation(open)
+        // HOG: TalkBack должен знать, раскрыт ли раздел (ревью 2026-12-03, п.62)
+        header?.let { h ->
+            val state = c.getString(if (open) R.string.set_state_expanded else R.string.set_state_collapsed)
+            if (android.os.Build.VERSION.SDK_INT >= 30) h.stateDescription = state
+            else h.contentDescription = "$label, $state"
+        }
+    }
+    return c.hbox(10).apply {
+        header = this
+        pad(c, 4, 0, 4, 0)
+        minimumHeight = c.dp(56)
+        gravity = Gravity.CENTER_VERTICAL
+        background = c.rippleBg(null, 12)
+        isClickable = true
+        isFocusable = true
+        contentDescription = label
+        addView(c.text(label, 17f, 600), lp(0, WRAP, 1f))
+        addView(arrow)
+        setOnClickListener {
+            val open = card.visibility != View.VISIBLE
+            onToggle(open)
+            card.visibility = if (open) View.VISIBLE else View.GONE
+            mark()
+        }
+        mark()
+    }
+}
+
+/** Главный экран настроек: разделы с текущими значениями, помощь, версия. */
 class SettingsScreen(host: MainActivity) : Screen(host) {
     /** HOG: число приложений для ГУ, посчитанное при показе экрана; -1 - пересчитать. Объявлено до init: refreshSummaries зовётся из него. */
     private var appsCount = -1
@@ -266,41 +301,8 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
         refreshSummaries()
     }
 
-
     /** Заголовок «متقدّم» со стрелкой: касание раскрывает/сворачивает [card] (56 dp, читается TalkBack как кнопка). */
-    private fun advancedHeader(card: View): View {
-        val c = ctx
-        val arrow = c.icon(R.drawable.ic_chevron, 20, c.clr(R.color.on2))
-        var header: View? = null
-        fun mark() {
-            val open = card.visibility == View.VISIBLE
-            arrow.rotation = c.chevronRotation(open)
-            // HOG: TalkBack должен знать, раскрыт ли раздел (ревью 2026-12-03, п.62)
-            header?.let { h ->
-                val state = c.getString(if (open) R.string.set_state_expanded else R.string.set_state_collapsed)
-                if (android.os.Build.VERSION.SDK_INT >= 30) h.stateDescription = state
-                else h.contentDescription = c.getString(R.string.set_group_advanced) + ", " + state
-            }
-        }
-        return c.hbox(10).apply {
-            header = this
-            pad(c, 4, 0, 4, 0)
-            minimumHeight = c.dp(56)
-            gravity = Gravity.CENTER_VERTICAL
-            background = c.rippleBg(null, 12)
-            isClickable = true
-            isFocusable = true
-            contentDescription = c.getString(R.string.set_group_advanced)
-            addView(c.text(c.getString(R.string.set_group_advanced), 17f, 600), lp(0, WRAP, 1f))
-            addView(arrow)
-            setOnClickListener {
-                advancedOpen = card.visibility != View.VISIBLE
-                card.visibility = if (advancedOpen) View.VISIBLE else View.GONE
-                mark()
-            }
-            mark()
-        }
-    }
+    private fun advancedHeader(card: View): View = collapsibleHeader(ctx, card, ctx.getString(R.string.set_group_advanced)) { advancedOpen = it }
 
     /** HOG CarLink: строка в стиле разделов (значок на плашке, подпись, стрелка) для своих экранов. */
     private fun navRow(icon: Int, title: String, sub: String, onClick: () -> Unit): View {
@@ -1419,13 +1421,17 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             aa.systemToCar = it
         }.view, lp(MATCH, WRAP).margins(c, 0, 6, 0, 0))
 
-        body.addView(c.sectionTitle(c.getString(R.string.set_music_rate)))
+        // HOG: частота дискретизации - техническая настройка для слабых ГУ: свёрнута под «خيارات صوت متقدمة» (ревью п.61)
+        val tech = c.vbox(0).apply { visibility = View.GONE }
+        body.addView(collapsibleHeader(c, tech, c.getString(R.string.set_sound_advanced)) {}, lp(MATCH, WRAP).margins(c, 0, 12, 0, 0))
+        body.addView(tech, lp(MATCH, WRAP))
+        tech.addView(c.sectionTitle(c.getString(R.string.set_music_rate)))
         for (r in MusicRate.values()) {
             val row = RadioRow(c, c.getString(r.titleRes), "") { setMusicRate(r) }
             rateRows[r] = row
-            body.addView(row.view, lp(MATCH, WRAP))
+            tech.addView(row.view, lp(MATCH, WRAP))
         }
-        note(c.getString(R.string.set_music_rate_note))
+        tech.addView(c.text(c.getString(R.string.set_music_rate_note), 13f, 400, c.clr(R.color.on2)), lp(MATCH, WRAP).margins(c, 4, 4, 4, 0))
         refreshMusicRate()
 
         body.addView(c.sectionTitle(c.getString(R.string.set_mic)))

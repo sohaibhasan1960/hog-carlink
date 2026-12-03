@@ -14,6 +14,7 @@
 
     <string name="home_desk_title_activate">فعّل HOG CarLink</string>
     <string name="home_desk_title_error">لم تبدأ الشاشة الرئيسية</string>
+    <string name="home_desk_sub_error_generic">توقّف وضع الشاشة الكاملة بسبب خطأ. اضغط «التشخيص الذاتي» لمعرفة السبب.</string>
 
     <string name="home_desk_sub_activate">يلزم تفعيل لمرة واحدة عبر «تصحيح الأخطاء اللاسلكي».</string>
     <string name="home_desk_sub_activate_paired">يضيع التفعيل بعد إعادة تشغيل الهاتف. كرّره عبر «تصحيح الأخطاء اللاسلكي»: يستغرق نصف دقيقة.</string>

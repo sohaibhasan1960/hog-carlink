@@ -42,6 +42,8 @@ class DesktopInputs(
     val recovering: Boolean,
     val status: String,
     val error: String?,
+    /** HOG: [error] - готовый текст для человека (из ресурсов); false - технический (исключение, служебная строка на русском). */
+    val errorReadable: Boolean = true,
     val wireless: Boolean = false,
     /** Размер видео текущей сессии («1280×720»). */
     val videoRes: String = "1280×720",
@@ -81,7 +83,9 @@ object DesktopHomeLogic {
         )
         // настоящее восстановление error сбрасывает (BridgeService), а оборванное оставляет и его, и строку «(1/2)…»: тогда это ошибка
         i.error != null -> state(
-            DesktopPhase.ERROR, Tone.ERR, HeroIcon.ALERT, UiText.res(R.string.home_desk_title_error), UiText.raw(i.error),
+            DesktopPhase.ERROR, Tone.ERR, HeroIcon.ALERT, UiText.res(R.string.home_desk_title_error),
+            // HOG: технический текст ошибки водителю не показываем - он в журнале и самодиагностике (ревью 2026-12-03, п.51)
+            if (i.errorReadable) UiText.raw(i.error) else UiText.res(R.string.home_desk_sub_error_generic),
             listOf(
                 StageState.DONE to ACTIVE,
                 if (i.bridgeRunning) StageState.DONE to (if (i.wireless) CARLIFE_WIFI else CARLIFE) else StageState.PEND to NONE,
@@ -157,6 +161,7 @@ object DesktopHomeStatus {
             recovering = status in recoveringTexts(ctx),
             status = status,
             error = DexState.error,
+            errorReadable = DexState.error?.let { it in readableErrors(ctx) } ?: true,
             wireless = CarLifeState.wirelessSession,
             videoRes = (CarLifeState.videoMode ?: aa.videoGeometry.effective(aa.transcode)).outLabel,
             desktopName = desktopName(ctx),
@@ -166,6 +171,13 @@ object DesktopHomeStatus {
     }
 
     fun current(ctx: Context): DesktopHomeState = DesktopHomeLogic.compute(inputs(ctx))
+
+    /** HOG: ошибки рабочего стола, которые уже написаны для человека (строки ресурсов на языке телефона). */
+    private fun readableErrors(ctx: Context): Set<String> = setOf(
+        ctx.getString(R.string.desk_not_activated),
+        ctx.getString(R.string.desk_recovery_stopped),
+        ctx.getString(R.string.desk_recovery_screen_busy),
+    )
 
     private fun recoveringTexts(ctx: Context): Set<String> = recoveringTexts ?: buildSet {
         val locales = listOf(Locale.forLanguageTag("ru"), Locale.ENGLISH, Locale.forLanguageTag("ar"), ctx.resources.configuration.locales[0])

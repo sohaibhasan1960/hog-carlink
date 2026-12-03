@@ -17,9 +17,10 @@ class DesktopHomeLogicTest {
         name: String = "Headswap",
         usbAudio: Boolean = false,
         usbDebug: Boolean = false,
+        readable: Boolean = true,
     ) = DesktopInputs(
         ready, paired, running, desktop, recovering, status, error,
-        wireless = wireless, videoRes = "1920×1080", desktopName = name, usbAudio = usbAudio, needUsbDebug = usbDebug,
+        wireless = wireless, videoRes = "1920×1080", desktopName = name, usbAudio = usbAudio, needUsbDebug = usbDebug, errorReadable = readable,
     )
 
     private fun DesktopHomeState.stage(i: Int) = stages[i].second
@@ -107,6 +108,13 @@ class DesktopHomeLogicTest {
         val dead = DesktopHomeLogic.compute(inp(running = false, error = "boom"))
         assertEquals(StageState.PEND, dead.stage(1).first)
         assertEquals(listOf(DesktopButton.DIAG), dead.buttons)
+    }
+
+    @Test
+    fun technicalErrorIsReplacedWithReadableText() {
+        val s = DesktopHomeLogic.compute(inp(running = true, error = "IllegalStateException: surface", readable = false))
+        assertEquals(DesktopPhase.ERROR, s.phase)
+        assertEquals(UiText.res(R.string.home_desk_sub_error_generic), s.sub)
     }
 
     @Test

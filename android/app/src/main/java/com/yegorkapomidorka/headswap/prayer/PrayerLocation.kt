@@ -61,8 +61,9 @@ object PrayerLocation {
             return
         }
         // все включённые источники сразу (сеть/Wi-Fi, fused, спутники): кто первый - тот и даёт место
-        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
-            .filter { p -> try { lm.isProviderEnabled(p) && (p != LocationManager.GPS_PROVIDER || fine(app)) } catch (_: Exception) { false } }
+        val enabled = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { p -> try { lm.isProviderEnabled(p) } catch (_: Exception) { false } }
+        val providers = providersFor(enabled, fine(app))
         AppLog.i("намаз: ищу место через $providers")
         if (providers.isEmpty()) {
             save(null)
@@ -88,6 +89,15 @@ object PrayerLocation {
                 AppLog.i("намаз: $p: ${e.javaClass.simpleName}: ${e.message}")
             }
         }
+    }
+
+    /**
+     * HOG: для времени намаза хватает точности сети (город): спутники берём, только если сетевых источников нет -
+     * иначе каждое обновление места будило GPS (ревью 2026-12-03, п.43).
+     */
+    fun providersFor(enabled: List<String>, fine: Boolean): List<String> {
+        val coarse = enabled.filter { it != LocationManager.GPS_PROVIDER }
+        return coarse.ifEmpty { enabled.filter { it == LocationManager.GPS_PROVIDER && fine } }
     }
 
     private fun fine(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED

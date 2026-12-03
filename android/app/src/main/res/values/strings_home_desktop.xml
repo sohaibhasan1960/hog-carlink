@@ -14,6 +14,7 @@
 
     <string name="home_desk_title_activate">Activate HOG CarLink</string>
     <string name="home_desk_title_error">The home screen did not start</string>
+    <string name="home_desk_sub_error_generic">The full-screen mode stopped with an error. Tap Self-diagnosis to see what happened.</string>
 
     <string name="home_desk_sub_activate">A one-time activation via “Wireless debugging” is needed.</string>
     <string name="home_desk_sub_activate_paired">The activation is lost after a phone restart. Repeat it via “Wireless debugging”: half a minute.</string>

@@ -88,6 +88,15 @@ object BeaconCodec {
     fun isProbe(data: ByteArray, len: Int): Boolean = String(data, 0, len, Charsets.ISO_8859_1).contains("carlifehost")
 }
 
+/** HOG: темп маяка: после [SLOW_AFTER_MS] без подключения ГУ - в [FACTOR] раз реже. */
+object BeaconPace {
+    const val SLOW_AFTER_MS = 10 * 60_000L
+    const val FACTOR = 3
+    fun slow(runningMs: Long): Boolean = runningMs >= SLOW_AFTER_MS
+    fun intervalMs(base: Long, slow: Boolean): Long = if (slow) base * FACTOR else base
+    fun sweepMs(base: Long, slow: Boolean): Long = if (slow) base * FACTOR else base
+}
+
 /**
  * Ветка B: телефон раздаёт хотспот, ГУ в нём клиент. Раз в 2 с маяк «CarlifeHost» на UDP 7999 в broadcast каждого
  * подходящего интерфейса, раз в 12 с unicast каждому адресу подсети хотспота (часть ГУ broadcast не ловит: FT, CL2AA);
@@ -171,13 +180,22 @@ class HotspotBeacon(
         val firstSweep = HashSet<String>()
         var lastSweep = Long.MIN_VALUE / 2
         var lastSummary = clock()
+        val started = clock()
+        var slowLogged = false
         try {
             openSender().use { s ->
                 s.broadcast = true
                 while (running.get()) {
                     val now = clock()
                     val list = refresh()
-                    val sweep = bindNetwork == null && now - lastSweep >= sweepMs
+                    // HOG: долго никто не отвечает (сидим в машине без CarLife, ГУ выключена) - маяк реже: радио и
+                    // процессор не будятся каждые 2 с часами (ревью 2026-12-03, п.12)
+                    val slow = BeaconPace.slow(now - started)
+                    if (slow && !slowLogged) {
+                        slowLogged = true
+                        WLog.ev("udp", "beacon-slow", "afterMs" to now - started)
+                    }
+                    val sweep = bindNetwork == null && now - lastSweep >= BeaconPace.sweepMs(sweepMs, slow)
                     if (sweep) lastSweep = now
                     for (i in list) {
                         val targets = ArrayList<InetAddress>()
@@ -202,7 +220,7 @@ class HotspotBeacon(
                         lastSummary = now
                         WLog.ev("udp", "beacon", "sent" to sent, "failed" to failed, "probes" to probes, "ifaces" to list.joinToString(",") { it.name })
                     }
-                    Thread.sleep(intervalMs)
+                    Thread.sleep(BeaconPace.intervalMs(intervalMs, slow))
                 }
             }
         } catch (_: InterruptedException) {

@@ -3658,7 +3658,7 @@ class AaConnector(
                 // HOG: и на телефоне - уведомление с кнопкой в настройки AA; сервер всё ещё молчит - напомнить снова раз в
                 // SERVER_NOTICE_REPEAT_MS (нажатое уведомление закрывается само, а запуск мог не удаться, ревью п.22)
                 val nowMs = System.nanoTime() / 1_000_000
-                if (!serverDownShown || nowMs - serverDownShownAt >= SERVER_NOTICE_REPEAT_MS) {
+                if (serverNoticeDue(serverDownShown, serverDownShownAt, nowMs)) {
                     serverDownShown = true
                     serverDownShownAt = nowMs
                     core.onServerDown(true)
@@ -3706,5 +3706,9 @@ class AaConnector(
         private const val REFUSED_REASON = AapSession.UNAVAILABLE_REASON + "ConnectException"
         /** HOG: повтор уведомления «сервер ГУ остановлен», пока сервер молчит (ревью п.22). */
         const val SERVER_NOTICE_REPEAT_MS = 3 * 60_000L
+
+        /** HOG: пора ли (снова) показать «сервер ГУ остановлен»: ещё не показано или прошло [SERVER_NOTICE_REPEAT_MS] (ревью п.28). */
+        fun serverNoticeDue(shown: Boolean, shownAtMs: Long, nowMs: Long): Boolean =
+            !shown || nowMs - shownAtMs >= SERVER_NOTICE_REPEAT_MS
     }
 }
