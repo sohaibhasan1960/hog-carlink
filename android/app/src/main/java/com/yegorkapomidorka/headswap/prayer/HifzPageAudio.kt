@@ -64,12 +64,19 @@ object HifzPageAudio {
     }
 
     /**
-     * HOG: ждать сборки страниц перед первым звуком, только если не собрана одна страница; больше - звучать сразу по
-     * аятам, а страницы собрать в фоне на следующий раз (ревью 2026-12-03, п.45: минута тишины на мобильной сети).
+     * HOG: сборки в фоне (заранее и после звука) - по одной и без повторов. Несобранная страница больше не ждёт
+     * сборки: звучит сразу по аятам (рейс 2026-12-03: ожидание 16-48 с, пять нажатий «تشغيل», и каждое запускало
+     * свою предсборку - до пяти сборок делили одну сеть).
      */
-    const val WAIT_BUILD_MAX = 1
+    private val background = SerialOnce(java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "hifz-page-build").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+    })
 
-    fun waitForBuild(missing: Int): Boolean = missing in 1..WAIT_BUILD_MAX
+    /** Поставить страницы в фоновую сборку; уже стоящие в очереди не дублируются. Возвращает, сколько добавлено. */
+    fun buildLater(ctx: Context, voice: QuranPages.Voice, pages: List<Int>): Int {
+        val app = ctx.applicationContext
+        return pages.count { p -> background.submit("${voice.name}:$p") { build(app, voice, p) } }
+    }
 
     /** Собрать страницу (сеть + декодирование, секунды): не с главной нити. null - не вышло, играть по файлам. */
     fun build(ctx: Context, voice: QuranPages.Voice, page: Int): Page? =

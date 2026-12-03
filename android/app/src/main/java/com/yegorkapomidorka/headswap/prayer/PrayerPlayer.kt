@@ -465,9 +465,7 @@ class PrayerPlayer : Service() {
     // ---------------- заучивание по страницам (план حفظ) ----------------
 
     private var hifzQueue: List<QuranPages.Item> = emptyList()
-    /** Сборка страниц одним звуком (HifzPageAudio): номер запуска - опоздавшая сборка не перебивает новую страницу. */
-    private var hifzBuildGen = 0
-    /** Сборка не вышла (сеть, декодер): этот запуск играет по файлам. */
+    /** Страница не собрана одним звуком: этот запуск играет по аятам. */
     private var hifzNoMerge = false
     /**
      * Страница целиком одним элементом плеера (повтор аята = 1): никаких переходов между аятами. Элемент плеера -
@@ -535,33 +533,21 @@ class PrayerPlayer : Service() {
         val pages = queue.map { it.page }.distinct()
         val merged = if (hifzNoMerge) null else pages.associateWith { HifzPageAudio.cached(this, voice, it) }
         val missing = merged?.values?.count { it == null } ?: 0
-        if (merged != null && missing > 0 && !HifzPageAudio.waitForBuild(missing)) {
-            // много несобранных страниц: звучать сразу по аятам, собрать страницы в фоне на следующий раз
+        if (merged != null && missing > 0) {
+            // несобранная страница: звучать сразу по аятам, а собрать её после звука - на следующий раз
             AppLog.i("حفظ: hifz-no-wait, не собрано страниц $missing - играю по аятам", true)
-            // собрать страницы после звука, не во время: одна сеть на двоих - двойная загрузка и новые паузы
-            hifzBuildLater = voice to merged.filterValues { it == null }.keys.toList()
+            // собрать после звука, не во время: одна сеть на двоих - двойная загрузка и новые паузы. Аяты из
+            // кэша HifzCache, поэтому сборка потом без сети. Листание в машине копит страницы, не теряет их.
+            // И следующие страницы плана (как предсборка при звуке одним куском): иначе на холодном кэше каждая
+            // новая сессия снова начиналась бы по аятам (независимое ревью)
+            val next = ((pages.last() + 1)..(pages.last() + PREFETCH_PAGES)).filter { it <= QuranPages.PAGES }
+            val todo = merged.filterValues { it == null }.keys + next.filter { HifzPageAudio.cached(this, voice, it) == null }
+            val before = hifzBuildLater?.takeIf { it.first == voice }?.second.orEmpty()
+            hifzBuildLater = voice to (before + todo).distinct()
             hifzNoMerge = true
             try { playHifz(page, showOnCar, plan) } finally { hifzNoMerge = false }
             return
         }
-        if (merged != null && missing > 0) {
-            val gen = ++hifzBuildGen
-            notify(title, getString(R.string.qr_loading))
-            PrayerSession.quran(this, getString(R.string.hf_title), getString(R.string.qr_loading),
-                android.media.session.PlaybackState.STATE_BUFFERING, 0L, 0L, QuranPrefs(this).speed)
-            val app = applicationContext
-            Thread({
-                val ok = pages.all { HifzPageAudio.build(app, voice, it) != null }
-                main.post {
-                    if (gen != hifzBuildGen || current != What.HIFZ || exo != null) return@post
-                    hifzNoMerge = !ok
-                    playHifz(page, showOnCar)
-                    hifzNoMerge = false
-                }
-            }, "hifz-page-build").start()
-            return
-        }
-        hifzBuildGen++
         try {
             val sources = if (merged != null) androidx.media3.datasource.DefaultDataSource.Factory(this) else HifzCache.dataSource(this)
             val e = androidx.media3.exoplayer.ExoPlayer.Builder(this, HifzAudio.renderers(this))
@@ -652,8 +638,7 @@ class PrayerPlayer : Service() {
             // HOG: пока звучит эта страница, следующие две собрать заранее - каждая новая начнётся сразу, без сети
             if (merged != null) {
                 val next = ((pages.last() + 1)..(pages.last() + PREFETCH_PAGES)).filter { it <= QuranPages.PAGES }
-                val app = applicationContext
-                Thread({ for (n in next) HifzPageAudio.build(app, voice, n) }, "hifz-prefetch").apply { priority = Thread.MIN_PRIORITY }.start()
+                HifzPageAudio.buildLater(this, voice, next)
             }
             // HOG: план заиграл - мусхаф сам на экран машины (мост жив, стоянка или режим пассажира); «خروج» его убирает
             if (showOnCar) com.yegorkapomidorka.headswap.quran.CarMushaf.showFor(page)
@@ -1403,8 +1388,7 @@ class PrayerPlayer : Service() {
     private fun finish(why: String, resume: Boolean = true) {
         hifzBuildLater?.let { (voice, todo) ->
             hifzBuildLater = null
-            val app = applicationContext
-            Thread({ todo.forEach { HifzPageAudio.build(app, voice, it) } }, "hifz-page-build-later").start()
+            HifzPageAudio.buildLater(this, voice, todo)
         }
         main.removeCallbacks(progressTick)
         surahNow = 0
@@ -1444,8 +1428,6 @@ class PrayerPlayer : Service() {
     }
 
     override fun onDestroy() {
-        // HOG: страница плана, собираемая в фоне, не должна запуститься на уничтоженном сервисе
-        hifzBuildGen++
         current = null
         main.removeCallbacksAndMessages(null)
         stopSound()

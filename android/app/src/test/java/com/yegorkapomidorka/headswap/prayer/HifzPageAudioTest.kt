@@ -43,12 +43,4 @@ class HifzPageAudioTest {
         assertEquals("data", String(h.array(), 36, 4))
         assertEquals(1_000_000, h.getInt(40))
     }
-
-    @Test
-    fun waitsOnlyForOneMissingPage() {
-        assertEquals(false, HifzPageAudio.waitForBuild(0))
-        assertEquals(true, HifzPageAudio.waitForBuild(1))
-        assertEquals(false, HifzPageAudio.waitForBuild(2))
-        assertEquals(false, HifzPageAudio.waitForBuild(5))
-    }
 }
