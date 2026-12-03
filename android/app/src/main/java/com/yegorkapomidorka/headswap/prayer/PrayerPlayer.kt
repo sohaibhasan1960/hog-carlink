@@ -83,7 +83,7 @@ class PrayerPlayer : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            finish("кнопка Стоп")
+            finish("кнопка Стоп", resume = false)
             return START_NOT_STICKY
         }
         if (intent?.action in QURAN_ACTIONS) {
@@ -104,7 +104,7 @@ class PrayerPlayer : Service() {
                 ACTION_Q_SEEK -> seekQuran(intent.getLongExtra(EXTRA_POS, 0L) + bookChapterStart())
                 ACTION_Q_SPEED -> setQuranSpeed(com.yegorkapomidorka.headswap.quran.Quran.nextSpeed(QuranPrefs(this).speed))
                 ACTION_Q_SPEED_SET -> setQuranSpeed(QuranPrefs(this).speed)
-                ACTION_Q_NEXT -> if (current == What.HIFZ) hifzSwitch(hifzPage + 1)
+                ACTION_Q_NEXT -> if (current == What.HIFZ) hifzSwitch(hifzPageNow() + 1)
                     else if (current == What.BOOK) book?.let { b -> AudioBook.nextStart(b.chapters, quranPos())?.let { seekQuran(it) } }
                     else com.yegorkapomidorka.headswap.quran.Quran.next(quranSurah)?.let { switchSurah(it, 0) }
                 ACTION_Q_PREV -> if (current == What.HIFZ) hifzBack()
@@ -131,6 +131,10 @@ class PrayerPlayer : Service() {
             startForeground(NOTIF_ID, notification(title, ""), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
             return START_NOT_STICKY
         }
+        // HOG: азан, икама, азкары поверх суры/плана/книги - запомнить место и продолжить после них (ревью п.32)
+        val captured = if (PrayerResume.interrupts(what, current)) captureResume() else null
+        resumeAfter = PrayerResume.remember(what, captured, resumeAfter)
+        if (captured != null) AppLog.i("намаз: $what прервал ${captured.kind} - продолжу после", true)
         stopSound()
         current = what
         busy = true
@@ -145,7 +149,8 @@ class PrayerPlayer : Service() {
             What.DHIKR -> playShortDhikr(text ?: "")
             What.QURAN -> playQuran(surah, intent.getLongExtra(EXTRA_POS, 0L), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true))
             What.BOOK -> playBook(intent.getLongExtra(EXTRA_POS, -1L))
-            What.HIFZ -> playHifz(intent.getIntExtra(EXTRA_PAGE, HifzPrefs(this).page), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true))
+            What.HIFZ -> playHifz(intent.getIntExtra(EXTRA_PAGE, HifzPrefs(this).page), showOnCar = intent.getBooleanExtra(EXTRA_SHOW, true),
+                plan = intent.getBooleanExtra(EXTRA_PLAN, true))
             What.MORNING, What.EVENING -> {
                 // своя запись азкаров (файл с телефона) вместо синтеза речи
                 val file = PrayerPrefs(this).adhkarUri(what == What.MORNING)
@@ -461,17 +466,29 @@ class PrayerPlayer : Service() {
     }
     private var hifzPage = 1
     private var hifzShown = -1
+    /** HOG: звучит план (страница и прогресс пишутся в [HifzPrefs]) или только прослушивание листнутой страницы. */
+    private var hifzPlan = true
+    /** HOG: страница, до которой прогресс плана уже записан (сохраняется после каждой дослушанной страницы). */
+    private var hifzSavedPage = 0
+    /** HOG: что продолжить после азана, икамы или азкаров ([PrayerResume]). */
+    private var resumeAfter: PrayerResume.Target? = null
+
+    /** Страница, которая звучит сейчас (а не первая страница ворда) - для «следующая/предыдущая». */
+    private fun hifzPageNow(): Int = hifzQueue.getOrNull(hifzIndex())?.page ?: hifzPage
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     /** [showOnCar] - новый запуск плана (не листание): мусхаф сам выходит на экран машины. */
-    private fun playHifz(page0: Int, showOnCar: Boolean = false) {
+    private fun playHifz(page0: Int, showOnCar: Boolean = false, plan: Boolean = hifzPlan) {
         QuranPrefs(this).lastKind = "HIFZ"
         surahNow = 0
         startProgress()
         val prefs = HifzPrefs(this)
         val page = page0.coerceIn(1, QuranPages.PAGES)
         hifzPage = page
-        prefs.page = page
+        hifzPlan = plan
+        hifzSavedPage = page
+        // HOG: прослушивание листнутой страницы (мусхаф в машине) план не двигает (ревью 2026-12-03, п.35)
+        if (plan) prefs.page = page
         quranPrepared = false
         quranPaused = false
         pausedByFocus = false
@@ -534,9 +551,15 @@ class PrayerPlayer : Service() {
                         androidx.media3.common.Player.STATE_ENDED -> {
                             // ورد дослушан: план идёт дальше со следующей страницы
                             val pages = queue.map { it.page }.distinct()
+                            if (!hifzPlan) {
+                                finish("حفظ: страница дослушана (без плана)")
+                                return
+                            }
                             val p = HifzPrefs(this@PrayerPlayer)
-                            p.done = p.done + pages.size
+                            // страницы до текущей уже засчитаны по ходу (hifzState): досчитываем только хвост
+                            p.done = p.done + PrayerResume.pagesDone(hifzSavedPage, pages.last() + 1)
                             p.page = (pages.last() + 1).coerceAtMost(QuranPages.PAGES)
+                            hifzSavedPage = pages.last() + 1
                             AppLog.i("حفظ: страницы ${pages.first()}-${pages.last()} дослушаны, дальше ${p.page}", true)
                             finish("حفظ: ورد дослушан")
                             notify(getString(R.string.hf_title), getString(R.string.hf_done, pages.first(), pages.last(), p.page), ongoing = false)
@@ -632,7 +655,7 @@ class PrayerPlayer : Service() {
                 e.seekTo(e.currentMediaItemIndex, 0)
                 hifzState(0)
             } else {
-                hifzSwitch(hifzPage - 1)
+                hifzSwitch(hifzPageNow() - 1)
             }
             return
         }
@@ -642,7 +665,7 @@ class PrayerPlayer : Service() {
             e.seekTo(first, 0)
             hifzState(0)
         } else {
-            hifzSwitch(hifzPage - 1)
+            hifzSwitch(hifzPageNow() - 1)
         }
     }
 
@@ -653,6 +676,15 @@ class PrayerPlayer : Service() {
         if (q.isEmpty()) return
         val i = hifzIndex()
         val item = q[i]
+        // HOG: страница дослушана (очередь перешла к следующей) - записать прогресс сразу, а не только в конце ворда:
+        // поездка короче ворда больше не откатывает план к первой странице (ревью 2026-12-03, п.33)
+        if (hifzPlan && item.page > hifzSavedPage) {
+            val p = HifzPrefs(this)
+            p.done = p.done + PrayerResume.pagesDone(hifzSavedPage, item.page)
+            p.page = item.page
+            AppLog.i("حفظ: страница $hifzSavedPage дослушана, план на ${item.page}", true)
+            hifzSavedPage = item.page
+        }
         // страница, аят и следующий - одной публикацией: кадр машины не увидит их вперемешку
         now = now.copy(page = item.page, ayah = item.ayah, next = q.getOrNull(i + 1)?.ayah ?: -1)
         val state = when {
@@ -1173,9 +1205,12 @@ class PrayerPlayer : Service() {
         pendingSpeech = null
         stopSound()
         current = null
+        // HOG: иначе «занят» оставался до смерти процесса и блокировал автопродолжение Корана (ревью п.37)
+        busy = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         notify(title, getString(R.string.pr_no_voice) + "\n\n" + text, ongoing = false)
         stopSelf()
+        resumeAfter?.let { r -> resumeAfter = null; resumeTarget(r) }
     }
 
     // ---------------- общее ----------------
@@ -1195,7 +1230,8 @@ class PrayerPlayer : Service() {
                     when {
                         change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && longForm -> pauseQuran(true)
                         change == AudioManager.AUDIOFOCUS_GAIN && longForm && pausedByFocus -> resumeQuran()
-                        change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> finish("фокус звука потерян ($change)")
+                        change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
+                            finish("фокус звука потерян ($change)", resume = false)
                     }
                 }
             }
@@ -1260,7 +1296,8 @@ class PrayerPlayer : Service() {
         main.postDelayed(progressTick, 250)
     }
 
-    private fun finish(why: String) {
+    /** [resume] = false: стоп водителя или потеря фокуса - прерванную суру/план не продолжать. */
+    private fun finish(why: String, resume: Boolean = true) {
         main.removeCallbacks(progressTick)
         surahNow = 0
         posNowMs = 0L
@@ -1272,6 +1309,30 @@ class PrayerPlayer : Service() {
         PrayerSession.stopped(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+        val r = resumeAfter
+        resumeAfter = null
+        // прямой вызов, не main.post: onDestroy снимает все отложенные задачи главной нити, продолжение потерялось бы.
+        // startForegroundService после stopSelf упорядочен в системе: сервис поднимется заново с новой командой
+        if (r != null && resume) resumeTarget(r)
+    }
+
+    /** Снимок прерываемого долгого звука: сура и позиция, звучащая страница плана, книга и позиция. */
+    private fun captureResume(): PrayerResume.Target? = when (current) {
+        What.QURAN -> quranSurah.takeIf { it > 0 }?.let { PrayerResume.Target(What.QURAN, surah = it, posMs = quranPos()) }
+        What.HIFZ -> PrayerResume.Target(What.HIFZ, page = hifzPageNow(), plan = hifzPlan)
+        What.BOOK -> book?.let { PrayerResume.Target(What.BOOK, bookId = it.id, posMs = quranPos()) }
+        else -> null
+    }
+
+    /** Продолжить прерванное: только звук, мусхаф на экран машины сам не выходит. */
+    private fun resumeTarget(r: PrayerResume.Target) {
+        AppLog.i("намаз: продолжаю ${r.kind} после азана/азкаров", true)
+        when (r.kind) {
+            What.QURAN -> quran(this, r.surah, r.posMs, showOnCar = false)
+            What.HIFZ -> hifz(this, r.page, showOnCar = false, plan = r.plan)
+            What.BOOK -> book(this, r.bookId, r.posMs)
+            else -> {}
+        }
     }
 
     override fun onDestroy() {
@@ -1392,11 +1453,13 @@ class PrayerPlayer : Service() {
         const val EXTRA_PAGE = "page"
         /** false - только звук, мусхаф на экран машины сам не выходит (автопродолжение при подключении). */
         const val EXTRA_SHOW = "showOnCar"
+        /** HOG: false - прослушивание листнутой страницы: план заучивания не сдвигается. */
+        const val EXTRA_PLAN = "plan"
 
         /** План заучивания: страница [page] мусхафа (повторы и число страниц - из [HifzPrefs]). */
-        fun hifz(ctx: Context, page: Int, showOnCar: Boolean = true) {
+        fun hifz(ctx: Context, page: Int, showOnCar: Boolean = true, plan: Boolean = true) {
             val i = Intent(ctx, PrayerPlayer::class.java).putExtra(EXTRA_WHAT, What.HIFZ.name).putExtra(EXTRA_PAGE, page)
-                .putExtra(EXTRA_SHOW, showOnCar)
+                .putExtra(EXTRA_SHOW, showOnCar).putExtra(EXTRA_PLAN, plan)
             try {
                 ctx.startForegroundService(i)
             } catch (e: Exception) {

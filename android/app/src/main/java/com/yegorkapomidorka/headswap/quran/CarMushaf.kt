@@ -441,10 +441,13 @@ object CarMushaf {
         userScrollAt = System.currentTimeMillis()
     }
 
+    /**
+     * HOG: касание аята или «تشغيل» на листнутой странице - только прослушать её. План заучивания сдвигается лишь
+     * своими кнопками (ревью 2026-12-03, п.35: пассажир листал мусхаф, и план водителя уезжал без предупреждения).
+     */
     private fun listen(p: Int) {
         val ctx = app ?: return
-        HifzPrefs(ctx).page = p
-        PrayerPlayer.hifz(ctx, p)
+        PrayerPlayer.hifz(ctx, p, plan = p == HifzPrefs(ctx).page)
         userTurnAt = 0L
         userScrollAt = 0L
     }
