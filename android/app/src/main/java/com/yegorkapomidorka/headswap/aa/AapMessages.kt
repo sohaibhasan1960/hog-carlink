@@ -214,6 +214,8 @@ object AapMessages {
     fun channelOpenResponse(chan: Int) = AapOut(chan, CHANNEL_OPEN_RESPONSE, AapPb().v(1, 0).toByteArray())
 
     fun pingResponse(timestamp: Long) = AapOut(CH_CONTROL, PING_RESPONSE, AapPb().v(1, timestamp).toByteArray())
+    /** HOG: свой PING (сторож зависания AA); timestamp - мкс. */
+    fun pingRequest(timestamp: Long) = AapOut(CH_CONTROL, PING_REQUEST, AapPb().v(1, timestamp).toByteArray())
 
     const val NAV_FOCUS_PROJECTED = 2
 

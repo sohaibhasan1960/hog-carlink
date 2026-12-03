@@ -492,6 +492,7 @@ class DevScreen(host: MainActivity) : Screen(host) {
     }
 
     override fun onShow() {
+        com.yegorkapomidorka.headswap.DebugCmdGate.markDevOpened(ctx)      // HOG: окно команд adb на час
         refreshCustomFromHu()
         lastLog = "\u0000"
         tick()

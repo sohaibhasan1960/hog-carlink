@@ -142,6 +142,7 @@ object AutoReport {
     }
 
     private fun send(ctx: Context) {
+        AppLog.flushNow()      // HOG: хвост лога на диск до чтения (запись через буфер)
         val p = sp(ctx)
         val reason = pending(ctx) ?: return
         val day = System.currentTimeMillis() / MS_DAY

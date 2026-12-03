@@ -37,6 +37,7 @@ object CrashLog {
                 com.yegorkapomidorka.headswap.support.AutoReport.markPending(ctx, "CRASH ${e.javaClass.name}: ${e.message} (поток ${t.name})", AppLog.file)
             } catch (_: Throwable) {
             }
+            AppLog.flushNow()      // HOG: буфер лога на диск до смерти процесса
             prev?.uncaughtException(t, e)
         }
         try {

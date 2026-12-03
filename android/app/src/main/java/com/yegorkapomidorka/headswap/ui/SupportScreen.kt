@@ -189,6 +189,7 @@ class SupportScreen(host: MainActivity) : Screen(host) {
         bg {
             val ok = try {
                 // HOG: с концом лога - иначе по запросу не понять, что случилось (была только сводка настроек)
+                AppLog.flushNow()
                 val log = AppLog.file?.takeIf { it.isFile }
                 val report = LogShare.deviceInfo(c) + (if (log == null) "" else
                     "\n\n=== ${log.name} (конец)\n" + com.yegorkapomidorka.headswap.support.AutoReport.meaningfulTail(log, 95_000))

@@ -38,6 +38,9 @@ class AapOptions(
     val tls12Only: Boolean = false,
     /** false = на VIDEO MEDIA_SETUP отвечаем фокусом NATIVE: видео не идёт (проба сервера AaSessionProbe). */
     val videoFocus: Boolean = true,
+    /** HOG: сторож зависания после старта видео ([AapSession.liveness]); 0 - выключен (пробы, тесты). */
+    val livenessMs: Long = 0L,
+    val pingIntervalMs: Long = 3_000L,
 )
 
 class AapStats {
@@ -140,6 +143,9 @@ class AapSession(
     private var byeAcked = false
     private var lastRx = System.nanoTime()
     private val firstVideo = AtomicLong(0)
+    /** HOG: телефон хоть раз ответил на наш PING - значит отвечает, и молчание дольше [AapOptions.livenessMs] = зависание. */
+    @Volatile private var pingAnswered = false
+    private var lastPingNs = 0L
 
     fun start() {
         val t = Thread({ run() }, "aa-session")
@@ -604,6 +610,26 @@ class AapSession(
             if (stopReason == null && !videoStarted && (System.nanoTime() - establishedAtNs) / 1_000_000 > opts.preVideoTimeoutMs) {
                 stop("видео не началось за ${opts.preVideoTimeoutMs / 1000} с после AuthComplete")
             }
+            if (stopReason == null && videoStarted && opts.livenessMs > 0) liveness()
+        }
+    }
+
+    /**
+     * HOG: сторож зависания после начала видео (ревью 2026-12-03, п.17). Сам телефон после старта видео может молчать
+     * (статичный экран, без Ping), поэтому раз в [AapOptions.pingIntervalMs] шлём свой PING_REQUEST. Сторож включается,
+     * только когда телефон хоть раз ответил: не отвечающий на Ping телефон не рвём. Тогда тишина дольше livenessMs -
+     * AA заморожен (Honor замораживает процессы), сессия закрывается и мост переподключается.
+     */
+    private fun liveness() {
+        val now = System.nanoTime()
+        val sinceRxMs = (now - lastRx) / 1_000_000
+        when (AaLiveness.decide((now - lastPingNs) / 1_000_000, sinceRxMs, pingAnswered, opts.pingIntervalMs, opts.livenessMs)) {
+            AaLiveness.Act.PING -> {
+                lastPingNs = now
+                send(M.pingRequest(System.currentTimeMillis() * 1000), quiet = true)
+            }
+            AaLiveness.Act.STOP -> stop("телефон молчит ${sinceRxMs / 1000} с (AA завис?)")
+            AaLiveness.Act.NONE -> {}
         }
     }
 
@@ -681,6 +707,10 @@ class AapSession(
         when (type) {
             M.SERVICE_DISCOVERY_REQUEST -> send(M.serviceDiscoveryResponse(opts.sdProvider?.invoke() ?: opts.sd))
             M.PING_REQUEST -> send(M.pingResponse(firstVarint(payload, 1) ?: 0L))
+            M.PING_RESPONSE -> if (!pingAnswered) {
+                pingAnswered = true
+                log("AA телефон отвечает на Ping: сторож зависания включён (${opts.livenessMs / 1000} с)", true)
+            }
             M.NAV_FOCUS_REQUEST -> send(M.navFocusNotification())
             M.AUDIO_FOCUS_REQUEST -> M.audioFocusResponse((firstVarint(payload, 1) ?: 0L).toInt())?.let { send(it) }
             M.BYEBYE_REQUEST -> {

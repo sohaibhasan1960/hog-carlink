@@ -110,6 +110,7 @@ object LogShare {
 
     /** Текущий файл headswap-*.log как есть. */
     fun shareLog(ctx: Context) {
+        AppLog.flushNow()
         val f = AppLog.file?.takeIf { it.isFile } ?: logFiles(ctx).firstOrNull()
         if (f == null) {
             Toast.makeText(ctx, ctx.getString(R.string.share_no_log), Toast.LENGTH_SHORT).show()
@@ -157,6 +158,7 @@ object LogShare {
     }
 
     private fun buildZip(ctx: Context): File {
+        AppLog.flushNow()
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
         val dir = reportDir(ctx)
         dir.listFiles()?.forEach { it.delete() }

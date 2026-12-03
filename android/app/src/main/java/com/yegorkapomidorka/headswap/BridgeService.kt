@@ -343,8 +343,9 @@ class BridgeService : Service() {
                 finish()
                 return START_NOT_STICKY
             }
-            onStickyRestart()
-            return stickiness()
+            // HOG: пока идёт проверка Bluetooth, wifiBMode/autoMode ещё false - stickiness() вернул бы NOT_STICKY, и второе
+            // убийство процесса за поездку уже не перезапускало сервис (ревью 2026-12-03, п.1)
+            return if (onStickyRestart()) START_STICKY else stickiness()
         }
         startForegroundTyped(n)
         // HOG CarLink: не активировано (вход Google / подписка продавца) - мост не поднимаем ни из какого пути запуска
@@ -368,20 +369,25 @@ class BridgeService : Service() {
      */
     private fun stickiness() = if ((wifiBMode || autoMode) && !stopRequested) START_STICKY else START_NOT_STICKY
 
-    /** Перезапуск после убийства процесса: состояние потеряно; выбранная машина рядом по Bluetooth - ждём её, как по ACL_CONNECTED. */
-    private fun onStickyRestart() {
+    /**
+     * Перезапуск после убийства процесса: состояние потеряно; выбранная машина рядом по Bluetooth - ждём её, как по
+     * ACL_CONNECTED. true - ждём ответа проверки Bluetooth (сервис должен остаться sticky), false - гасимся.
+     */
+    private fun onStickyRestart(): Boolean {
         AppLog.i("сервис: перезапущен системой после убийства процесса")
         val mac = CarProfile(this).btMac
         if (!BuildConfig.WIRELESS_BETA || mac == null) {
             WLog.ev(WLog.TRIGGER, "sticky-restart", "resume" to false, "why" to "no-car")
             finish()
-            return
+            return false
         }
         CarBtState.check(this, mac) { near ->
             WLog.ev(WLog.TRIGGER, "sticky-restart", "near" to near)
             if (session != null || wifiBMode || stopRequested) return@check      // пока проверяли, пришла команда (ACL, кабель, Стоп)
             if (near) onCarAuto() else if (host == null && !linkWaiting) finish()
         }
+        // ответ мог прийти синхронно и погасить сервис (finish -> stopSelf): тогда sticky уже ни на что не влияет
+        return true
     }
 
     private fun command(intent: Intent?) {
@@ -1536,7 +1542,8 @@ class BridgeService : Service() {
             // аудио-синки (MEDIA/SPEECH) объявляются в момент запроса телефона, когда уже известно решение по звуку
             val conn = AaConnector(
                 core, loaded.creds, log,
-                options = { AapOptions(sdProvider = { mode.sdOptions(fullAudio = core.audioViaUsb, densityOverride = densityOverride, carMake = aaPrefs.carMake, marginsAtBottom = bottom) }) },
+                options = { AapOptions(sdProvider = { mode.sdOptions(fullAudio = core.audioViaUsb, densityOverride = densityOverride, carMake = aaPrefs.carMake, marginsAtBottom = bottom) },
+                    livenessMs = AA_LIVENESS_MS) },
                 // HOG: телефон отвергает сертификат ГУ - переходим на другой встроенный набор и запоминаем выбор
                 failover = CertFailover(AapCerts.SETS, loaded.creds.certSet),
                 credsFor = { set -> try { AapCerts.load({ assets.open(it) }, set) } catch (e: Exception) { null } },
@@ -1885,6 +1892,8 @@ class BridgeService : Service() {
         private const val BT_MEDIA_NOTIF_ID = 8
         private const val CAR_NOTIF_ID = 9
         private const val AA_SERVER_NOTIF_ID = 12
+        /** HOG: сторож зависания AA - тишина дольше этого после ответа на Ping закрывает сессию (AapSession.liveness). */
+        private const val AA_LIVENESS_MS = 10_000L
         private const val AA_SERVER_CHANNEL = "aa_server"
         private const val AA_PACKAGE = "com.google.android.projection.gearhead"
         private const val AA_SETTINGS_ACTIVITY = "com.google.android.projection.gearhead.companion.settings.DefaultSettingsActivity"

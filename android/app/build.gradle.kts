@@ -64,8 +64,9 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "WIRELESS_BETA", "true")
-            // same key as release: debug -> release upgrade keeps settings (no uninstall)
-            signingConfig = signingConfigs.findByName("release")
+            // HOG: debug (и smoke через initWith) - стандартным debug-ключом, не ключом релиза. Отлаживаемая сборка с
+            // ключом релиза ставилась бы поверх установок пользователей (run-as к токенам, экспортированный BridgeService
+            // из src/debug, все команды cmd). Ревью 2026-12-03, п.83. Переход debug -> release теперь через удаление.
         }
         release {
             isMinifyEnabled = false

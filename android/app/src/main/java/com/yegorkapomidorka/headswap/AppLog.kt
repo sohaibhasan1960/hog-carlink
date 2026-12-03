@@ -2,16 +2,25 @@ package com.yegorkapomidorka.headswap
 
 import android.content.Context
 import android.util.Log
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /**
  * Лог в три места: logcat (тег Headswap), файл headswap-<timestamp>.log в getExternalFilesDir(null)
  * и кольцо последних строк для экрана. Подробности (hexdump) идут только в logcat и файл.
+ *
+ * HOG CarLink (ревью 2026-12-03, п.87-88): файл пишет одна фоновая нить через буфер, а не каждая нить с flush на
+ * каждую строку под общим замком (60-120 записей в секунду при движении пальца по карте, 12 МБ в день). Буфер
+ * сбрасывается не реже [FLUSH_MS] и сразу - при падении ([flushNow]). Файл режется на [MAX_FILE_BYTES], все логи
+ * вместе - не больше [MAX_TOTAL_BYTES].
  */
 object AppLog {
     const val TAG = "HOGCarLink"
@@ -22,38 +31,55 @@ object AppLog {
 
     private val ring = ArrayDeque<String>()
     private val tsFmt = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
-    private var out: FileOutputStream? = null
-    var file: File? = null
+    private var dir: File? = null
+    @Volatile var file: File? = null
         private set
+
+    /** Очередь писателя: строки готовые к записи, или [Flush] - отметка «сбросить и сообщить». */
+    private val queue = LinkedBlockingQueue<Any>(QUEUE_MAX)
+    private class Flush(val done: CountDownLatch)
+    @Volatile private var dropped = 0L
+    private var writer: Thread? = null
 
     @Synchronized
     fun init(ctx: Context) {
-        if (out != null) return
-        val dir = ctx.getExternalFilesDir(null) ?: ctx.filesDir
-        dir.mkdirs()
-        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        val f = File(dir, "$LOG_PREFIX$stamp.log")
-        try {
-            out = FileOutputStream(f, true)
-            file = f
-        } catch (e: Exception) {
-            Log.e(TAG, "не открыть файл лога $f", e)
-        }
+        if (writer != null) return
+        val d = ctx.getExternalFilesDir(null) ?: ctx.filesDir
+        d.mkdirs()
+        dir = d
+        val f = newFile(d)
+        file = f
+        writer = Thread({ writeLoop(f) }, "log-writer").apply { isDaemon = true; start() }
         i("лог: ${f.absolutePath}")
         CrashLog.install(ctx)
-        prune(dir, f)
+        prune(d, f)
+    }
+
+    private fun newFile(d: File): File {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+        var f = File(d, "$LOG_PREFIX$stamp.log")
+        var n = 2
+        while (f.exists() && f.length() >= MAX_FILE_BYTES) f = File(d, "$LOG_PREFIX$stamp-${n++}.log")
+        return f
     }
 
     /**
      * HOG: новый файл на каждый запуск процесса, а удалялись старые только кнопкой в экране разработчика -
-     * память телефона росла. В фоне: оставить [KEEP_FILES] новейших и всё моложе [KEEP_DAYS] дней.
+     * память телефона росла. В фоне: оставить [KEEP_FILES] новейших и всё моложе [KEEP_DAYS] дней, и не больше
+     * [MAX_TOTAL_BYTES] всего (старые первыми).
      */
     private fun prune(dir: File, current: File) = Thread({
         try {
-            val old = dir.listFiles { x -> x.name.startsWith(LOG_PREFIX) && x.name.endsWith(".log") && x != current }
-                ?.sortedByDescending { it.name }.orEmpty().drop(KEEP_FILES - 1)
+            val all = dir.listFiles { x -> x.name.startsWith(LOG_PREFIX) && x.name.endsWith(".log") && x != current }
+                ?.sortedByDescending { it.name }.orEmpty()
             val edge = System.currentTimeMillis() - KEEP_DAYS * 86_400_000L
-            val gone = old.filter { it.lastModified() < edge && it.delete() }
+            val gone = all.drop(KEEP_FILES - 1).filter { it.lastModified() < edge && it.delete() }.toMutableList()
+            var total = current.length()
+            for (f in all) {
+                if (f in gone) continue
+                total += f.length()
+                if (total > MAX_TOTAL_BYTES && f.delete()) gone += f
+            }
             if (gone.isNotEmpty()) i("лог: удалено старых файлов ${gone.size}", ui = false)
         } catch (e: Exception) {
             Log.w(TAG, "очистка логов", e)
@@ -62,6 +88,10 @@ object AppLog {
 
     private const val KEEP_FILES = 15
     private const val KEEP_DAYS = 3
+    const val MAX_FILE_BYTES = 5L * 1024 * 1024
+    const val MAX_TOTAL_BYTES = 40L * 1024 * 1024
+    private const val FLUSH_MS = 500L
+    private const val QUEUE_MAX = 20_000
 
     /** Строка для всех приёмников (экран тоже, если ui=true). */
     @Synchronized
@@ -97,13 +127,84 @@ object AppLog {
     @Synchronized
     fun clearRing() = ring.clear()
 
+    /** Под замком вызывающих: строка со временем в очередь писателя, порядок сохраняется. Очередь полна - строка теряется (счётчик). */
     private fun write(text: String) {
-        val o = out ?: return
+        if (writer == null) return
+        if (!queue.offer(tsFmt.format(Date()) + " " + text + "\n")) dropped++
+    }
+
+    /**
+     * Дописать всё, что в очереди, на диск и дождаться (не дольше [timeoutMs]). Перед падением процесса и перед тем, как
+     * читать хвост файла (отчёт, поделиться логом).
+     */
+    fun flushNow(timeoutMs: Long = 1_000L) {
+        if (writer == null || Thread.currentThread() === writer) return
+        val done = CountDownLatch(1)
+        if (!queue.offer(Flush(done))) return
         try {
-            o.write((tsFmt.format(Date()) + " " + text + "\n").toByteArray(Charsets.UTF_8))
-            o.flush()
-        } catch (_: Exception) {
+            done.await(timeoutMs, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
         }
+    }
+
+    private fun writeLoop(first: File) {
+        var f = first
+        var size = f.length()
+        var o: BufferedOutputStream? = open(f)
+        var lastFlush = System.currentTimeMillis()
+        var droppedLogged = 0L
+        while (true) {
+            val item = try {
+                queue.poll(FLUSH_MS, TimeUnit.MILLISECONDS)
+            } catch (_: InterruptedException) {
+                null
+            }
+            try {
+                when (item) {
+                    is String -> {
+                        val b = item.toByteArray(Charsets.UTF_8)
+                        if (size + b.size > MAX_FILE_BYTES && size > 0) {
+                            // файл полон: закрыть и продолжить в новом (тот же префикс - LogShare и отчёты его найдут)
+                            o?.flush()
+                            o?.close()
+                            val d = dir ?: f.parentFile
+                            f = newFile(d)
+                            file = f
+                            size = 0
+                            o = open(f)
+                            d?.let { prune(it, f) }
+                        }
+                        o?.write(b)
+                        size += b.size
+                    }
+                    is Flush -> {
+                        o?.flush()
+                        lastFlush = System.currentTimeMillis()
+                        item.done.countDown()
+                    }
+                }
+                val now = System.currentTimeMillis()
+                if (item == null || now - lastFlush >= FLUSH_MS) {
+                    if (dropped != droppedLogged) {
+                        droppedLogged = dropped
+                        val line = "${tsFmt.format(Date())} лог: очередь была полна, строк потеряно всего $dropped\n".toByteArray(Charsets.UTF_8)
+                        o?.write(line)
+                        size += line.size
+                    }
+                    o?.flush()
+                    lastFlush = now
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "запись лога", e)
+            }
+        }
+    }
+
+    private fun open(f: File): BufferedOutputStream? = try {
+        BufferedOutputStream(FileOutputStream(f, true), 64 * 1024)
+    } catch (e: Exception) {
+        Log.e(TAG, "не открыть файл лога $f", e)
+        null
     }
 
     /** Лог одного сообщения: заголовок + hexdump первых 256 байт inner и декодированный protobuf. */

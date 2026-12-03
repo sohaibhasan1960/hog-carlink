@@ -341,9 +341,10 @@ class MainActivity : Activity() {
             intent.removeExtra(EXTRA_CMD)        // не повторять команду при пересоздании activity
             AppLog.i("команда из intent: $cmd")
             // HOG: activity экспортирована (LAUNCHER) - чужое приложение может прислать cmd. Безопасные (экраны,
-            // разрешения) - всегда; управляющие (тапы, сеть, мост, микрофон) - только при включённой отладке по USB.
-            if (cmd !in SAFE_CMDS && !BuildConfig.DEBUG && !adbOn()) {
-                AppLog.i("команда $cmd отклонена: отладка по USB выключена")
+            // разрешения) - всегда; управляющие - только при отладке по USB и экране «Для разработчиков», открытом
+            // вручную не раньше часа назад (DebugCmdGate)
+            if (!DebugCmdGate.allowed(cmd in SAFE_CMDS, BuildConfig.DEBUG, adbOn(), DebugCmdGate.devOpenedAgoMs(this))) {
+                AppLog.i("команда $cmd отклонена: нужна отладка по USB и экран «Для разработчиков», открытый за последний час")
                 return
             }
             when (cmd) {
