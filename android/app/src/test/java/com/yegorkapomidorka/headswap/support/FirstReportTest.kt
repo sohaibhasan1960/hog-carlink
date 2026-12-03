@@ -13,4 +13,9 @@ class FirstReportTest {
     @Test fun refusalIsRespected() = assertFalse(AutoReport.sendWithoutAsking(Consent.NO, firstUsed = false))
 
     @Test fun consentAlwaysSends() = assertTrue(AutoReport.sendWithoutAsking(Consent.YES, firstUsed = true))
+
+    @Test fun earlierUnsentReportsWaitForTheQuestion() = assertFalse(AutoReport.sendWithoutAsking(Consent.ASK, firstUsed = false, hadPending = true))
+
+    @Test fun usbSerialIsHidden() = org.junit.Assert.assertEquals(
+        "manufacturer=\"VW\" serial=\"***\"", AutoReport.redact("manufacturer=\"VW\" serial=\"AB12CD\""))
 }

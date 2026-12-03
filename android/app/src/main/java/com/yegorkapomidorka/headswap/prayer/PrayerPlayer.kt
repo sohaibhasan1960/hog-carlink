@@ -538,9 +538,8 @@ class PrayerPlayer : Service() {
         if (merged != null && missing > 0 && !HifzPageAudio.waitForBuild(missing)) {
             // много несобранных страниц: звучать сразу по аятам, собрать страницы в фоне на следующий раз
             AppLog.i("حفظ: hifz-no-wait, не собрано страниц $missing - играю по аятам", true)
-            val app = applicationContext
-            val todo = merged.filterValues { it == null }.keys.toList()
-            Thread({ todo.forEach { HifzPageAudio.build(app, voice, it) } }, "hifz-page-build-bg").apply { priority = Thread.MIN_PRIORITY }.start()
+            // собрать страницы после звука, не во время: одна сеть на двоих - двойная загрузка и новые паузы
+            hifzBuildLater = voice to merged.filterValues { it == null }.keys.toList()
             hifzNoMerge = true
             try { playHifz(page, showOnCar, plan) } finally { hifzNoMerge = false }
             return
@@ -1398,7 +1397,15 @@ class PrayerPlayer : Service() {
     }
 
     /** [resume] = false: стоп водителя или потеря фокуса - прерванную суру/план не продолжать. */
+    /** HOG: страницы, которые собрать после окончания звука (п.45). */
+    private var hifzBuildLater: Pair<QuranPages.Voice, List<Int>>? = null
+
     private fun finish(why: String, resume: Boolean = true) {
+        hifzBuildLater?.let { (voice, todo) ->
+            hifzBuildLater = null
+            val app = applicationContext
+            Thread({ todo.forEach { HifzPageAudio.build(app, voice, it) } }, "hifz-page-build-later").start()
+        }
         main.removeCallbacks(progressTick)
         surahNow = 0
         posNowMs = 0L

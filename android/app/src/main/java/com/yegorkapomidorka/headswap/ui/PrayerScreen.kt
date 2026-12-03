@@ -307,12 +307,20 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
 
     private fun valueRow(title: String, value: String, onClick: () -> Unit): View {
         val c = ctx
-        return c.hbox(12).apply {
+        // HOG: длинное значение («بصوت حقيقي (تسجيلات حصن المسلم)») - под названием, а не рядом: иначе оно сжимало
+        // название в два слова на строку
+        val stacked = valueBelow(title, value)
+        return (if (stacked) c.vbox(4) else c.hbox(12)).apply {
             minimumHeight = c.dp(56)
             pad(c, 16, 10, 16, 10)
             gravity = Gravity.CENTER_VERTICAL
-            addView(c.text(title, 16f, 500), lp(0, WRAP, 1f))
-            addView(c.text(value, 15f, 500, c.clr(R.color.acc)))
+            if (stacked) {
+                addView(c.text(title, 16f, 500), lp(MATCH, WRAP))
+                addView(c.text(value, 14f, 500, c.clr(R.color.acc)), lp(MATCH, WRAP))
+            } else {
+                addView(c.text(title, 16f, 500), lp(0, WRAP, 1f))
+                addView(c.text(value, 15f, 500, c.clr(R.color.acc)))
+            }
             background = c.rippleBg(c.shape(c.clr(R.color.surf), 16), 16)
             isClickable = true
             setOnClickListener { onClick() }
@@ -609,6 +617,9 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
     }
 
     companion object {
+        /** Значение под названием, когда вместе они не помещаются в строку телефона (под тестом). */
+        fun valueBelow(title: String, value: String): Boolean = value.length > 24 || title.length + value.length > 40
+
         const val REQ_LOCATION = 45
         const val REQ_ADHAN_FILE = 46
         const val REQ_MORNING_FILE = 48

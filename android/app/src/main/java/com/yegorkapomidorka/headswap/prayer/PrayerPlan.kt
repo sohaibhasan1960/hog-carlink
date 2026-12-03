@@ -84,5 +84,9 @@ object PrayerPlan {
     /** Будильник опоздал (телефон спал, Doze): старое событие не проигрываем. */
     fun stale(eventAt: Long, now: Long): Boolean = now - eventAt > 10 * MIN
 
+    /** HOG: минут до азана для напоминания перед ним (вверх); null - азан уже наступил, напоминать поздно. */
+    fun preAdhanMinutesLeft(adhanAt: Long, now: Long): Int? =
+        if (now >= adhanAt) null else ((adhanAt - now + MIN - 1) / MIN).toInt()
+
     const val MIN = 60_000L
 }

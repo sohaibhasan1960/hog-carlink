@@ -40,6 +40,7 @@ object AutoReport {
     fun setConsent(ctx: Context, yes: Boolean) {
         sp(ctx).edit().putString(K_CONSENT, if (yes) "yes" else "no").apply()
         if (!yes) sp(ctx).edit().remove(K_PENDING).remove(K_LOG).apply()
+        sp(ctx).edit().remove(K_FIRST_NOTICE).apply()      // ответили на вопрос: «ушло без вопроса» уже не про это
     }
 
     /** Падение для отчёта. commit(): после необработанного исключения процесс сейчас умрёт. */
@@ -83,12 +84,14 @@ object AutoReport {
         val sent = p.getStringSet(K_CARS_SENT, emptySet())!!
         if (!shouldReportLink(key, tag, p.getStringSet(K_CARS_OK, emptySet())!!, sent)) return
         p.edit().putStringSet(K_CARS_SENT, capped(sent + tag)).apply()
+        // HOG: без согласия уходит только этот отчёт: если до него копилось неотправленное (падения), ждём вопроса
+        val hadPending = pending(ctx) != null
         markPending(ctx, "LINK-FAIL $reason", AppLog.file)
         AppLog.i("автоотчёт: связь с новой ГУ не удалась ($reason)", true)
         // HOG: ревью п.100 - первый такой отчёт уходит сам, даже если согласия ещё не спрашивали: новая машина обычно
         // у человека, который приложение больше не откроет; следующие - как раньше, после вопроса
         val first = !p.getBoolean(K_FIRST_AUTO, false)
-        if (sendWithoutAsking(consent(ctx), firstUsed = !first)) {
+        if (sendWithoutAsking(consent(ctx), firstUsed = !first, hadPending)) {
             if (consent(ctx) == Consent.ASK) {
                 p.edit().putBoolean(K_FIRST_AUTO, true).putBoolean(K_FIRST_NOTICE, true).apply()
                 AppLog.i("автоотчёт: первый отчёт о новой ГУ отправляю без вопроса", true)
@@ -102,7 +105,8 @@ object AutoReport {
     const val NOTIF_FIRST = 7311
 
     /** Чистая проверка: согласие есть, или его ещё не спрашивали и первый отчёт без вопроса не уходил. */
-    fun sendWithoutAsking(c: Consent, firstUsed: Boolean): Boolean = c == Consent.YES || (c == Consent.ASK && !firstUsed)
+    fun sendWithoutAsking(c: Consent, firstUsed: Boolean, hadPending: Boolean = false): Boolean =
+        c == Consent.YES || (c == Consent.ASK && !firstUsed && !hadPending)
 
     /** Чистая проверка (под тестом): с ГУ ещё не было видео и в этой версии о ней не сообщали. */
     fun shouldReportLink(key: String, tag: String, ok: Set<String>, sent: Set<String>): Boolean = key !in ok && tag !in sent
@@ -166,7 +170,7 @@ object AutoReport {
         val count = if (sentDay == day) p.getInt(K_SENT_COUNT, 0) else 0
         if (!allowed(day, sentDay, count)) {
             AppLog.i("автоотчёт: лимит $DAY_LIMIT в сутки, этот не отправляю")
-            p.edit().remove(K_PENDING).remove(K_LOG).apply()
+            p.edit().remove(K_PENDING).remove(K_LOG).remove(K_FIRST_NOTICE).apply()
             return
         }
         val ver = try {
@@ -181,11 +185,11 @@ object AutoReport {
             // HOG: конец лога без шума протокола (как в запросе поддержки) - минуты событий, а не секунды пакетов (п.74)
             if (log != null) append("\n=== ").append(log.name).append(" (конец)\n").append(meaningfulTail(log, LOG_TAIL))
         }
-        SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", AaPrefs(ctx).lastHuLabel, ver, redact(reason).take(2000), report)
+        SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", redact(AaPrefs(ctx).lastHuLabel), ver, redact(reason).take(2000), report)
         p.edit().remove(K_PENDING).remove(K_LOG).putLong(K_SENT_DAY, day).putInt(K_SENT_COUNT, count + 1).apply()
         AppLog.i("автоотчёт отправлен (${report.length} символов)", true)
         // HOG: отчёт ушёл без вопроса - сказать об этом (и где выключить), один раз
-        if (p.getBoolean(K_FIRST_NOTICE, false)) {
+        if (p.getBoolean(K_FIRST_NOTICE, false) && consent(ctx) == Consent.ASK) {
             p.edit().remove(K_FIRST_NOTICE).apply()
             SupportJob.notify(ctx, NOTIF_FIRST, ctx.getString(R.string.ar_first_title), ctx.getString(R.string.ar_first_text))
         }
@@ -219,6 +223,7 @@ object AutoReport {
 
     private val MAC = Regex("""\b([0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2})[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}[:-][0-9A-Fa-f]{2}\b""")
     private val PLACE = Regex("""(место[^:\n]*:? )(-?\d+)\.(\d)\d*, (-?\d+)\.(\d)\d*""")
+    private val USB_SERIAL = Regex("""(serial=)"[^"]*"""")
     private val TESLA_KEY = Regex("""([?&]k=)[A-Za-z0-9]+""")
     /** Название города после координат в старых строках «намаз: место …» - оставить только код страны. */
     private val PLACE_NAME = Regex("""(место[^:\n]*:? -?\d+\.\d, -?\d+\.\d) [^\n]*?(\b[A-Z]{2}|-)?$""", RegexOption.MULTILINE)
@@ -235,6 +240,7 @@ object AutoReport {
         .replace(PLACE_NAME) { m -> m.groupValues[1] + " " + m.groupValues[2].ifEmpty { "-" } }
         .replace(SSID) { "${it.groupValues[1]}***${it.groupValues[2]}" }
         .replace(TESLA_KEY) { "${it.groupValues[1]}***" }
+        .replace(USB_SERIAL) { "${it.groupValues[1]}\"***\"" }
 
     private val NOISE = Regex(
         """^\d\d:\d\d:\d\d\.\d{3} (""" +

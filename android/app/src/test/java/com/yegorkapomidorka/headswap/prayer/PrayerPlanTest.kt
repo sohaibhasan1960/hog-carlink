@@ -87,4 +87,12 @@ class PrayerPlanTest {
         val fired = setOf(pre[0].key)
         assertEquals(Triple(Kind.ADHAN, 12 * h, Prayer.DHUHR), t(PrayerPlan.next(12 * h - 10 * MIN, today, tomorrow, cfg, fired)))
     }
+
+    @Test
+    fun preAdhanNeverAfterTheAdhan() {
+        assertEquals(10, PrayerPlan.preAdhanMinutesLeft(12 * h, 12 * h - 10 * MIN))
+        assertEquals(3, PrayerPlan.preAdhanMinutesLeft(12 * h, 12 * h - 2 * MIN - 1000))
+        assertNull(PrayerPlan.preAdhanMinutesLeft(12 * h, 12 * h))
+        assertNull(PrayerPlan.preAdhanMinutesLeft(12 * h, 12 * h + 5 * MIN))
+    }
 }

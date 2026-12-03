@@ -34,8 +34,13 @@ object PrayerEvents {
                 else post(ctx, PrayerPlayer.CH_INFO, ctx.getString(if (w == What.MORNING) R.string.pr_morning else R.string.pr_evening),
                     ctx.getString(R.string.pr_adhkar_tap), w)
             }
-            Kind.PRE_ADHAN -> post(ctx, PrayerPlayer.CH_INFO, ctx.getString(R.string.pr_pre_adhan_of, name(ctx, prayer)),
-                ctx.getString(R.string.pr_pre_adhan_in, prefs.preAdhanMinutes), null)
+            Kind.PRE_ADHAN -> {
+                val adhanAt = prayer?.let { p -> prefs.day(java.time.LocalDate.now())?.get(p) }
+                val left = adhanAt?.let { PrayerPlan.preAdhanMinutesLeft(it, System.currentTimeMillis()) }
+                if (left == null) AppLog.i("намаз: напоминание перед азаном опоздало, пропускаю")
+                else post(ctx, PrayerPlayer.CH_INFO, ctx.getString(R.string.pr_pre_adhan_of, name(ctx, prayer)),
+                    ctx.getString(R.string.pr_pre_adhan_in, left), null)
+            }
             Kind.DHIKR -> {
                 val i = prefs.dhikrIndex
                 val text = Adhkar.SHORT[i % Adhkar.SHORT.size]

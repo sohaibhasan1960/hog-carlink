@@ -11,4 +11,5 @@
 -keep class org.bouncycastle.pqc.jcajce.provider.** { *; }
 # Wireless adb pairing library.
 -keep class com.flyfishxu.kadb.** { *; }
--dontwarn **
+# LDAP certificate lookup inside Bouncy Castle: not on Android and never called here.
+-dontwarn javax.naming.**

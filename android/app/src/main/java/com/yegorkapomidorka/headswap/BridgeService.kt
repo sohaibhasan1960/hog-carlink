@@ -572,7 +572,8 @@ class BridgeService : Service() {
                 if (carNetwork != null) all.filter { it.name == carIface }
                 else {
                     // HOG: ревью п.13 - открытая или гостевая сеть Wi-Fi (кафе, офис): маяк в неё не шлём, ГУ из неё не пускаем
-                    val skip = com.yegorkapomidorka.headswap.link.wifi.PublicWifi.untrustedIface(this)
+                    // только при заданной сети машины: машина без неё может сама раздавать открытую сеть (ревью независимое, п.3)
+                    val skip = if (CarWifi(this).isSet) com.yegorkapomidorka.headswap.link.wifi.PublicWifi.untrustedIface(this) else null
                     if (skip != null && all.any { it.name == skip } && publicLanLogged.compareAndSet(false, true))
                         WLog.ev(WLog.LINK, "public-wifi-skip", "iface" to skip)
                     if (skip == null) all else all.filter { it.name != skip }
@@ -596,10 +597,10 @@ class BridgeService : Service() {
         if (linkWaiting) scheduleCarNet()
     }
 
-    /** Новое ожидание по Wi-Fi (авто или ручное): сброс счётчиков и таймер подсказки про Bluetooth. */
     /** HOG: «public-wifi-skip» в журнал один раз за ожидание. */
     private val publicLanLogged = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** Новое ожидание по Wi-Fi (авто или ручное): сброс счётчиков и таймер подсказки про Bluetooth. */
     private fun beginWait() {
         publicLanLogged.set(false)
         notePrevWaitP2p()
