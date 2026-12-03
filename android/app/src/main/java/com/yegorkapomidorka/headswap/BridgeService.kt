@@ -1674,6 +1674,13 @@ class BridgeService : Service() {
     private fun finish() {
         if (desktopUsed) cancelDesktopRecovery()
         getSystemService(NotificationManager::class.java).cancel(AA_SERVER_NOTIF_ID)      // HOG: машины нет - подсказка не нужна
+        // HOG: машина была на связи, а сура/план/книга ещё звучат - пауза с сохранением места, иначе чтение шло из
+        // динамика телефона в кармане или в мечети (ревью 2026-12-03, п.41). Продолжить - кнопкой в уведомлении.
+        if (carSeenAt != 0L && com.yegorkapomidorka.headswap.prayer.PrayerPlayer.quranActive &&
+            !com.yegorkapomidorka.headswap.prayer.PrayerPlayer.quranPausedNow) {
+            AppLog.i("сервис: машины нет - чтение на паузу", true)
+            com.yegorkapomidorka.headswap.prayer.PrayerPlayer.control(this, com.yegorkapomidorka.headswap.prayer.PrayerPlayer.ACTION_Q_PAUSE)
+        }
         stopCarNet(CarNetEvent.STOP, "finish")
         CarLifeState.running = false
         carStateChanged()

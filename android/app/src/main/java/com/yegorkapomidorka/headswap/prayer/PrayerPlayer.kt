@@ -558,11 +558,16 @@ class PrayerPlayer : Service() {
                             val p = HifzPrefs(this@PrayerPlayer)
                             // страницы до текущей уже засчитаны по ходу (hifzState): досчитываем только хвост
                             p.done = p.done + PrayerResume.pagesDone(hifzSavedPage, pages.last() + 1)
-                            p.page = (pages.last() + 1).coerceAtMost(QuranPages.PAGES)
-                            hifzSavedPage = pages.last() + 1
-                            AppLog.i("حفظ: страницы ${pages.first()}-${pages.last()} дослушаны, дальше ${p.page}", true)
+                            // HOG: дослушана последняя страница - хатм: план с первой страницы на повторение, а не
+                            // бесконечная 604 с растущим счётчиком (ревью 2026-12-03, п.47)
+                            val khatm = PrayerResume.khatm(pages.last())
+                            p.page = PrayerResume.nextPlanPage(pages.last())
+                            hifzSavedPage = p.page
+                            AppLog.i("حفظ: страницы ${pages.first()}-${pages.last()} дослушаны, дальше ${p.page}${if (khatm) " (хатм)" else ""}", true)
                             finish("حفظ: ورد дослушан")
-                            notify(getString(R.string.hf_title), getString(R.string.hf_done, pages.first(), pages.last(), p.page), ongoing = false)
+                            notify(getString(R.string.hf_title),
+                                if (khatm) getString(R.string.hf_khatm)
+                                else getString(R.string.hf_done, pages.first(), pages.last(), p.page), ongoing = false)
                         }
                     }
                 }
@@ -1238,6 +1243,10 @@ class PrayerPlayer : Service() {
                     when {
                         change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && longForm -> pauseQuran(true)
                         change == AudioManager.AUDIOFOCUS_GAIN && longForm && pausedByFocus -> resumeQuran()
+                        // HOG: азкары записью - как Коран: звонок или голосовое сообщение ставят на паузу, а не обрывают
+                        // (ревью 2026-12-03, п.39: 20 с голосового сообщения отменяли утренние азкары)
+                        change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && adhkarActive && player != null -> pauseAdhkarByFocus()
+                        change == AudioManager.AUDIOFOCUS_GAIN && adhkarActive && adhkarPaused && pausedByFocus -> resumeAdhkarByFocus()
                         change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
                             finish("фокус звука потерян ($change)", resume = false)
                     }
@@ -1246,6 +1255,26 @@ class PrayerPlayer : Service() {
             .build()
         focus = req
         return am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    /** HOG: временная потеря фокуса во время азкаров записью - пауза с возвратом на GAIN (фокус остаётся за нами). */
+    private fun pauseAdhkarByFocus() {
+        if (adhkarPaused) return
+        try { player?.pause() } catch (e: Exception) { AppLog.i("азкары: пауза не удалась: ${e.message}", true) }
+        adhkarPaused = true
+        pausedByFocus = true
+        notify(adhkarTitle, getString(R.string.qr_paused))
+        adhkarState()
+        AppLog.i("азкары: пауза на время звонка/сообщения", true)
+    }
+
+    private fun resumeAdhkarByFocus() {
+        try { player?.start() } catch (e: Exception) { AppLog.i("азкары: продолжение не удалось: ${e.message}", true) }
+        adhkarPaused = false
+        pausedByFocus = false
+        notify(adhkarTitle, adhkarText)
+        adhkarState()
+        AppLog.i("азкары: продолжаю после звонка/сообщения", true)
     }
 
     /** HOG: приглушить звучащее на время подсказки навигации ([DUCK_VOLUME]) или вернуть полную громкость. */

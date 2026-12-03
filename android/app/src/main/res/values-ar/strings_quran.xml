@@ -64,6 +64,7 @@
     <string name="hf_ayah">الآية %d</string>
     <string name="hf_basmala">البسملة</string>
     <string name="hf_done">اكتملت الصفحات %1$d–%2$d. في المرة القادمة: الصفحة %3$d</string>
+    <string name="hf_khatm">ختمتَ القرآن في خطتك، ما شاء الله. تبدأ الخطة من جديد من الصفحة 1 للمراجعة.</string>
     <string name="hf_car_listen">استمع: الصفحة %1$d · %2$s</string>
     <string name="hf_car_sub">التكرار: %s</string>
     <string name="mf_title">المصحف</string>

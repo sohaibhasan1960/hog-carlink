@@ -3587,6 +3587,7 @@ class AaConnector(
     private fun connectLoop() {
         var unavailableLogged = false
         var serverDownShown = false          // HOG: уведомление «сервер ГУ остановлен» на телефоне уже показано
+        var serverDownShownAt = 0L
         // решение о звуке зависит от FEATURE_CONFIG ГУ (BT-режим): ждём его до 2.5 с перед первым подключением
         if (core.usbAudioEnabled && core.expectFeatureConfig) {
             var waited = 0
@@ -3652,8 +3653,12 @@ class AaConnector(
             // на ГУ «Запустите сервер ГУ» только когда он правда не отвечает; короткий отказ после ByeBye - «Подключаю»
             if (failures.needsStart()) {
                 core.showStatus(AaBridgeCore.TEXT_START_SERVER)
-                if (!serverDownShown) {              // HOG: и на телефоне - уведомление с кнопкой в настройки AA
+                // HOG: и на телефоне - уведомление с кнопкой в настройки AA; сервер всё ещё молчит - напомнить снова раз в
+                // SERVER_NOTICE_REPEAT_MS (нажатое уведомление закрывается само, а запуск мог не удаться, ревью п.22)
+                val nowMs = System.nanoTime() / 1_000_000
+                if (!serverDownShown || nowMs - serverDownShownAt >= SERVER_NOTICE_REPEAT_MS) {
                     serverDownShown = true
+                    serverDownShownAt = nowMs
                     core.onServerDown(true)
                 }
             }
@@ -3689,5 +3694,7 @@ class AaConnector(
 
         /** Причина конца сессии при ECONNREFUSED (другие сбои connect - таймаут, EPERM - отказом сервера не считаем). */
         private const val REFUSED_REASON = AapSession.UNAVAILABLE_REASON + "ConnectException"
+        /** HOG: повтор уведомления «сервер ГУ остановлен», пока сервер молчит (ревью п.22). */
+        const val SERVER_NOTICE_REPEAT_MS = 3 * 60_000L
     }
 }

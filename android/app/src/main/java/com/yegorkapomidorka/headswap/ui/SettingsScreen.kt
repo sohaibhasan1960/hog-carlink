@@ -180,6 +180,8 @@ private fun Context.updateStatus(): Pair<String, Int> {
 private var advancedOpen = false
 
 class SettingsScreen(host: MainActivity) : Screen(host) {
+    /** HOG: число приложений для ГУ, посчитанное при показе экрана; -1 - пересчитать. Объявлено до init: refreshSummaries зовётся из него. */
+    private var appsCount = -1
     private val aa = AaPrefs(ctx)
     private val summaries = HashMap<SettingsSection, TextView>()
     override val view: View
@@ -252,11 +254,18 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
         view = scaffold(c, c.getString(R.string.set_title), { host.back() }, body)
     }
 
-    override fun onShow() = refreshSummaries()
+    override fun onShow() {
+        appsCount = -1      // HOG: экран снова на виду (могли поставить/удалить приложение) - пересчитать один раз
+        refreshSummaries()
+    }
 
     override fun tick() = refreshSummaries()
 
-    override fun onPermissionResult() = refreshSummaries()
+    override fun onPermissionResult() {
+        appsCount = -1
+        refreshSummaries()
+    }
+
 
     /** Заголовок «متقدّم» со стрелкой: касание раскрывает/сворачивает [card] (56 dp, читается TalkBack как кнопка). */
     private fun advancedHeader(card: View): View {
@@ -368,7 +377,9 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
 
         set(SettingsSection.HEADUNIT, c.getString(R.string.set_sum_headunit, aa.certSet.uppercase()))
 
-        set(SettingsSection.APPS, c.getString(R.string.set_sum_apps, HuApps.detect(c).installed.size))
+        // HOG: список приложений - не на каждом тике (дважды в секунду PackageManager на главной нити, ревью п.57)
+        if (appsCount < 0) appsCount = HuApps.detect(c).installed.size
+        set(SettingsSection.APPS, c.getString(R.string.set_sum_apps, appsCount))
 
         val (upd, color) = c.updateStatus()
         set(SettingsSection.UPDATES, upd, color)

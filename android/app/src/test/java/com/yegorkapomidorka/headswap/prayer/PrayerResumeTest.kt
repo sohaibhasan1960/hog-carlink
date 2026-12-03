@@ -46,4 +46,15 @@ class PrayerResumeTest {
         assertEquals(0, PrayerResume.pagesDone(302, 301))
         assertEquals(1, PrayerResume.pagesDone(604, 605))   // последняя страница дослушана
     }
+
+    @Test fun khatmRestartsThePlanFromPageOne() {
+        assertTrue(PrayerResume.khatm(604))
+        assertEquals(1, PrayerResume.nextPlanPage(604))
+    }
+
+    @Test fun normalPagesMoveForward() {
+        assertFalse(PrayerResume.khatm(603))
+        assertEquals(604, PrayerResume.nextPlanPage(603))
+        assertEquals(301, PrayerResume.nextPlanPage(300))
+    }
 }

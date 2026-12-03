@@ -43,4 +43,10 @@ object PrayerResume {
      * [nowPage] (очередь идёт страница за страницей, все повторы подряд). Назад или та же страница - 0.
      */
     fun pagesDone(savedPage: Int, nowPage: Int): Int = (nowPage - savedPage).coerceAtLeast(0)
+
+    /** Последняя дослушанная страница ворда - последняя страница мусхафа: хатм. */
+    fun khatm(lastPage: Int): Boolean = lastPage >= com.yegorkapomidorka.headswap.quran.QuranPages.PAGES
+
+    /** Страница плана после ворда: следующая, а после хатма - снова первая (повторение). */
+    fun nextPlanPage(lastPage: Int): Int = if (khatm(lastPage)) 1 else lastPage + 1
 }

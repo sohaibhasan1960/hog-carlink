@@ -64,6 +64,7 @@
     <string name="hf_ayah">Аят %d</string>
     <string name="hf_basmala">Басмала</string>
     <string name="hf_done">Страницы %1$d–%2$d пройдены. В следующий раз: страница %3$d</string>
+    <string name="hf_khatm">Вы завершили Коран по плану, ма ша Аллах. План начнётся снова со страницы 1 для повторения.</string>
     <string name="hf_car_listen">Слушать: страница %1$d · %2$s</string>
     <string name="hf_car_sub">Повтор: %s</string>
     <string name="mf_title">Мусхаф</string>
