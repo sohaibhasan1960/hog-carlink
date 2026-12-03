@@ -456,6 +456,30 @@ class AaBridgeCoreTest {
     }
 
     @Test
+    fun carlifeDropMidGestureReleasesFingerInAa() {
+        // HOG (ревью п.19/29): обрыв CarLife при прижатом пальце - AA получает UP, следующий жест начинается чисто
+        val peer = FakePeer()
+        core.peer = peer
+        core.onCarlifeStart()
+        core.onCarlifeTouch(0, 100, 200)
+        core.onCarlifeTouch(2, 110, 210)
+        core.onCarlifeClosed()
+        assertEquals(AapMessages.TOUCH_UP, peer.touches.last().first)
+        core.attach(FakeLink())
+        core.onCarlifeTouch(0, 300, 300)
+        assertEquals(Triple(AapMessages.TOUCH_DOWN, 300, 300), peer.touches.last())
+    }
+
+    @Test
+    fun carlifeDropWithoutTouchSendsNothing() {
+        val peer = FakePeer()
+        core.peer = peer
+        core.onCarlifeStart()
+        core.onCarlifeClosed()
+        assertTrue(peer.touches.isEmpty())
+    }
+
+    @Test
     fun desktopCancelReleasesBothPointersAndStartsFreshGesture() {
         val peer = FakePeer()
         core.peer = peer

@@ -832,9 +832,13 @@ class PrayerPlayer : Service() {
             mp.setDataSource(this, Uri.parse(uri))
             mp.setOnCompletionListener { finish("запись доиграла") }
             mp.setOnErrorListener { _, w, x -> AppLog.i("намаз: ошибка записи $w/$x"); finish("ошибка записи"); true }
-            mp.prepare()
-            mp.start()
-            adhkarStarted(title, "")
+            // HOG: асинхронно, как азан (п.91 ревью): запись азкаров может лежать у другого приложения
+            mp.setOnPreparedListener {
+                if (player !== it) return@setOnPreparedListener
+                it.start()
+                adhkarStarted(title, "")
+            }
+            mp.prepareAsync()
         } catch (e: Exception) {
             AppLog.e("намаз: своя запись не открылась", e)
             finish("своя запись не открылась")
@@ -871,17 +875,22 @@ class PrayerPlayer : Service() {
             }
             mp.setOnCompletionListener { finish("азан доиграл") }
             mp.setOnErrorListener { _, w, x -> AppLog.i("намаз: ошибка плеера $w/$x"); finish("ошибка плеера"); true }
-            mp.prepare()
-            // быстрее без смены тона (растяжение времени)
-            val speed = prefs.adhanSpeed
-            if (speed != 1f) {
-                try {
-                    mp.playbackParams = mp.playbackParams.setSpeed(speed)
-                } catch (e: Exception) {
-                    AppLog.i("намаз: скорость азана не задана: ${e.message}")
+            // HOG: асинхронно - свой файл азана может быть content:// другого приложения (облако), синхронный prepare()
+            // держал главную нить в момент намаза, риск ANR (ревью 2026-12-03, п.91)
+            mp.setOnPreparedListener {
+                if (player !== it) return@setOnPreparedListener
+                // быстрее без смены тона (растяжение времени)
+                val speed = prefs.adhanSpeed
+                if (speed != 1f) {
+                    try {
+                        it.playbackParams = it.playbackParams.setSpeed(speed)
+                    } catch (e: Exception) {
+                        AppLog.i("намаз: скорость азана не задана: ${e.message}")
+                    }
                 }
+                it.start()
             }
-            mp.start()
+            mp.prepareAsync()
         } catch (e: Exception) {
             AppLog.e("намаз: азан не запустился", e)
             finish("азан не запустился")

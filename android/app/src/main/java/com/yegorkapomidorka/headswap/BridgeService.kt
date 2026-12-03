@@ -1722,8 +1722,28 @@ class BridgeService : Service() {
      */
     private fun holdSessionWake() {
         val w = wakeLock ?: getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:session").also { wakeLock = it }
-        if (!w.isHeld) w.acquire(4 * 60 * 60 * 1000L)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:session")
+            .apply { setReferenceCounted(false) }      // HOG: повторный acquire продлевает, а не копит счётчик
+            .also { wakeLock = it }
+        if (!w.isHeld) w.acquire(SESSION_WAKE_MS)
+        main.removeCallbacks(renewSessionWake)
+        main.postDelayed(renewSessionWake, SESSION_WAKE_RENEW_MS)
+    }
+
+    /**
+     * HOG: поездка дольше [SESSION_WAKE_MS] - блокировку продлеваем, пока идёт сессия; иначе через 4 ч процессор мог
+     * уснуть посреди сессии (ревью 2026-12-03, п.6). Сессии нет - не продлеваем.
+     */
+    private val renewSessionWake: Runnable = object : Runnable {
+        override fun run() {
+            val w = wakeLock ?: return
+            if (session == null) return
+            try {
+                w.acquire(SESSION_WAKE_MS)
+            } catch (_: Exception) {
+            }
+            main.postDelayed(this, SESSION_WAKE_RENEW_MS)
+        }
     }
 
     /**
@@ -1999,6 +2019,8 @@ class BridgeService : Service() {
         private const val AUTO_OFF_RECHECK_MS = 1_000L
         /** HOG: потолок wake lock на время отбоя (с запасом к AUTO_OFF_DEBOUNCE_MS). */
         private const val AUTO_OFF_WAKE_MS = 20_000L
+        private const val SESSION_WAKE_MS = 4 * 60 * 60 * 1000L
+        private const val SESSION_WAKE_RENEW_MS = 60 * 60 * 1000L
         /** Авторежим: через сколько ожидания без 6/6 показать подсказку про Wi-Fi. */
         private const val AUTO_HINT_MS = 30_000L
     }

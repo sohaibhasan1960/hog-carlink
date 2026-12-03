@@ -72,9 +72,14 @@ class SupportCloud(ctx: Context) {
                 val r = http("POST", "$SECURE_TOKEN?key=$API_KEY", body, null, form = true)
                 return store(r.getString("id_token"), r.getString("refresh_token"), r.getString("user_id"), r.getString("expires_in"))
             } catch (e: HttpError) {
-                // 5xx / 429 - временно: не терять вход Google и лицензию, повторим позже
-                if (e.code != 400 && e.code != 401 && e.code != 403) throw e
-                AppLog.i("поддержка: токен не обновился (${e.code}), вхожу заново", true)
+                // HOG: новый анонимный аккаунт - только когда Firebase прямо говорит, что токен/пользователь мёртв.
+                // Раньше любой 400/401/403 (ограничение ключа API, часы, сбой) сбрасывал владельца и лицензию
+                // продавца (ревью 2026-12-03, п.76). Остальное - временно: не терять вход, повторим позже.
+                if (!refreshIsDead(e.code, e.body)) {
+                    AppLog.i("поддержка: токен не обновился (${e.code}), повторю позже", true)
+                    throw e
+                }
+                AppLog.i("поддержка: токен недействителен (${e.code}), вхожу заново", true)
             }
         }
         val r = http("POST", "$SIGN_UP?key=$API_KEY", JSONObject().put("returnSecureToken", true).toString(), null)
@@ -369,7 +374,30 @@ class SupportCloud(ctx: Context) {
         return if (s.isBlank()) JSONObject() else JSONObject(s)
     }
 
+    /**
+     * HOG: до [ATTEMPTS] попыток (пауза 1 с, потом 3 с) - только когда повтор безопасен: сервер сам ответил 429/5xx
+     * (запрос не применён) или соединение не установилось (запрос не ушёл). Таймаут чтения не повторяем: запрос мог
+     * пройти. Плохая сеть в машине больше не теряет запрос поддержки с первой ошибки (ревью 2026-12-03, п.78).
+     */
     private fun raw(method: String, url: String, body: String?, token: String?, form: Boolean): String {
+        var attempt = 0
+        while (true) {
+            try {
+                return rawOnce(method, url, body, token, form)
+            } catch (e: IOException) {
+                val again = when (e) {
+                    is HttpError -> retryable(e.code)
+                    is java.net.ConnectException, is java.net.UnknownHostException, is java.net.NoRouteToHostException -> true
+                    else -> false
+                }
+                if (!again || ++attempt >= ATTEMPTS) throw e
+                AppLog.i("поддержка: ${e.javaClass.simpleName} ${(e as? HttpError)?.code ?: ""}, повтор $attempt", false)
+                Thread.sleep(if (attempt == 1) 1_000L else 3_000L)
+            }
+        }
+    }
+
+    private fun rawOnce(method: String, url: String, body: String?, token: String?, form: Boolean): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             // PATCH у HttpURLConnection нет: через POST с переопределением метода (Google API его принимают)
@@ -398,6 +426,16 @@ class SupportCloud(ctx: Context) {
     }
 
     companion object {
+        /** Ответы securetoken, после которых refresh-токен уже не оживить (только тогда новый анонимный аккаунт). */
+        private val DEAD_REFRESH = listOf("TOKEN_EXPIRED", "INVALID_REFRESH_TOKEN", "USER_NOT_FOUND", "USER_DISABLED", "MISSING_REFRESH_TOKEN")
+
+        /** Чистое решение (под тест): ошибка обновления токена окончательная. */
+        fun refreshIsDead(code: Int, body: String): Boolean = code == 400 && DEAD_REFRESH.any { body.contains(it) }
+
+        /** Стоит ли повторить запрос: перегрузка или сбой сервера (429, 5xx). */
+        fun retryable(code: Int): Boolean = code == 429 || code in 500..599
+        private const val ATTEMPTS = 3
+
         const val PROJECT = "hog-carlink"
         /** Ключ Firebase из google-services.json: не секрет, доступ ограничивают правила Firestore. */
         const val API_KEY = "AIzaSyBqRSUQsj0ans4q_p5Bs3X99uEZ8QVLFpQ"
