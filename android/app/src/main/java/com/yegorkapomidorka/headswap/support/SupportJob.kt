@@ -96,6 +96,12 @@ class SupportJob : JobService() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+            // HOG: имена клиентов и тексты ответов - только на разблокированном телефоне; на экране блокировки - общий
+            // заголовок без содержимого (ревью 2026-12-03, п.80)
+            val public = android.app.Notification.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_headswap)
+                .setContentTitle(ctx.getString(R.string.sup_title))
+                .build()
             val n = android.app.Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_headswap)
                 .setContentTitle(title)
@@ -103,6 +109,8 @@ class SupportJob : JobService() {
                 .setStyle(android.app.Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
+                .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(public)
                 .build()
             try {
                 nm.notify(id, n)

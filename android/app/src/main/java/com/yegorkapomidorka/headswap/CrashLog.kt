@@ -40,11 +40,16 @@ object CrashLog {
             AppLog.flushNow()      // HOG: буфер лога на диск до смерти процесса
             prev?.uncaughtException(t, e)
         }
-        try {
-            logExitReasons(ctx.applicationContext ?: ctx)
-        } catch (e: Exception) {
-            AppLog.e("CRASH причины прошлых завершений не прочитаны", e)
-        }
+        // HOG: binder-вызов истории завершений и чтение трейса ANR (до 64 КБ) - в фоне, не на главной нити при открытии
+        // приложения (ревью 2026-12-03, п.90). Отчёт о прошлом сбое, помеченный здесь, спросит/уйдёт при следующем показе.
+        val app = ctx.applicationContext ?: ctx
+        Thread({
+            try {
+                logExitReasons(app)
+            } catch (e: Exception) {
+                AppLog.e("CRASH причины прошлых завершений не прочитаны", e)
+            }
+        }, "exit-reasons").apply { isDaemon = true }.start()
     }
 
     private fun logExitReasons(ctx: Context) {

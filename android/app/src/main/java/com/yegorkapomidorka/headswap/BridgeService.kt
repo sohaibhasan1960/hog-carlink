@@ -636,11 +636,7 @@ class BridgeService : Service() {
 
     private fun requestCarNet() {
         val w = CarWifi(this)
-        // HOG: несколько машин - просим ту, чья сеть видна сейчас (SSID в лог не пишем)
-        if (w.count > 1 && w.preferVisible(com.yegorkapomidorka.headswap.link.car.WifiScan.nearby(this).map { it.ssid }.toSet())) {
-            WLog.ev(WLog.LINK, "car-wifi-switch", "why" to "visible", "saved" to w.count)
-        }
-        val ssid = w.ssid ?: return
+        if (w.ssid == null) return
         val ok = CarNetPolicy.shouldRequest(
             carWifiSet = w.isSet,
             autoOrManualWaiting = wifiBMode && linkWaiting && !stopRequested,
@@ -653,6 +649,12 @@ class BridgeService : Service() {
             delayMs = CarNetPolicy.delayMs(sinceCarMs(), carBtNear, w.proven),
         )
         if (!ok) return
+        // HOG: несколько машин - просим ту, чья сеть видна сейчас (SSID в лог не пишем). Только когда запрос и правда
+        // уходит: раньше выбор шёл и при уже выданной сети машины и мог сменить «текущую» машину (ревью п.9)
+        if (w.count > 1 && w.preferVisible(com.yegorkapomidorka.headswap.link.car.WifiScan.nearby(this).map { it.ssid }.toSet())) {
+            WLog.ev(WLog.LINK, "car-wifi-switch", "why" to "visible", "saved" to w.count)
+        }
+        val ssid = w.ssid ?: return
         carNetRequestedAt = SystemClock.elapsedRealtime()
         carNet.request(ssid, w.pass, CAR_NET_TIMEOUT_MS, ::onCarNetAvailable, ::onCarNetUnavailable, ::onCarNetLost)
     }
@@ -833,16 +835,35 @@ class BridgeService : Service() {
         autoOff.arm()
         main.removeCallbacks(autoOffTick)
         main.postDelayed(autoOffTick, AUTO_OFF_DEBOUNCE_MS)
+        // HOG: Handler считает uptime, а в глубоком сне он стоит - с выключенным экраном отбой мог сильно опоздать.
+        // Короткий частичный wake lock на время отбоя (сам отпускается через AUTO_OFF_WAKE_MS), ревью п.5
+        try {
+            autoOffWake = (autoOffWake ?: getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:auto-off").apply { setReferenceCounted(false) })
+                .also { it.acquire(AUTO_OFF_WAKE_MS) }
+        } catch (_: Exception) {
+        }
         WLog.ev(WLog.TRIGGER, "auto-off-armed", "ms" to AUTO_OFF_DEBOUNCE_MS)
+    }
+
+    private var autoOffWake: PowerManager.WakeLock? = null
+
+    private fun releaseAutoOffWake() {
+        try {
+            autoOffWake?.let { if (it.isHeld) it.release() }
+        } catch (_: Exception) {
+        }
     }
 
     private fun cancelAutoOff() {
         autoOff.cancel()
         main.removeCallbacks(autoOffTick)
+        releaseAutoOffWake()
     }
 
     /** Машина ушла по Bluetooth и новый ACL_CONNECTED не пришёл: авторежим выключаем. USB-сессию не трогаем никогда. */
     private fun applyAutoOff() {
+        releaseAutoOffWake()
         autoMode = false
         cancelHint()
         if (session != null) {
@@ -1976,6 +1997,8 @@ class BridgeService : Service() {
         /** Авторежим: сколько ждать нового ACL_CONNECTED после ACL_DISCONNECTED, прежде чем гасить ожидание. */
         private const val AUTO_OFF_DEBOUNCE_MS = 10_000L
         private const val AUTO_OFF_RECHECK_MS = 1_000L
+        /** HOG: потолок wake lock на время отбоя (с запасом к AUTO_OFF_DEBOUNCE_MS). */
+        private const val AUTO_OFF_WAKE_MS = 20_000L
         /** Авторежим: через сколько ожидания без 6/6 показать подсказку про Wi-Fi. */
         private const val AUTO_HINT_MS = 30_000L
     }

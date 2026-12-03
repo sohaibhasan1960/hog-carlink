@@ -933,6 +933,28 @@ class AaBridgeAudioTest {
     }
 
     @Test
+    fun id6FlagsSetFromHeadUnitAndResetOnNewSession() {
+        // HOG (ревью п.26): признаки ID.6 ставятся только по HU_INFO / каналу и сбрасываются новой CarLife-сессией
+        assertFalse(core.huVwId6)
+        assertFalse(core.huId6IdrGuard)
+        core.onHuInfo("VW BT 5075", "VW BT 5075")
+        core.onHuStatistic(AaBridgeCore.ID6_CHANNEL)
+        assertTrue(core.huVwId6)
+        assertTrue(core.huId6IdrGuard)
+        core.attach(FakeLink())
+        assertFalse(core.huVwId6)
+        assertFalse(core.huId6IdrGuard)
+    }
+
+    @Test
+    fun otherHeadUnitsAreNotId6() {
+        core.onHuInfo("VW BT 1420", "VW BT 1420")
+        core.onHuStatistic("20082138")
+        assertFalse(core.huVwId6)
+        assertFalse(core.huId6IdrGuard)
+    }
+
+    @Test
     fun id6TelephonyRingingPausesMediaAtOnce() {
         // HOG: VW ID.6 (VW BT 5075) - звонок глушит MEDIA сразу, хвост музыки к ГУ не идёт
         core.peer = FakePeer()
