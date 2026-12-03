@@ -73,6 +73,20 @@ class SupportScreen(host: MainActivity) : Screen(host) {
             AutoReport.consent(c) == AutoReport.Consent.YES) { AutoReport.setConsent(c, it) }
         body.addView(autoRow.view, lp(MATCH, WRAP))
 
+        // HOG CarLink: ملخصات آخر الرحلات (support/TripRecorder)
+        body.addView(c.hbox(12).apply {
+            minimumHeight = c.dp(56)
+            pad(c, 16, 10, 16, 10)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(c.vbox(4).apply {
+                addView(c.text(c.getString(R.string.trip_recent), 16f, 500), lp(MATCH, WRAP))
+                addView(c.text(c.getString(R.string.trip_recent_sub), 13f, 400, c.clr(R.color.on2)), lp(MATCH, WRAP))
+            }, lp(0, WRAP, 1f))
+            background = c.rippleBg(c.shape(c.clr(R.color.surf), 16), 16)
+            isClickable = true
+            setOnClickListener { showTrips() }
+        }, lp(MATCH, WRAP))
+
         body.addView(c.sectionTitle(c.getString(R.string.sup_mine)))
         mineBox = c.vbox(10)
         body.addView(mineBox, lp(MATCH, WRAP))
@@ -96,6 +110,24 @@ class SupportScreen(host: MainActivity) : Screen(host) {
         refreshGoogle()
         autoRow.setChecked(AutoReport.consent(ctx) == AutoReport.Consent.YES)
         refresh()
+    }
+
+    private val TRIP_GAP = "\n\n"
+
+    private fun showTrips() {
+        val c = ctx
+        val trips = com.yegorkapomidorka.headswap.support.TripRecorder.recent(c)
+        val b = android.app.AlertDialog.Builder(host).setTitle(R.string.trip_recent)
+        if (trips.isEmpty()) b.setMessage(R.string.trip_recent_empty).setPositiveButton(android.R.string.ok, null)
+        else {
+            val all = trips.joinToString(TRIP_GAP)
+            b.setMessage(all)
+                .setPositiveButton(R.string.trip_share) { _, _ ->
+                    host.startActivity(com.yegorkapomidorka.headswap.support.TripRecorder.shareIntent(c, all))
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+        }
+        b.show()
     }
 
     private fun refreshGoogle() {

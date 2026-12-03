@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trip_title">ملخص الرحلة</string>
+    <string name="trip_share">مشاركة</string>
+    <string name="trip_recent">ملخصات آخر الرحلات</string>
+    <string name="trip_recent_sub">مدة الاتصال والانقطاعات في كل رحلة، دون مواقع أو أسماء شبكات</string>
+    <string name="trip_recent_empty">لا توجد رحلات مسجّلة بعد. يظهر الملخص بعد أول رحلة.</string>
+    <string name="trip_head_none">رحلة دون اتصال بالسيارة</string>
+    <string name="trip_head_ok">رحلة %1$s دون انقطاع</string>
+    <string name="trip_head_drops">رحلة %1$s: انقطاعات %2$d</string>
+    <string name="trip_when">الرحلة: %1$s إلى %2$s (%3$s)</string>
+    <string name="trip_no_link">لم يتم الاتصال بالسيارة في هذه الرحلة</string>
+    <string name="trip_first_link">أول اتصال بعد %1$s</string>
+    <string name="trip_connected">متصل %1$d%% من الوقت بعد أول اتصال</string>
+    <string name="trip_no_video">لم تظهر الصورة على شاشة السيارة</string>
+    <string name="trip_no_drops">بلا انقطاعات</string>
+    <string name="trip_drops">الانقطاعات: %1$d</string>
+    <string name="trip_drop_line">• %1$s: عاد بعد %2$s (%3$s)</string>
+    <string name="trip_sec">%1$d ث</string>
+    <string name="trip_min">%1$d د</string>
+    <string name="trip_cause_network">الشبكة</string>
+    <string name="trip_cause_cable">الكابل</string>
+    <string name="trip_cause_stopped">إيقاف يدوي</string>
+    <string name="trip_cause_other">سبب آخر</string>
+</resources>
