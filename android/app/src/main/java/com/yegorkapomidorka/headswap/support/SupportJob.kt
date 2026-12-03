@@ -53,13 +53,15 @@ class SupportJob : JobService() {
             // планирование не должно ронять приложение (hog.15 падал на старте без ACCESS_NETWORK_STATE)
             try {
                 val js = ctx.getSystemService(JobScheduler::class.java) ?: return
-                // уже запланирована с прежним периодом (30 мин) - переставить на новый
-                js.getPendingJob(JOB_ID)?.let { if (it.intervalMillis == PERIOD_MS) return else js.cancel(JOB_ID) }
+                // уже запланирована с прежним периодом (30 мин) или без переживания перезагрузки - переставить
+                js.getPendingJob(JOB_ID)?.let { if (it.intervalMillis == PERIOD_MS && it.isPersisted) return else js.cancel(JOB_ID) }
                 js.schedule(
                     JobInfo.Builder(JOB_ID, ComponentName(ctx, SupportJob::class.java))
                         .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                         .setPeriodic(PERIOD_MS)
-                        .setPersisted(false)
+                        // HOG: переживает перезагрузку (RECEIVE_BOOT_COMPLETED уже есть) - иначе после перезагрузки ни
+                        // новых запросов владельцу, ни продления подписки до открытия приложения (ревью п.77)
+                        .setPersisted(true)
                         .build(),
                 )
             } catch (e: Exception) {

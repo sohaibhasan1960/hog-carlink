@@ -99,6 +99,13 @@ class MainActivity : Activity() {
             val prefs = UiPrefs(this)
             // «Свой лаунчер» есть с Android 13: ниже окно про него не нужно, флаг ставим сразу
             if (!BridgeMode.desktopSupported(Build.VERSION.SDK_INT)) prefs.v40NoticeShown = true
+            // HOG: окна «что нового» Headswap 2.6/3.0/4.0 не для пользователей HOG - прошедшим онбординг не показываем
+            // (ревью 2026-12-03, п.63: до трёх окон подряд при обновлении со старой hog-сборки)
+            if (prefs.onboardingDone) {
+                prefs.a11yNoticeShown = true
+                prefs.v30NoticeShown = true
+                prefs.v40NoticeShown = true
+            }
             when (UpgradeNotice.onLaunch(prefs.onboardingDone, prefs.v30NoticeShown, prefs.a11yNoticeShown, prefs.v40NoticeShown)) {
                 UpgradeNotice.Launch.ONBOARDING -> {
                     showOnboarding()

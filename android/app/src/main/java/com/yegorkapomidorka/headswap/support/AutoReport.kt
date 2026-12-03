@@ -162,7 +162,8 @@ object AutoReport {
         val report = buildString {
             // HOG: причина (текст исключения) тоже через redact - раньше уходила как есть (ревью п.71)
             append(LogShare.deviceInfo(ctx)).append("\n\n=== ").append(redact(reason)).append('\n')
-            if (log != null) append("\n=== ").append(log.name).append(" (конец)\n").append(redact(tail(log, LOG_TAIL)))
+            // HOG: конец лога без шума протокола (как в запросе поддержки) - минуты событий, а не секунды пакетов (п.74)
+            if (log != null) append("\n=== ").append(log.name).append(" (конец)\n").append(meaningfulTail(log, LOG_TAIL))
         }
         SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", AaPrefs(ctx).lastHuLabel, ver, redact(reason).take(2000), report)
         p.edit().remove(K_PENDING).remove(K_LOG).putLong(K_SENT_DAY, day).putInt(K_SENT_COUNT, count + 1).apply()

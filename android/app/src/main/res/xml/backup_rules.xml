@@ -3,4 +3,7 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="car_wifi.xml" />
     <exclude domain="sharedpref" path="headswap_activation.xml" />
+    <exclude domain="sharedpref" path="support.xml" />
+    <exclude domain="sharedpref" path="auto_report.xml" />
+    <exclude domain="sharedpref" path="debug_cmd.xml" />
 </full-backup-content>

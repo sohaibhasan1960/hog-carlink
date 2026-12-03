@@ -72,11 +72,15 @@ object CrashLog {
                 "pss=${x.pss / 1024} МБ rss=${x.rss / 1024} МБ описание=${x.description}"
             if (bad) AppLog.e("$line !!!!!!") else AppLog.i(line)
             // HOG CarLink: в автоотчёт - только настоящие сбои; Java-краш уже помечен перехватчиком
-            if (x.reason in REPORT_REASONS) {
-                com.yegorkapomidorka.headswap.support.AutoReport.markPending(ctx, "EXIT ${reasonName(x.reason)} ${fmt.format(Date(x.timestamp))}: ${x.description}", previousLog(ctx))
-            }
-            if (x.reason == ApplicationExitInfo.REASON_ANR || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+            val trace = if (x.reason == ApplicationExitInfo.REASON_ANR || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
                 dumpTrace(x)
+            } else null
+            if (x.reason in REPORT_REASONS) {
+                // HOG: начало трейса (у ANR сверху - главная нить) прямо в причину: сам трейс пишется в новый журнал, а в
+                // отчёт уходил прошлый - самое важное не доходило (ревью 2026-12-03, п.73)
+                val head = trace?.take(REPORT_TRACE_CHARS)?.let { "\n--- трейс (начало) ---\n$it" } ?: ""
+                com.yegorkapomidorka.headswap.support.AutoReport.markPending(ctx,
+                    "EXIT ${reasonName(x.reason)} ${fmt.format(Date(x.timestamp))}: ${x.description}$head", previousLog(ctx))
             }
         }
         prefs.edit().putLong(KEY_SEEN, list.last().timestamp).apply()
@@ -84,7 +88,7 @@ object CrashLog {
 
     /** ANR - текстовый дамп потоков; нативный краш - tombstone в protobuf (SDK 31+), из него берём печатные строки. */
     @TargetApi(30)
-    private fun dumpTrace(x: ApplicationExitInfo) {
+    private fun dumpTrace(x: ApplicationExitInfo): String? {
         val bytes = try {
             x.traceInputStream?.use { s ->
                 val buf = ByteArray(TRACE_MAX)
@@ -101,7 +105,7 @@ object CrashLog {
             null
         } ?: run {
             AppLog.i("EXIT трейса нет")
-            return
+            return null
         }
         val text = if (x.reason == ApplicationExitInfo.REASON_ANR) {
             String(bytes, Charsets.UTF_8)
@@ -110,7 +114,11 @@ object CrashLog {
         }
         AppLog.i("EXIT трейс (${bytes.size} Б${if (bytes.size >= TRACE_MAX) ", обрезан" else ""}):")
         AppLog.detail(text.prependIndent("    "))
+        return text
     }
+
+    /** HOG: сколько начала трейса ANR/нативного сбоя кладём в причину автоотчёта. */
+    private const val REPORT_TRACE_CHARS = 3_000
 
     private val REPORT_REASONS = setOf(
         ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR, ApplicationExitInfo.REASON_INITIALIZATION_FAILURE,
