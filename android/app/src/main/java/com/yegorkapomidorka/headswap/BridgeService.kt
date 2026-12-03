@@ -164,7 +164,7 @@ class BridgeService : Service() {
     private val carNetBusy: Boolean
         get() = carNetImpl?.state.let { it == CarNetState.REQUESTING || it == CarNetState.AVAILABLE }
     /** Начало ожидания по Wi-Fi (авто или ручного): от него считается [CAR_NET_DELAY_MS]. Только главная нить. */
-    private var waitSince = 0L
+    @Volatile private var waitSince = 0L      // HOG: читает и нить маяка (улучшение №3)
     /** Когда машина последний раз была на связи (сессия USB/воздух, сеть машины); 0 = не была. Только главная нить. */
     private var carSeenAt = 0L
     /** В этом ожидании выбранная машина оказалась подключена по Bluetooth. Только главная нить. */
@@ -577,7 +577,20 @@ class BridgeService : Service() {
                     val skip = if (CarWifi(this).isSet) com.yegorkapomidorka.headswap.link.wifi.PublicWifi.untrustedIface(this) else null
                     if (skip != null && all.any { it.name == skip } && publicLanLogged.compareAndSet(false, true))
                         WLog.ev(WLog.LINK, "public-wifi-skip", "iface" to skip)
-                    if (skip == null) all else all.filter { it.name != skip }
+                    // HOG (улучшение №3): сеть машины проверена - первые PREFER_CAR_NET_MS ждём её, а не дом: сессия через
+                    // домашний Wi-Fi рвётся при выезде. Не пришла - как раньше, через дом
+                    val cw = CarWifi(this)
+                    val waited = SystemClock.elapsedRealtime() - waitSince
+                    val hold = if (skip == null &&
+                        !CarNetPolicy.staLanAllowed(cw.isSet, cw.proven, waited, carNetRequested = carNetBusy && !wifiDirectCar))
+                        com.yegorkapomidorka.headswap.link.wifi.PublicWifi.staIface(this) else null
+                    if (hold != null && all.any { it.name == hold } && preferCarLogged.compareAndSet(false, true))
+                        WLog.ev(WLog.LINK, "prefer-car-net", "iface" to hold, "holdMs" to CarNetPolicy.PREFER_CAR_NET_MS)
+                    if (skip == null && hold == null && preferCarLogged.get() && waited >= CarNetPolicy.PREFER_CAR_NET_MS &&
+                        staOpenLogged.compareAndSet(false, true))
+                        WLog.ev(WLog.LINK, "prefer-car-net-timeout", "waitedMs" to waited)
+                    val drop = skip ?: hold
+                    if (drop == null) all else all.filter { it.name != drop }
                 }
             } },
             bindNetwork = carNetwork,
@@ -600,10 +613,15 @@ class BridgeService : Service() {
 
     /** HOG: «public-wifi-skip» в журнал один раз за ожидание. */
     private val publicLanLogged = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** HOG (улучшение №3): «prefer-car-net» и «…-timeout» в журнал один раз за ожидание. */
+    private val preferCarLogged = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val staOpenLogged = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** Новое ожидание по Wi-Fi (авто или ручное): сброс счётчиков и таймер подсказки про Bluetooth. */
     private fun beginWait() {
         publicLanLogged.set(false)
+        preferCarLogged.set(false)
+        staOpenLogged.set(false)
         notePrevWaitP2p()
         waitSince = SystemClock.elapsedRealtime()
         carBtNear = false
