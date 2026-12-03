@@ -185,9 +185,13 @@ object AutoReport {
             // HOG: конец лога без шума протокола (как в запросе поддержки) - минуты событий, а не секунды пакетов (п.74)
             if (log != null) append("\n=== ").append(log.name).append(" (конец)\n").append(meaningfulTail(log, LOG_TAIL))
         }
-        SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", redact(AaPrefs(ctx).lastHuLabel), ver, redact(reason).take(2000), report)
+        // HOG (решение руководителя проекта, 2026-12-03): отчёт без вопроса - только технический минимум (п.100)
+        val unasked = p.getBoolean(K_FIRST_NOTICE, false) && consent(ctx) == Consent.ASK
+        val out = if (unasked) redactStrict(report) else report
+        SupportCloud(ctx).send(ctx.getString(R.string.ar_name), "", redact(AaPrefs(ctx).lastHuLabel), ver,
+            (if (unasked) redactStrict(redact(reason)) else redact(reason)).take(2000), out)
         p.edit().remove(K_PENDING).remove(K_LOG).putLong(K_SENT_DAY, day).putInt(K_SENT_COUNT, count + 1).apply()
-        AppLog.i("автоотчёт отправлен (${report.length} символов)", true)
+        AppLog.i("автоотчёт отправлен (${out.length} символов${if (unasked) ", без вопроса, минимум" else ""})", true)
         // HOG: отчёт ушёл без вопроса - сказать об этом (и где выключить), один раз
         if (p.getBoolean(K_FIRST_NOTICE, false) && consent(ctx) == Consent.ASK) {
             p.edit().remove(K_FIRST_NOTICE).apply()
@@ -241,6 +245,20 @@ object AutoReport {
         .replace(SSID) { "${it.groupValues[1]}***${it.groupValues[2]}" }
         .replace(TESLA_KEY) { "${it.groupValues[1]}***" }
         .replace(USB_SERIAL) { "${it.groupValues[1]}\"***\"" }
+
+    private val MAC_PREFIX = Regex("""\b[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:xx:xx:xx\b""")
+    private val PLACE_LEFT = Regex("""(место[^:\n]*:? )-?\d+\.\d, -?\d+\.\d[^\n]*""")
+    private val QUOTED = Regex("""\b(road|roadName|song|artist|album|title|name)="[^"]*"""")
+
+    /**
+     * HOG: отчёт, ушедший без согласия (п.100) - только технический минимум (минимизация данных: закон о защите
+     * персональных данных Иордании № 24/2023, ISO/IEC 27701): без производителя Bluetooth, без района намаза, без улиц
+     * маршрута и названий того, что звучало. Применяется поверх [redact].
+     */
+    fun redactStrict(s: String): String = s
+        .replace(MAC_PREFIX, "xx:xx:xx:xx:xx:xx")
+        .replace(PLACE_LEFT) { "${it.groupValues[1]}***" }
+        .replace(QUOTED) { "${it.groupValues[1]}=\"***\"" }
 
     private val NOISE = Regex(
         """^\d\d:\d\d:\d\d\.\d{3} (""" +
