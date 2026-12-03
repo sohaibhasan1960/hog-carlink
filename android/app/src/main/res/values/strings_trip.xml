@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trip_title">Trip summary</string>
+    <string name="trip_share">Share</string>
+    <string name="trip_recent">Recent trip summaries</string>
+    <string name="trip_recent_sub">Connection time and drops for each trip, with no places or network names</string>
+    <string name="trip_recent_empty">No trips recorded yet. The summary appears after the first trip.</string>
+    <string name="trip_head_none">Trip without a car connection</string>
+    <string name="trip_head_ok">%1$s trip, no drops</string>
+    <string name="trip_head_drops">%1$s trip: %2$d drops</string>
+    <string name="trip_when">Trip: %1$s to %2$s (%3$s)</string>
+    <string name="trip_no_link">The car never connected on this trip</string>
+    <string name="trip_first_link">First connection after %1$s</string>
+    <string name="trip_connected">Connected %1$d%% of the time after the first connection</string>
+    <string name="trip_no_video">The picture never reached the car screen</string>
+    <string name="trip_no_drops">No drops</string>
+    <string name="trip_drops">Drops: %1$d</string>
+    <string name="trip_drop_line">• %1$s: back after %2$s (%3$s)</string>
+    <string name="trip_sec">%1$d s</string>
+    <string name="trip_min">%1$d min</string>
+    <string name="trip_cause_network">network</string>
+    <string name="trip_cause_cable">cable</string>
+    <string name="trip_cause_stopped">stopped by hand</string>
+    <string name="trip_cause_other">other</string>
+</resources>

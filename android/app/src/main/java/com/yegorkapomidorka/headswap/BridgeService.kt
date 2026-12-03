@@ -259,6 +259,7 @@ class BridgeService : Service() {
         super.onCreate()
         alive = true
         AppLog.init(this)
+        com.yegorkapomidorka.headswap.support.TripRecorder.install(this)      // HOG: ملخص الرحلة
         AaBridgeCore.localizeTexts(
             getString(R.string.banner_connecting), getString(R.string.banner_start_server),
             getString(R.string.banner_wait_frame), getString(R.string.banner_aa_lost),

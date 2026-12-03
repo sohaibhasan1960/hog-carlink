@@ -25,6 +25,8 @@ object WLog {
     @Volatile var clock: () -> Long = { SystemClock.elapsedRealtime() }
     @Volatile var sink: (String) -> Unit = { AppLog.i(it, ui = false) }
     @Volatile private var t0 = 0L
+    /** HOG: второй слушатель строк (ملخص الرحلة, support.TripRecorder); ошибки слушателя не мешают журналу. */
+    @Volatile var tap: ((String) -> Unit)? = null
 
     /** Начало попытки подключения: от него считается t. */
     fun begin(kind: String, vararg kv: Pair<String, Any?>) {
@@ -33,7 +35,9 @@ object WLog {
     }
 
     fun ev(phase: String, event: String, vararg kv: Pair<String, Any?>) {
-        sink(format(phase, event, clock() - t0, kv.asList()))
+        val line = format(phase, event, clock() - t0, kv.asList())
+        sink(line)
+        tap?.let { t -> try { t(line) } catch (_: Exception) { } }
     }
 
     fun format(phase: String, event: String, tMs: Long, kv: List<Pair<String, Any?>>): String {

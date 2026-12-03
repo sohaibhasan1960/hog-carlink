@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trip_title">Сводка поездки</string>
+    <string name="trip_share">Поделиться</string>
+    <string name="trip_recent">Сводки последних поездок</string>
+    <string name="trip_recent_sub">Время на связи и обрывы в каждой поездке, без мест и имён сетей</string>
+    <string name="trip_recent_empty">Поездок ещё нет. Сводка появится после первой поездки.</string>
+    <string name="trip_head_none">Поездка без связи с машиной</string>
+    <string name="trip_head_ok">Поездка %1$s без обрывов</string>
+    <string name="trip_head_drops">Поездка %1$s: обрывов %2$d</string>
+    <string name="trip_when">Поездка: %1$s - %2$s (%3$s)</string>
+    <string name="trip_no_link">Связи с машиной в этой поездке не было</string>
+    <string name="trip_first_link">Первая связь через %1$s</string>
+    <string name="trip_connected">На связи %1$d%% времени после первой связи</string>
+    <string name="trip_no_video">Изображение на экран машины не дошло</string>
+    <string name="trip_no_drops">Без обрывов</string>
+    <string name="trip_drops">Обрывов: %1$d</string>
+    <string name="trip_drop_line">• %1$s: снова через %2$s (%3$s)</string>
+    <string name="trip_sec">%1$d с</string>
+    <string name="trip_min">%1$d мин</string>
+    <string name="trip_cause_network">сеть</string>
+    <string name="trip_cause_cable">кабель</string>
+    <string name="trip_cause_stopped">остановлено вручную</string>
+    <string name="trip_cause_other">другое</string>
+</resources>
