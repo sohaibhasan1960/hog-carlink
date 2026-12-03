@@ -23,13 +23,19 @@ import java.util.Locale
 object TripRecorder {
     private const val PREFS = "trip_summaries"
     private const val K_LIST = "list"
-    private const val SEP = "\u001E"
+    /** Между сводками: в самих сводках пустых строк нет (управляющие символы в XML настроек ненадёжны). */
+    private const val SEP = "\n\n\n"
     const val KEEP = 10
     private const val CHANNEL = "trip_summary"
     private const val NOTIF_ID = 7320
 
     private val log = TripLog()
     @Volatile private var app: Context? = null
+    /** Запись и уведомление - не на нити журнала (часто главной или сетевой). */
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "trip-summary").apply { isDaemon = true } }
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Рейс закрывается тишиной и без новых строк WL (Стоп, конец ожидания без автовыключения). */
+    private val idleCheck = Runnable { log.idle(System.currentTimeMillis())?.let { t -> worker.execute { publish(t) } } }
 
     fun install(ctx: Context) {
         if (app != null) return
@@ -41,7 +47,15 @@ object TripRecorder {
         val trip = try { log.feed(line, System.currentTimeMillis()) } catch (e: Exception) {
             AppLog.i("ملخص الرحلة: строка не разобрана (${e.javaClass.simpleName})")
             null
-        } ?: return
+        }
+        if (log.active) {
+            main.removeCallbacks(idleCheck)
+            main.postDelayed(idleCheck, TripLog.IDLE_END_MS + 1_000)
+        }
+        if (trip != null) worker.execute { publish(trip) }
+    }
+
+    private fun publish(trip: TripLog.Trip) {
         val ctx = app ?: return
         try {
             val text = text(ctx, trip)

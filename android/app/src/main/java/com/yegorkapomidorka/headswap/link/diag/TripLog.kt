@@ -36,7 +36,7 @@ class TripLog {
     private val drops = ArrayList<Drop>()
     private var pendingDrop: Drop? = null
 
-    val active get() = start != 0L
+    val active: Boolean @Synchronized get() = start != 0L
 
     /** Строка журнала (с «WL » или без префикса времени). Возвращает рейс, если он на этой строке закончился. */
     @Synchronized
@@ -70,7 +70,8 @@ class TripLog {
                 pendingDrop?.let { drops += it }
                 pendingDrop = Drop(now, null, cause(ev.kv["why"].orEmpty()))
             }
-            ev.phase == "trigger" && ev.event == "auto-off" -> if (active) {
+            // auto-off session=true: Bluetooth машины мигнул, а Wi-Fi-сессия идёт и не останавливается - рейс не кончился
+            ev.phase == "trigger" && ev.event == "auto-off" && ev.kv["session"] != "true" -> if (active) {
                 last = now
                 return close(now)
             }

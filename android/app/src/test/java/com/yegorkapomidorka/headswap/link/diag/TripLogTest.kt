@@ -101,4 +101,20 @@ class TripLogTest {
         assertEquals(Cause.STOPPED, TripLog.cause("Стоп из уведомления"))
         assertEquals(Cause.OTHER, TripLog.cause("что-то новое"))
     }
+
+    @Test
+    fun bluetoothBlipDuringASessionDoesNotEndTheTrip() {
+        val trips = TripLog.replay("""
+            10:00:00.000 WL trigger car-near src=acl t=1
+            10:00:10.000 WL link session transport=tcp6 t=2
+            10:05:00.000 WL trigger auto-off session=true t=3
+            10:05:05.000 WL link session-end transport=tcp6 aliveS=295 why="tcp6 CMD(7240): ошибка чтения: Software caused connection abort" t=4
+            10:05:20.000 WL link session transport=tcp6 t=5
+            10:20:00.000 WL trigger auto-off stopped=true t=6
+        """.trimIndent().lineSequence())
+        val t = trips.single()
+        assertEquals(10_000L, t.firstLinkMs)
+        assertEquals(2, t.sessions)
+        assertEquals(15_000L, t.drops.single().gapMs)
+    }
 }
