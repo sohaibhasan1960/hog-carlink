@@ -95,7 +95,9 @@ class CarWifi(ctx: Context) {
             val s = o.optString("ssid").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             Net(s, o.optString("pass"), o.optString("sec").takeIf { it.isNotEmpty() }, o.optBoolean("proven"))
         }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        // HOG: испорченный список машин - иначе «вторая машина пропала» без следа; имена сетей не пишем (ревью п.96)
+        com.yegorkapomidorka.headswap.AppLog.e("CarWifi: список сохранённых сетей не читается: ${e.javaClass.simpleName}")
         emptyList()
     }
 

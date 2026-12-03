@@ -40,7 +40,7 @@ object WifiScan {
     }
 
     /** Сети по убыванию сигнала, без скрытых и без дублей (у одной сети несколько точек/диапазонов). */
-    fun nearby(ctx: Context): List<Net> {
+    fun nearby(ctx: Context, maxAgeMs: Long? = null): List<Net> {
         val wm = ctx.applicationContext.getSystemService(WifiManager::class.java) ?: return emptyList()
         val results = try {
             @Suppress("DEPRECATION")
@@ -49,7 +49,10 @@ object WifiScan {
             return emptyList()
         }
         val best = HashMap<String, Int>()
+        val nowUs = android.os.SystemClock.elapsedRealtimeNanos() / 1_000
         for (r in results) {
+            // HOG: для выбора машины - только свежий скан: старый (час назад, другой парковкой) уводил на чужую сеть (ревью п.8)
+            if (maxAgeMs != null && !fresh(r.timestamp, nowUs, maxAgeMs)) continue
             @Suppress("DEPRECATION")
             val s = r.SSID ?: continue
             if (s.isBlank()) continue
@@ -58,6 +61,12 @@ object WifiScan {
         }
         return best.entries.map { Net(it.key, it.value) }.sortedByDescending { it.level }
     }
+
+    /** HOG: точка из скана не старше [maxAgeMs]; [tsUs] и [nowUs] - мкс с загрузки (ScanResult.timestamp). */
+    fun fresh(tsUs: Long, nowUs: Long, maxAgeMs: Long): Boolean = tsUs > 0 && nowUs - tsUs <= maxAgeMs * 1_000
+
+    /** HOG: возраст скана для выбора машины из нескольких. */
+    const val CAR_SCAN_MAX_AGE_MS = 2 * 60_000L
 
     /** Сила сигнала для списка. */
     fun bars(level: Int): String = when {

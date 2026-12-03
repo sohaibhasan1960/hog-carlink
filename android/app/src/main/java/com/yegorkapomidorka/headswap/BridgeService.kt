@@ -658,7 +658,7 @@ class BridgeService : Service() {
         if (!ok) return
         // HOG: несколько машин - просим ту, чья сеть видна сейчас (SSID в лог не пишем). Только когда запрос и правда
         // уходит: раньше выбор шёл и при уже выданной сети машины и мог сменить «текущую» машину (ревью п.9)
-        if (w.count > 1 && w.preferVisible(com.yegorkapomidorka.headswap.link.car.WifiScan.nearby(this).map { it.ssid }.toSet())) {
+        if (w.count > 1 && w.preferVisible(com.yegorkapomidorka.headswap.link.car.WifiScan.nearby(this, com.yegorkapomidorka.headswap.link.car.WifiScan.CAR_SCAN_MAX_AGE_MS).map { it.ssid }.toSet())) {
             WLog.ev(WLog.LINK, "car-wifi-switch", "why" to "visible", "saved" to w.count)
         }
         val ssid = w.ssid ?: return
@@ -876,7 +876,9 @@ class BridgeService : Service() {
             autoOffWake = (autoOffWake ?: getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:auto-off").apply { setReferenceCounted(false) })
                 .also { it.acquire(AUTO_OFF_WAKE_MS) }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // HOG: без этого замка автоотключение может проспать (п.5): отказ - в журнал, а не молча (ревью п.96)
+            WLog.ev(WLog.TRIGGER, "auto-off-wake-fail", "err" to e.javaClass.simpleName)
         }
         WLog.ev(WLog.TRIGGER, "auto-off-armed", "ms" to AUTO_OFF_DEBOUNCE_MS)
     }
@@ -1786,7 +1788,8 @@ class BridgeService : Service() {
             if (session == null) return
             try {
                 w.acquire(SESSION_WAKE_MS)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                WLog.ev(WLog.LINK, "session-wake-fail", "err" to e.javaClass.simpleName)      // HOG: ревью п.96
             }
             main.postDelayed(this, SESSION_WAKE_RENEW_MS)
         }

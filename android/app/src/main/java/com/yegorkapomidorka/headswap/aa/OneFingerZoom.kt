@@ -46,7 +46,7 @@ class OneFingerZoom(
         }
         when (act) {
             AapMessages.TOUCH_DOWN -> onDown(x, y, nowMs)
-            AapMessages.TOUCH_MOVE -> onMove(x, y)
+            AapMessages.TOUCH_MOVE -> onMove(x, y, nowMs)
             else -> onUp(x, y, nowMs)
         }
     }
@@ -72,12 +72,21 @@ class OneFingerZoom(
         }
     }
 
-    private fun onMove(x: Int, y: Int) {
+    private fun onMove(x: Int, y: Int, now: Long) {
         when (state) {
             State.PENDING -> {
                 val dx = abs(x - downX)
                 val dy = abs(y - downY)
-                if (dx < START_PX && dy < START_PX) return
+                if (dx < START_PX && dy < START_PX) {
+                    // HOG: второе касание держат на месте дольше [HOLD_MS] - это удержание (метка на карте), а не масштаб:
+                    // отдать касание сейчас, а не только после отпускания (ревью 2026-12-03, п.21). Таймеров нет -
+                    // решение по времени очередного MOVE (ГУ шлёт их и при неподвижном пальце)
+                    if (now - downAt >= HOLD_MS) {
+                        state = State.FIRST_DOWN
+                        sink(AapMessages.TOUCH_DOWN, downX, downY, 0, 0)
+                    }
+                    return
+                }
                 if (dx > dy) {
                     // HOG: сдвиг вбок - это протяжка карты после быстрого касания, а не масштаб: отдать как обычный
                     // жест сразу, без скачка в конце (ревью 2026-12-03, п.20)
@@ -161,6 +170,7 @@ class OneFingerZoom(
         const val DOUBLE_GAP_MS = 350L       // второе - не позже
         const val SLOP_PX = 50               // и рядом с первым (пиксели кадра ГУ)
         const val START_PX = 12              // сдвиг, после которого второе касание - щипок
+        const val HOLD_MS = 400L             // второе касание на месте дольше - удержание, не щипок
         const val START_HALF_PX = 100        // начальное расстояние пальцев от центра
         const val MIN_HALF_PX = 12
         const val SCALE_PX = 120.0           // сдвиг на 120 px меняет расстояние в e раз

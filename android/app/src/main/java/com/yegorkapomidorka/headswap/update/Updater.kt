@@ -381,7 +381,7 @@ object Updater {
     private fun fetchApk(app: Context, rel: UpdateLogic.Release): File {
         val dir = File(app.cacheDir, "update").apply { mkdirs() }
         val f = File(dir, "${UpdateLogic.APK_PREFIX}${rel.version}.apk")
-        if (f.isFile && rel.size > 0 && f.length() == rel.size && (rel.sha256 == null || sha256(f) == rel.sha256)) {
+        if (f.isFile && cachedApkOk(f.length(), rel.size, rel.sha256) { sha256(f) }) {
             AppLog.i("обновление: ${f.name} уже скачан")
             return f
         }
@@ -406,9 +406,10 @@ object Updater {
                     }
                 }
             }
-            if (rel.size > 0 && done != rel.size) throw Fail(UiText.res(R.string.upd_err_incomplete), "скачано $done Б из ${rel.size}")
             val sum = hex(md.digest())
-            if (rel.sha256 != null && sum != rel.sha256) throw Fail(UiText.res(R.string.upd_err_checksum), "SHA-256 $sum, в релизе ${rel.sha256}")
+            val verdict = downloadVerdict(done, rel.size, sum, rel.sha256)
+            if (verdict == Verdict.INCOMPLETE) throw Fail(UiText.res(R.string.upd_err_incomplete), "скачано $done Б из ${rel.size}")
+            if (verdict == Verdict.CHECKSUM) throw Fail(UiText.res(R.string.upd_err_checksum), "SHA-256 $sum, в релизе ${rel.sha256}")
             AppLog.i("обновление: скачано $done Б, SHA-256 $sum")
             return f
         } catch (e: Exception) {
@@ -429,7 +430,7 @@ object Updater {
             throw Fail(UiText.res(R.string.upd_err_not_apk), "скачан не APK Headswap: ${arc?.packageName}")
         }
         val cur = pm.getPackageInfo(app.packageName, 0)
-        if (arc.longVersionCode <= cur.longVersionCode) {
+        if (!isNewer(arc.longVersionCode, cur.longVersionCode)) {
             throw Fail(
                 UiText.res(R.string.upd_err_not_newer, arc.versionName ?: "?", cur.versionName ?: "?"),
                 "APK ${arc.versionName} (${arc.longVersionCode}) не новее установленной ${cur.versionName} (${cur.longVersionCode})",
@@ -454,6 +455,21 @@ object Updater {
     }
 
     /** Чистое решение (под тест): у APK есть подписи, и хотя бы одна - из подписей установленного приложения. */
+    /** HOG: итог проверки скачанного APK (чистая логика для тестов, ревью 2026-12-03, п.82). */
+    enum class Verdict { OK, INCOMPLETE, CHECKSUM }
+
+    fun downloadVerdict(done: Long, size: Long, sum: String, want: String?): Verdict = when {
+        size > 0 && done != size -> Verdict.INCOMPLETE
+        want != null && !sum.equals(want, ignoreCase = true) -> Verdict.CHECKSUM
+        else -> Verdict.OK
+    }
+
+    /** Уже скачанный файл годится, только если размер известен и совпал, а хэш (если есть в релизе) сошёлся. */
+    fun cachedApkOk(length: Long, size: Long, want: String?, sum: () -> String): Boolean =
+        size > 0 && length == size && (want == null || sum().equals(want, ignoreCase = true))
+
+    fun isNewer(apkCode: Long, installedCode: Long): Boolean = apkCode > installedCode
+
     fun signersMatch(installed: Set<String>, archive: Set<String>): Boolean =
         installed.isNotEmpty() && archive.isNotEmpty() && archive.any { it in installed }
 

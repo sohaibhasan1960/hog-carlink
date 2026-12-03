@@ -29,6 +29,19 @@ class OneFingerZoomTest {
         assertEquals(0, zoom.pinches)
     }
 
+    @Test fun heldSecondTapIsSentWithoutWaitingForLift() {
+        tap(400, 300, 0)
+        out.clear()
+        zoom.onTouch(down, 400, 300, 0, 0, 150)
+        zoom.onTouch(move, 402, 301, 0, 0, 300)                    // ещё рано: ждём
+        assertEquals(emptyList<String>(), out)
+        zoom.onTouch(move, 402, 301, 0, 0, 150 + OneFingerZoom.HOLD_MS)
+        assertEquals(listOf("0 400,300"), out)
+        zoom.onTouch(up, 402, 301, 0, 0, 900)
+        assertEquals(listOf("0 400,300", "1 402,301"), out)
+        assertEquals(0, zoom.pinches)
+    }
+
     @Test fun mostlyVerticalDragAfterTapIsStillAZoom() {
         tap(640, 344, 0)
         zoom.onTouch(down, 640, 344, 0, 0, 150)

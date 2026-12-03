@@ -200,14 +200,15 @@ class BridgeHostTest {
     @Test
     fun usbBackInsideGraceKeepsAaAndDoesNotRestartIt() {
         val lc = FakeLifecycle()
-        val host = BridgeHost(core(), lc, scheduler, { l, _ -> logs.add(l) }, graceMs = 400)
+        val host = BridgeHost(core(), lc, scheduler, { l, _ -> logs.add(l) }, graceMs = 1_000)
         assertTrue(host.onUsbSessionStarted())
         host.onUsbSessionClosed(immediate = false)
         assertTrue(host.isInGrace)
+        // HOG: запас в 850 мс между «вернулся» и концом окна - на медленной машине сон 150 мс бывает втрое дольше (ревью п.94)
         Thread.sleep(150)
         assertTrue(host.onUsbSessionStarted())            // вернулся в окно
         assertFalse(host.isInGrace)
-        Thread.sleep(600)                                  // таймер отменён: не сработает
+        Thread.sleep(1_200)                                // таймер отменён: не сработает и после конца окна
         assertEquals(1, lc.starts.get())
         assertEquals(0, lc.stops.get())
         assertFalse(host.isDead)
@@ -217,10 +218,10 @@ class BridgeHostTest {
     fun usbNotBackClosesAaAfterGrace() {
         val lc = FakeLifecycle()
         val down = CountDownLatch(1)
-        val host = BridgeHost(core(), lc, scheduler, { l, _ -> logs.add(l) }, graceMs = 300, onTornDown = { down.countDown() })
+        val host = BridgeHost(core(), lc, scheduler, { l, _ -> logs.add(l) }, graceMs = 1_000, onTornDown = { down.countDown() })
         host.onUsbSessionStarted()
         host.onUsbSessionClosed(immediate = false)
-        Thread.sleep(100)
+        Thread.sleep(100)                                  // HOG: окно 1 с, а не 0,3 - проверка «ещё не закрыта» без гонки (п.94)
         assertEquals("до истечения grace AA не закрывается", 0, lc.stops.get())
         assertTrue(down.await(3, TimeUnit.SECONDS))
         assertEquals(1, lc.stops.get())
@@ -267,10 +268,10 @@ class BridgeHostTest {
 
     @Test
     fun newHostDoesNotConnectUntilPreviousAaIsFullyClosed() {
-        val lc1 = FakeLifecycle(stopDelayMs = 500)
+        val lc1 = FakeLifecycle(stopDelayMs = 1_500)        // HOG: с запасом над сном 150 мс ниже (п.94)
         val host1 = BridgeHost(core(), lc1, scheduler, { l, _ -> logs.add(l) })
         host1.onUsbSessionStarted()
-        host1.shutdown("тест")                              // закрытие идёт 500 мс
+        host1.shutdown("тест")                              // закрытие идёт 1,5 с
         val lc2 = FakeLifecycle()
         val host2 = BridgeHost(core(), lc2, scheduler, { l, _ -> logs.add(l) }, previous = host1)
         assertTrue(host2.onUsbSessionStarted())

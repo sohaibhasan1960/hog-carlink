@@ -167,7 +167,8 @@ class HotspotBeacon(
             known = keys
             try {
                 onIfaces(list)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                WLog.ev("udp", "ifaces-cb-fail", "err" to e.javaClass.simpleName)      // HOG: ревью п.96
             }
         }
         current = list
