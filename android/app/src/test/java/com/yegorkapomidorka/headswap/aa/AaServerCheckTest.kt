@@ -266,10 +266,14 @@ class AaServerCheckTest {
 
     private val creds by lazy { AapCerts.load(TestAssets.opener, "jvc") }
 
-    private fun probe(port: Int) = AaSessionProbe(
-        loadCreds = { creds }, sd = { AapSdOptions() }, log = { l, _ -> logs.add(l) },
-        port = port, holdMs = 300,
-    )
+    /** Сертификаты читаем до пробы: без них (CI) тест пропускается, а не падает - внутри пробы Assume стал бы ошибкой. */
+    private fun probe(port: Int): AaSessionProbe {
+        val c = creds
+        return AaSessionProbe(
+            loadCreds = { c }, sd = { AapSdOptions() }, log = { l, _ -> logs.add(l) },
+            port = port, holdMs = 300,
+        )
+    }
 
     @Test
     fun realProbeAgainstFakePhoneClosesWithByeBye() {
