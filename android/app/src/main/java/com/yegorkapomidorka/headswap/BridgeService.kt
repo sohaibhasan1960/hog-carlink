@@ -765,7 +765,10 @@ class BridgeService : Service() {
         }
         p2pThisWait = true
         main.removeCallbacks(carNetTick)
-        if (carNetBusy) carNetImpl?.release("p2p")      // колбэки снимаются без вызовов: onUnavailable/onLost не придут
+        if (carNetBusy) {
+            carNetImpl?.release("p2p")      // колбэки снимаются без вызовов: onUnavailable/onLost не придут
+            releaseWaitWake("p2p")          // HOG: ушли из сети машины - процессор ради маяка больше не держим (ревью)
+        }
         if (CarWifi(this).isSet) logCarSkip()
         cancelHint()
     }
@@ -1798,38 +1801,43 @@ class BridgeService : Service() {
         } catch (_: Exception) {
         }
         wakeLock = null
-        releaseWaitWake()
+        releaseWaitWake("finish", close = true)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     private var waitWake: PowerManager.WakeLock? = null
-    private var waitWakeAt = 0L
+    @Volatile private var waitWakeAt = 0L
+    /** Сервис закрывается (finish/onDestroy): новых блокировок ожидания не брать, даже если поток ожидания ещё в open(). */
+    private var waitWakeClosed = false
 
     /** HOG: процессор не спит, пока в сети машины ждём ГУ; срок - не дольше одного круга ожидания (WaitWake.timeoutMs). */
     private fun holdWaitWake(waitMs: Long) {
         try {
-            val w = synchronized(this) {
-                waitWake ?: getSystemService(PowerManager::class.java)
+            synchronized(this) {
+                // ревью: Стоп или onDestroy, пока поток был в open() - pendingTcp6 ещё null, abort его не достал
+                if (waitWakeClosed || !alive) return
+                val w = waitWake ?: getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:wait-car")
                     .apply { setReferenceCounted(false) }
                     .also { waitWake = it }
+                w.acquire(WaitWake.timeoutMs(waitMs))
+                waitWakeAt = SystemClock.elapsedRealtime()
             }
-            w.acquire(WaitWake.timeoutMs(waitMs))
-            waitWakeAt = SystemClock.elapsedRealtime()
             WLog.ev(WLog.LINK, "wait-wake", "ms" to WaitWake.timeoutMs(waitMs))
         } catch (e: Exception) {
             WLog.ev(WLog.LINK, "wait-wake-fail", "err" to e.javaClass.simpleName)
         }
     }
 
-    private fun releaseWaitWake() {
+    private fun releaseWaitWake(why: String = "wait-end", close: Boolean = false) {
         try {
-            val w = synchronized(this) { waitWake } ?: return
-            if (w.isHeld) {
-                w.release()
-                WLog.ev(WLog.LINK, "wait-wake-off", "heldMs" to SystemClock.elapsedRealtime() - waitWakeAt)
+            val held = synchronized(this) {
+                if (close) waitWakeClosed = true
+                val w = waitWake
+                if (w != null && w.isHeld) { w.release(); true } else false
             }
+            if (held) WLog.ev(WLog.LINK, "wait-wake-off", "why" to why, "heldMs" to SystemClock.elapsedRealtime() - waitWakeAt)
         } catch (e: Exception) {
             WLog.ev(WLog.LINK, "wait-wake-fail", "err" to e.javaClass.simpleName)
         }
@@ -2036,6 +2044,7 @@ class BridgeService : Service() {
         cancelHint()
         stopCarNet(CarNetEvent.DESTROY, "destroy")
         pendingTcp6?.abort()
+        releaseWaitWake("destroy", close = true)
         btProbe.stop("сервис уничтожен")
         audioDiag.stop()
         if (desktopUsed) {
