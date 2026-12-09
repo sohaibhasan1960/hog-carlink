@@ -85,6 +85,7 @@ import com.yegorkapomidorka.headswap.link.car.CarWifi
 import com.yegorkapomidorka.headswap.link.diag.NetProbe
 import com.yegorkapomidorka.headswap.link.diag.WLog
 import com.yegorkapomidorka.headswap.link.wifi.HotspotBeacon
+import com.yegorkapomidorka.headswap.link.wifi.WaitWake
 import com.yegorkapomidorka.headswap.link.wifi.LanIface
 import com.yegorkapomidorka.headswap.ui.HeadswapNotification
 import java.util.concurrent.Executors
@@ -557,7 +558,7 @@ class BridgeService : Service() {
     }
 
     /** debug tcp6: слушать 6 портов на loopback, ждать ГУ (pc-headunit --transport tcp6), затем обычная сессия. */
-    private fun startTcp6Debug(bind: String) = startTcp6("tcp6", bind, TCP6_WAIT_MS, beacon = null)
+    private fun startTcp6Debug(bind: String) = startTcp6("tcp6", bind, TCP6_WAIT_MS, beacon = null, holdCpu = false)
 
     /**
      * Ветка B (хотспот телефона): маяк «CarlifeHost» на 7999 и ответчик 8999, 6 портов на 0.0.0.0, пускаем только
@@ -602,7 +603,9 @@ class BridgeService : Service() {
                 else waitingText(list.joinToString(", ") { it.name })
             },
         )
-        startTcp6("wifi-b", "0.0.0.0", WIFI_B_WAIT_MS, beacon)
+        // HOG: телефон уже в сети машины - процессор не даём усыпить, пока ждём ГУ: иначе маяк редеет (2026-12-08 23:02:
+        // 41 маяк за 5 мин вместо ~160) и ГУ не подключается
+        startTcp6("wifi-b", "0.0.0.0", WIFI_B_WAIT_MS, beacon, holdCpu = WaitWake.shouldHold(beacon = true, onCarNet = carNetwork != null))
         if (linkWaiting) WLog.ev(WLog.LINK, "car-wifi", "carWifi" to if (CarWifi(this).isSet) "set" else "unset", "bound" to (carNetwork != null))
         if (autoMode && !hintShown && linkWaiting) {
             main.removeCallbacks(hintTick)
@@ -1097,7 +1100,7 @@ class BridgeService : Service() {
         WLog.ev(WLog.TRIGGER, "bt-hint", "carBt" to carBt, "mode" to mode.name)
     }
 
-    private fun startTcp6(kind: String, bind: String, waitMs: Long, beacon: HotspotBeacon?) {
+    private fun startTcp6(kind: String, bind: String, waitMs: Long, beacon: HotspotBeacon?, holdCpu: Boolean) {
         if (linkWaiting) {
             AppLog.i("сервис: $kind: уже жду ГУ, повторный старт игнорирую")
             return
@@ -1116,11 +1119,13 @@ class BridgeService : Service() {
                 val l = Tcp6Listener(java.net.InetAddress.getByName(bind), peerOk = peerOk).open()
                 pendingTcp6 = l
                 beacon?.start()
+                if (holdCpu) holdWaitWake(waitMs)
                 l.await(waitMs, "$kind $bind").also { hotspotPeer = beacon != null && l.peerAddress?.let { !btProbe.ownsPeer(it) } == true }
             } catch (e: Exception) {
                 e
             } finally {
                 pendingTcp6 = null
+                if (holdCpu) releaseWaitWake()
             }
             beacon?.stop(if (result is CarTransport) "6/6" else "нет ГУ")
             main.post {
@@ -1793,8 +1798,41 @@ class BridgeService : Service() {
         } catch (_: Exception) {
         }
         wakeLock = null
+        releaseWaitWake()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private var waitWake: PowerManager.WakeLock? = null
+    private var waitWakeAt = 0L
+
+    /** HOG: процессор не спит, пока в сети машины ждём ГУ; срок - не дольше одного круга ожидания (WaitWake.timeoutMs). */
+    private fun holdWaitWake(waitMs: Long) {
+        try {
+            val w = synchronized(this) {
+                waitWake ?: getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:wait-car")
+                    .apply { setReferenceCounted(false) }
+                    .also { waitWake = it }
+            }
+            w.acquire(WaitWake.timeoutMs(waitMs))
+            waitWakeAt = SystemClock.elapsedRealtime()
+            WLog.ev(WLog.LINK, "wait-wake", "ms" to WaitWake.timeoutMs(waitMs))
+        } catch (e: Exception) {
+            WLog.ev(WLog.LINK, "wait-wake-fail", "err" to e.javaClass.simpleName)
+        }
+    }
+
+    private fun releaseWaitWake() {
+        try {
+            val w = synchronized(this) { waitWake } ?: return
+            if (w.isHeld) {
+                w.release()
+                WLog.ev(WLog.LINK, "wait-wake-off", "heldMs" to SystemClock.elapsedRealtime() - waitWakeAt)
+            }
+        } catch (e: Exception) {
+            WLog.ev(WLog.LINK, "wait-wake-fail", "err" to e.javaClass.simpleName)
+        }
     }
 
     /**
