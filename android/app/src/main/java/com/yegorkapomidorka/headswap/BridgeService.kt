@@ -1965,6 +1965,7 @@ class BridgeService : Service() {
     private fun recognizeCar(p: com.yegorkapomidorka.headswap.aa.CarPrint) {
         if (p == recognizedPrint) return
         recognizedPrint = p
+        com.yegorkapomidorka.headswap.support.UsageSeen.mark(this)     // HOG: машина подключена - отметка дня
         if (com.yegorkapomidorka.headswap.aa.CarRecognizer.isId6(p)) return
         val preset = com.yegorkapomidorka.headswap.aa.CarRecognizer.match(p)
         if (preset == null) {

@@ -254,6 +254,12 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- HOG CarLink: отметка «последнее использование» раз в день (вошедшие через Google) -->
+        <service
+            android:name=".support.UsageSeenJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- HOG CarLink: отправка отпечатков незнакомых ГУ (с согласия) -->
         <service
             android:name=".support.CarPrintJob"

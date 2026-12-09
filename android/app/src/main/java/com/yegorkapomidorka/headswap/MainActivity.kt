@@ -149,6 +149,7 @@ class MainActivity : Activity() {
         handler.post(refresh)
         Updater.maybeCheck(this)
         com.yegorkapomidorka.headswap.support.AutoReport.onAppVisible(this)
+        com.yegorkapomidorka.headswap.support.UsageSeen.mark(this)
         // HOG: из фона Android не даёт мосту микрофон телефона (AA слышит тишину); на экране - даёт
         BridgeService.requestMicType(this)
         // HOG: «شاشة تسلا» включена, а процесс перезапускался - поднять страницу снова (приложение на экране)

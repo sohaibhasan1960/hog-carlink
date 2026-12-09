@@ -56,7 +56,7 @@
     <!-- HOG CarLink: activation by Google sign-in (ui/AccountScreen) -->
     <string name="acc_title">Activate HOG CarLink</string>
     <string name="acc_why">Sign in with your Google account to activate the app. The car connects only after sign-in, and your support requests stay linked to your account.</string>
-    <string name="acc_note">Only your name and email are used. This is needed once per phone.</string>
+    <string name="acc_note">Only your name and email are used. Once a day the app also records the date it was last used, with your email and the app version, so the developer knows how many people use it. Nothing about location, car or phone is sent. Sign-in is needed once per phone.</string>
     <!-- HOG CarLink: seller builds and subscriptions (support/Licensing, ui/LicensesScreen) -->
     <string name="acc_no_google">Activate without a Google account</string>
     <string name="acc_lic_checking">Checking the subscription…</string>

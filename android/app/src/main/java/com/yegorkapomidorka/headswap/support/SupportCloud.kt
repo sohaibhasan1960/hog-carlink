@@ -192,6 +192,22 @@ class SupportCloud(ctx: Context) {
         http("POST", "$BASE:commit", JSONObject().put("writes", JSONArray().put(write)).toString(), t)
     }
 
+    /**
+     * HOG CarLink: отметка «последнее использование» (seen/{uid}): e-mail Google, версия, время сервера.
+     * Только для вошедшего через Google - правила сверяют e-mail с токеном. Раз в день, см. [UsageSeen].
+     */
+    @Throws(IOException::class)
+    fun sendSeen(app: String) {
+        val email = googleEmail
+        if (email.isBlank()) return
+        val t = token()
+        val fields = JSONObject().put("email", sv(email.take(120))).put("app", sv(app.take(40)))
+        val write = JSONObject()
+            .put("update", JSONObject().put("name", "$DOC_ROOT/seen/${uid!!}").put("fields", fields))
+            .put("updateTransforms", JSONArray().put(JSONObject().put("fieldPath", "seenAt").put("setToServerValue", "REQUEST_TIME")))
+        http("POST", "$BASE:commit", JSONObject().put("writes", JSONArray().put(write)).toString(), t)
+    }
+
     // ---------------- владелец ----------------
 
     /** Ввести код владельца. true = этот телефон теперь владелец. */
