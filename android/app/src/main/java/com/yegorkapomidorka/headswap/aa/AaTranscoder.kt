@@ -558,6 +558,12 @@ class AaTranscoder(
         }
     }
 
+    override fun setSplit(overlay: SplitOverlay?): Boolean {
+        val r = relay ?: return overlay == null
+        r.setSplit(overlay)
+        return true
+    }
+
     override fun startIntro(banner: android.graphics.Bitmap) {
         relay?.startIntro(banner)
     }

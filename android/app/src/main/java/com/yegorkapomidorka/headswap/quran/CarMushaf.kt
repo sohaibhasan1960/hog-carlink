@@ -98,9 +98,19 @@ object CarMushaf {
 
     // ---------------- кадр ----------------
 
+    /** Растёт при каждой перерисовке страницы (экран пополам грузит в GL только новую). */
+    @Volatile var version = 0L
+        private set
+
     /** Нить рендера энкодера: кадр мусхафа в (w, h). */
     @Synchronized
     fun draw(c: Canvas, w: Int, h: Int) {
+        c.drawBitmap(frame(w, h), 0f, 0f, null)
+    }
+
+    /** HOG: готовая картинка мусхафа (w, h), перерисовка только при изменении. Bitmap общий - не менять и не освобождать. */
+    @Synchronized
+    fun frame(w: Int, h: Int): Bitmap {
         // HOG: один снимок на кадр - страница, аят и позиция из одного состояния плеера
         val n = PrayerPlayer.now
         shown = n
@@ -119,8 +129,9 @@ object CarMushaf {
         if (key != cacheKey) {
             render(Canvas(b), w, h, lit, playing)
             cacheKey = key
+            version++
         }
-        c.drawBitmap(b, 0f, 0f, null)
+        return b
     }
 
     /** Звучащий аят на этой странице (код для подсветки) или 0; страница и окно - за чтецом, пока водитель не трогал. */

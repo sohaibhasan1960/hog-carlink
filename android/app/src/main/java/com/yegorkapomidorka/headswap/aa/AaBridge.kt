@@ -615,6 +615,8 @@ class AaBridgeCore(
         huVwBt1420 = false                     // HU_INFO придёт заново в этой сессии
         huVwId6 = false                        // HU_INFO придёт заново в этой сессии
         mushafOn = false
+        mushafSplit = false
+        splitRouter.reset()
         mushafResume = false
         mushafParkedSince = NEVER
         mushafPendingSince = NEVER
@@ -1128,8 +1130,30 @@ class AaBridgeCore(
      * До двух пальцев; id оставшегося пальца после POINTER_UP не меняется. Координаты кадра ГУ -> кадр AA через
      * [VideoMode.mapTouch] (без margin-ов 1:1). Один палец уходит в AA так же, как до мультитача (id 0, action_index 0).
      */
-    fun onCarlifeTouch(action: Int, x: Int, y: Int, px: Int = 0, py: Int = 0) {
-        if (mushafOn) {                     // HOG: на экране мусхаф - касания ему, не AA
+    fun onCarlifeTouch(action: Int, x0: Int, y0: Int, px0: Int = 0, py0: Int = 0) {
+        var x = x0
+        var y = y0
+        var px = px0
+        var py = py0
+        val sl = splitLayout
+        if (mushafSplit && sl != null) {    // HOG: пополам - жест AA или мусхафу, решается на DOWN
+            lastUserInputMs = clockMs()
+            when (val hit = splitRouter.route(sl, action, x, y)) {
+                null -> return
+                is SplitLayout.Hit.Mushaf -> {
+                    // второй палец мусхафу не нужен
+                    val a = action and 0xFF
+                    if (a == 5 || a == 6) return
+                    mushafTouch?.invoke(a, hit.x, hit.y, sl.main.w, sl.main.h)
+                    return
+                }
+                is SplitLayout.Hit.Aa -> {
+                    x = hit.x
+                    y = hit.y
+                    if (px != 0 || py != 0) sl.toAa(px, py).let { px = it.x; py = it.y }
+                }
+            }
+        } else if (mushafOn) {              // HOG: на экране мусхаф - касания ему, не AA
             lastUserInputMs = clockMs()
             mushafTouch?.invoke(action and 0xFF, x, y, videoMode.outW, videoMode.outH)
             return
@@ -1917,6 +1941,19 @@ class AaBridgeCore(
     @Volatile var mushafScene: ((android.graphics.Canvas, Int, Int) -> Unit)? = null
     /** Касание ГУ на экране мусхафа: действие (0 down, 1 up, 2 move), x, y, ширина, высота. */
     @Volatile var mushafTouch: ((Int, Int, Int, Int, Int) -> Unit)? = null
+    /**
+     * HOG: картинка мусхафа размера (w, h) для экрана пополам (зовётся на GL-нити) и её версия (растёт при перерисовке).
+     * Ставит BridgeService. Без них - только мусхаф на весь экран.
+     */
+    @Volatile var mushafFrame: ((Int, Int) -> android.graphics.Bitmap?)? = null
+    @Volatile var mushafVersion: () -> Long = { 0L }
+    /** HOG: экран пополам разрешён (QuranPrefs.mushafSplit); ставит BridgeService. */
+    @Volatile var mushafSplitAllowed: () -> Boolean = { false }
+    /** HOG: мусхаф показан пополам с AA (перекодирование, GlRelay): кадры AA идут, касания делит [splitRouter]. */
+    @Volatile var mushafSplit = false
+        private set
+    @Volatile private var splitLayout: SplitLayout? = null
+    private val splitRouter = SplitTouchRouter()
 
     fun onCarSpeed(kmh: Int) {
         val prev = carSpeedKmh
@@ -1958,9 +1995,11 @@ class AaBridgeCore(
     fun enterMushaf(): String? {
         if (mushafOn) return null
         val scene = mushafScene
+        // HOG: при перекодировании - пополам с AA (карта сбоку), а не отказ
+        val split = transcoder != null && !desktopSurfaceEnabled && mushafFrame != null && mushafSplitAllowed()
         val why = when {
             !carlifeStarted || scene == null -> "carlife"
-            transcoder != null || transcodeEnabled || desktopSurfaceEnabled -> "transcode"
+            !split && (transcoder != null || transcodeEnabled || desktopSurfaceEnabled) -> "transcode"
             mushafWhileDriving() -> null       // владелец разрешил и в движении (пассажир)
             !carFresh(clockMs()) && !phoneFresh(clockMs()) -> "nospeed"
             !parked() -> "moving"
@@ -1976,6 +2015,20 @@ class AaBridgeCore(
             return why
         }
         mushafPendingSince = NEVER
+        if (split) {
+            if (!applySplit()) {
+                log("BRIDGE мусхаф пополам: GL-реле нет, отказ", true)
+                return "transcode"
+            }
+            mushafOn = true
+            mushafSplit = true
+            mushafResume = false
+            mushafParkedSince = NEVER
+            splitRouter.reset()
+            log("BRIDGE мусхаф на экране пополам: ${splitLayout}, AA в полосе (ГУ $carSpeedKmh, GPS $phoneSpeedKmh км/ч)", true)
+            updateGps(clockMs())
+            return null
+        }
         mushafOn = true
         mushafResume = false
         mushafParkedSince = NEVER
@@ -1996,6 +2049,14 @@ class AaBridgeCore(
         mushafOn = false
         mushafResume = resume
         mushafParkedSince = NEVER
+        if (mushafSplit) {
+            mushafSplit = false
+            splitRouter.reset()
+            transcoder?.setSplit(null)
+            log("BRIDGE мусхаф пополам убран ($why): AA на весь экран", true)
+            updateGps(clockMs())
+            return
+        }
         link.showScene(null)
         val now = clockMs()
         waitSince = now
@@ -2004,6 +2065,28 @@ class AaBridgeCore(
         peer?.requestKeyFrame()
         log("BRIDGE мусхаф убран с экрана ($why): жду IDR от AA", true)
         updateGps(now)
+    }
+
+    /** Включить экран пополам на текущем транскодере. Под монитором ядра. */
+    private fun applySplit(): Boolean {
+        val t = transcoder ?: return false
+        val frame = mushafFrame ?: return false
+        val g = videoMode
+        val l = splitLayout?.takeIf { it.outW == g.outW && it.outH == g.outH } ?: SplitLayout(g.outW, g.outH)
+        splitLayout = l
+        val version = mushafVersion
+        return t.setSplit(SplitOverlay(l, frame, version))
+    }
+
+    /** Транскодер ушёл насовсем (ошибка, перегрев): мусхаф пополам снять, AA на весь экран. Под монитором ядра. */
+    private fun dropSplit(why: String) {
+        if (!mushafSplit) return
+        mushafSplit = false
+        mushafOn = false
+        mushafResume = false
+        splitRouter.reset()
+        log("BRIDGE мусхаф пополам снят ($why): AA на весь экран", true)
+        updateGps(clockMs())
     }
 
     @Synchronized
@@ -2245,7 +2328,7 @@ class AaBridgeCore(
     }
 
     private fun aaFrame(annexB: ByteArray, ptsUs: Long) {
-        if (mushafOn) {
+        if (mushafOn && !mushafSplit) {
             drop("на экране мусхаф (стоянка)")
             return
         }
@@ -2411,9 +2494,13 @@ class AaBridgeCore(
         }
         updateGps(now)
         if (mushafOn) {
+            val wasSplit = mushafSplit
             if (!mushafWhileDriving() && !parked(now)) exitMushaf("не стоянка: ГУ $carSpeedKmh, GPS $phoneSpeedKmh км/ч", resume = true)
-            waitSince = 0L
-            return
+            // пополам кадры AA идут: ключевой кадр при потере просим как обычно
+            if (!wasSplit) {
+                waitSince = 0L
+                return
+            }
         }
         // HOG: мусхаф убирали из-за движения - машина снова стоит MUSHAF_RESUME_MS: вернуть его на экран
         if (mushafResume) {
@@ -2422,7 +2509,7 @@ class AaBridgeCore(
             else if (now - mushafParkedSince >= MUSHAF_RESUME_MS) {
                 log("BRIDGE мусхаф: машина стоит ${(now - mushafParkedSince) / 1000} с - возвращаю на экран", true)
                 if (enterMushaf() != null) mushafResume = false
-                if (mushafOn) return
+                if (mushafOn && !mushafSplit) return
             }
         }
         if (gotIdr || !aaVideoSeen) return
@@ -2911,6 +2998,7 @@ class AaBridgeCore(
             }
         }
         log("BRIDGE видео: режим перекодирование (AA -> декодер -> энкодер, повтор кадра 100 мс)", true)
+        if (mushafSplit && !applySplit()) dropSplit("новый транскодер без GL")
         aaConfig?.let { t.feedConfig(it) }
         t.requestSyncFrame()        // энкодер: ключевой кадр на START, как только пойдут кадры
     }
@@ -3226,6 +3314,7 @@ class AaBridgeCore(
             return
         }
         log("BRIDGE !!!!!! ошибка транскодера: $msg. Откат на passthrough", true)
+        dropSplit("ошибка транскодера")
         stopTranscoderAsync()
         gotIdr = false
         waitSince = clockMs()
@@ -3238,12 +3327,17 @@ class AaBridgeCore(
      */
     @Synchronized
     fun thermalPassthrough(why: String): Boolean {
-        if (!transcodeEnabled || desktopSurfaceEnabled || huMobisNx4c || huHyundaiCn7 || huPioneerRm56) return false
+        if (!transcodeEnabled || transcoder == null || desktopSurfaceEnabled || huMobisNx4c || huHyundaiCn7 || huPioneerRm56) return false
+        // ревью: геометрия, которую без транскодера ГУ не покажет (WIDE_976, своё разрешение), и VW ID по USB - там потолок
+        // IDR держит только энкодер (IDR > ~600 КиБ рвёт USB). ID.6 по воздуху и так идёт passthrough - ему можно
+        if (videoMode.needsTranscode && !videoMode.spsCropable) return false
+        if (huVw20082138 && !link.isAir) return false
         log("BRIDGE перегрев ($why): перекодирование выключаю до конца сессии, видео AA как есть", true)
+        dropSplit("перегрев")
         stopTranscoderAsync()
         transcodeEnabled = false
         gotIdr = false
-        waitSince = clockMs()
+        waitSince = clockMs() - KEYFRAME_WAIT_MS      // ключевой кадр AA просим на ближайшем tick
         return true
     }
 

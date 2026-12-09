@@ -62,6 +62,9 @@ interface VideoTranscoder {
 
     fun requestSyncFrame()
 
+    /** HOG: экран пополам (null - выключить). false - нельзя: нет GL-реле (запасной путь без GL). */
+    fun setSplit(overlay: SplitOverlay?): Boolean = overlay == null
+
     /** Начать переход с кадра заглушки в картинку AA (зум-растворение) с первого следующего кадра. Без GL - ничего. */
     fun startIntro(banner: android.graphics.Bitmap) {}
 

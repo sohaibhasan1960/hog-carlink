@@ -1621,6 +1621,10 @@ class BridgeService : Service() {
             com.yegorkapomidorka.headswap.quran.CarMushaf.init(this)
             core.mushafScene = { c, w, h -> com.yegorkapomidorka.headswap.quran.CarMushaf.draw(c, w, h) }
             core.mushafTouch = { a, x, y, w, h -> com.yegorkapomidorka.headswap.quran.CarMushaf.onTouch(a, x, y, w, h) }
+            // HOG: при перекодировании мусхаф крупно, карта AA полосой сбоку (вариант «أ», 2026-12-09)
+            core.mushafFrame = { w, h -> com.yegorkapomidorka.headswap.quran.CarMushaf.frame(w, h) }
+            core.mushafVersion = { com.yegorkapomidorka.headswap.quran.CarMushaf.version }
+            core.mushafSplitAllowed = { com.yegorkapomidorka.headswap.prayer.QuranPrefs(this).mushafSplit }
             com.yegorkapomidorka.headswap.quran.CarMushaf.onEnter = { core.enterMushaf() }
             com.yegorkapomidorka.headswap.quran.CarMushaf.onExit = { core.exitMushaf("кнопка «خروج»") }
             com.yegorkapomidorka.headswap.aa.PhoneSpeed.onUpdate = { kmh -> core.onPhoneSpeed(kmh) }

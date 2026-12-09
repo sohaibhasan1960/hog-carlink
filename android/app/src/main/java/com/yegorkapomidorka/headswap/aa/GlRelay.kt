@@ -37,7 +37,7 @@ class GlRelay(
     /** Размер исходного кадра AA (по умолчанию как выход) и вырезаемый из него прямоугольник. */
     private val srcWidth: Int = width,
     private val srcHeight: Int = height,
-    crop: VideoCrop = VideoCrop.NONE,
+    private val crop: VideoCrop = VideoCrop.NONE,
     /** Целевая частота выхода: гейт не отдаёт кадр в энкодер чаще (0 = без ограничения). */
     targetFps: Int = 0,
     limitHighFps: Boolean = false,
@@ -64,6 +64,24 @@ class GlRelay(
         position(0)
     }
     @Volatile private var haveFrame = false
+
+    // HOG: экран пополам (SplitLayout): AA полосой, мусхаф крупно. Поля - только GL-нить, кроме [split]
+    @Volatile private var split: SplitOverlay? = null
+    private var texProgram = 0
+    private var tPos = 0
+    private var tTex = 0
+    private var tSampler = 0
+    private var overlayTex = 0
+    private var overlayW = 0
+    private var overlayH = 0
+    private var overlayVersion = Long.MIN_VALUE
+    private var overlayPollNs = 0L
+    private val stripQuad: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private val texQuad: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
+        // Bitmap: строка 0 сверху и у GL это t=0; низ экрана (y=-1) берёт t=1
+        put(floatArrayOf(-1f, -1f, 0f, 1f, 1f, -1f, 1f, 1f, -1f, 1f, 0f, 0f, 1f, 1f, 1f, 0f))
+        position(0)
+    }
 
     // переход заглушка -> AA (зум-растворение), только GL-нить
     private var introProgram = 0
@@ -188,6 +206,118 @@ class GlRelay(
         log("GlRelay: переход заглушка -> AA взведён (${banner.width}x${banner.height})")
     }
 
+    /**
+     * HOG: включить ([overlay] не null) или выключить экран пополам. Любая нить; применится со следующего кадра,
+     * без пересоздания кодека. Переход заглушка -> AA, если он идёт, сначала доигрывается.
+     */
+    fun setSplit(overlay: SplitOverlay?) {
+        if (released) return
+        handler.post {
+            try {
+                if (overlay != null) prepareSplit(overlay.layout)
+                split = overlay
+                overlayVersion = Long.MIN_VALUE
+                overlayPollNs = 0L
+                if (haveFrame && drawGated()) redraws.incrementAndGet()
+                log("GlRelay: экран пополам ${if (overlay != null) "включён (${overlay.layout})" else "выключен"}")
+            } catch (t: Throwable) {
+                split = null
+                log("GlRelay.setSplit: ${t.javaClass.simpleName}: ${t.message}")
+            }
+        }
+    }
+
+    private fun prepareSplit(l: SplitLayout) {
+        if (texProgram == 0) {
+            texProgram = buildProgram(TEX_VERTEX, TEX_FRAGMENT)
+            tPos = GLES20.glGetAttribLocation(texProgram, "aPosition")
+            tTex = GLES20.glGetAttribLocation(texProgram, "aTextureCoord")
+            tSampler = GLES20.glGetUniformLocation(texProgram, "sImage")
+            val t = IntArray(1)
+            GLES20.glGenTextures(1, t, 0)
+            overlayTex = t[0]
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTex)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        }
+        val u = l.aaWindowU(crop)
+        stripQuad.clear()
+        stripQuad.put(floatArrayOf(
+            -1f, -1f, u[0], crop.v0, 1f, -1f, u[1], crop.v0,
+            -1f, 1f, u[0], crop.v1, 1f, 1f, u[1], crop.v1,
+        ))
+        stripQuad.position(0)
+        overlayW = 0
+        overlayH = 0
+    }
+
+    /** Картинка основной части: не чаще [OVERLAY_POLL_MS] спрашиваем её и грузим в текстуру только изменившуюся. */
+    private fun updateOverlay(s: SplitOverlay, now: Long) {
+        if (overlayVersion != Long.MIN_VALUE && now - overlayPollNs < OVERLAY_POLL_MS * 1_000_000) return
+        overlayPollNs = now
+        val m = s.layout.main
+        val b = s.frame(m.w, m.h) ?: return
+        val v = s.version()
+        if (v == overlayVersion) return
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTex)
+        if (b.width != overlayW || b.height != overlayH) {
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0)
+            overlayW = b.width
+            overlayH = b.height
+        } else {
+            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, b)
+        }
+        overlayVersion = v
+    }
+
+    private fun drawQuad(q: FloatBuffer, pos: Int, tex: Int) {
+        q.position(0)
+        GLES20.glVertexAttribPointer(pos, 2, GLES20.GL_FLOAT, false, 16, q)
+        GLES20.glEnableVertexAttribArray(pos)
+        q.position(2)
+        GLES20.glVertexAttribPointer(tex, 2, GLES20.GL_FLOAT, false, 16, q)
+        GLES20.glEnableVertexAttribArray(tex)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    /** Кадр пополам: окно AA в полосу (как есть, без масштаба), страница - в основную часть. Обе части каждый раз целиком. */
+    private fun drawSplit(s: SplitOverlay) {
+        try {
+            updateOverlay(s, SystemClock.elapsedRealtimeNanos())
+        } catch (t: Throwable) {
+            log("GlRelay.updateOverlay: ${t.javaClass.simpleName}: ${t.message}")
+        }
+        val l = s.layout
+        val vs = l.viewport(l.strip)
+        GLES20.glViewport(vs[0], vs[1], vs[2], vs[3])
+        GLES20.glUseProgram(program)
+        GLES20.glUniformMatrix4fv(uMatrix, 1, false, tm, 0)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texId)
+        drawQuad(stripQuad, aPos, aTex)
+        val vm = l.viewport(l.main)
+        GLES20.glViewport(vm[0], vm[1], vm[2], vm[3])
+        if (overlayW == 0) {
+            GLES20.glClearColor(0.08f, 0.09f, 0.11f, 1f)
+            GLES20.glEnable(GLES20.GL_SCISSOR_TEST)
+            GLES20.glScissor(vm[0], vm[1], vm[2], vm[3])
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+            GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        } else {
+            GLES20.glUseProgram(texProgram)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTex)
+            GLES20.glUniform1i(tSampler, 0)
+            drawQuad(texQuad, tPos, tTex)
+        }
+        lastDrawNs = SystemClock.elapsedRealtimeNanos()
+        EGLExt.eglPresentationTimeANDROID(display, eglSurface, System.nanoTime())
+        EGL14.eglSwapBuffers(display, eglSurface)
+    }
+
     /** Новая AA-сессия: старый кадр больше не повторять до первого нового. */
     fun clear() {
         haveFrame = false
@@ -282,6 +412,11 @@ class GlRelay(
     }
 
     private fun draw() {
+        val sp = split
+        if (sp != null && !introArmed) {
+            drawSplit(sp)
+            return
+        }
         GLES20.glViewport(0, 0, width, height)
         var pos = aPos
         var texAttr = aTex
@@ -349,6 +484,27 @@ class GlRelay(
         /** Длительность перехода заглушка -> AA. Дольше - на низком CBR-битрейте растворение рассыпается на блоки. */
         private const val INTRO_MS = 700L
 
+        /** Как часто спрашивать мусхаф, не изменилась ли страница (подсветка аята, позиция). */
+        private const val OVERLAY_POLL_MS = 250L
+
+        private const val TEX_VERTEX = """
+            attribute vec4 aPosition;
+            attribute vec2 aTextureCoord;
+            varying vec2 vTextureCoord;
+            void main() {
+                gl_Position = aPosition;
+                vTextureCoord = aTextureCoord;
+            }
+        """
+        private const val TEX_FRAGMENT = """
+            precision mediump float;
+            varying vec2 vTextureCoord;
+            uniform sampler2D sImage;
+            void main() {
+                gl_FragColor = texture2D(sImage, vTextureCoord);
+            }
+        """
+
         // uT 0..1, e = ease-out cubic. AA: зум 1.08 -> 1 (кроп-координаты сжимаются к центру до uSTMatrix).
         // Заглушка: зум 1 -> 1.35 и прозрачность 1 -> 0 (чуть быстрее зума, чтобы к концу не висела дымкой).
         // uT общий для обоих шейдеров: точность обязана совпадать (GLSL ES), в вершинном по умолчанию highp, во
@@ -408,3 +564,13 @@ class GlRelay(
         """
     }
 }
+
+/**
+ * HOG: что рисовать в основной части экрана пополам. [frame] - картинка размера основной части (зовётся на GL-нити,
+ * может её перерисовать), [version] - растёт при каждой перерисовке: в текстуру грузим только новую.
+ */
+class SplitOverlay(
+    val layout: SplitLayout,
+    val frame: (w: Int, h: Int) -> Bitmap?,
+    val version: () -> Long,
+)
