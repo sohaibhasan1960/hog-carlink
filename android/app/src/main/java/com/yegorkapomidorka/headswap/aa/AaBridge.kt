@@ -615,6 +615,8 @@ class AaBridgeCore(
         huVwBt1420 = false                     // HU_INFO придёт заново в этой сессии
         huVwId6 = false                        // HU_INFO придёт заново в этой сессии
         mushafOn = false
+        // ревью: старый транскодер может пережить attach и снова пойти в дело - раздел с него снять
+        if (mushafSplit) transcoder?.setSplit(null)
         mushafSplit = false
         splitRouter.reset()
         mushafResume = false
@@ -1141,7 +1143,7 @@ class AaBridgeCore(
             when (val hit = splitRouter.route(sl, action, x, y)) {
                 null -> return
                 is SplitLayout.Hit.Mushaf -> {
-                    // второй палец мусхафу не нужен
+                    // второй палец мусхафу не нужен (роутер выбрасывает остаток такого жеста)
                     val a = action and 0xFF
                     if (a == 5 || a == 6) return
                     mushafTouch?.invoke(a, hit.x, hit.y, sl.main.w, sl.main.h)

@@ -51,7 +51,8 @@ class SplitLayoutTest {
     @Test
     fun gestureStaysWithTheTargetChosenOnDown() {
         val router = SplitTouchRouter()
-        assertNull(router.route(l, 2, 10, 10))                       // MOVE без DOWN
+        // MOVE без DOWN (раздел включили посреди жеста на карте) - AA, чтобы он получил свой UP
+        assertEquals(SplitLayout.Hit.Aa(10, 10), router.route(l, 2, 10, 10))
         assertEquals(SplitLayout.Hit.Aa(10, 10), router.route(l, 0, 10, 10))
         // палец уехал на мусхаф - жест всё ещё у AA, прижат к краю полосы
         assertEquals(SplitLayout.Hit.Aa(423, 40), router.route(l, 2, 900, 40))
@@ -59,7 +60,12 @@ class SplitLayoutTest {
         assertEquals(SplitLayout.Hit.Mushaf(76, 40), router.route(l, 0, 500, 40))
         assertEquals(SplitLayout.Hit.Mushaf(0, 40), router.route(l, 2, 100, 40))
         assertEquals(SplitLayout.Hit.Mushaf(0, 40), router.route(l, 3, 100, 40))
-        assertNull(router.route(l, 2, 100, 40))
+        // второй палец на мусхафе: остаток жеста выбрасывается до UP
+        assertEquals(SplitLayout.Hit.Mushaf(176, 40), router.route(l, 0, 600, 40))
+        assertNull(router.route(l, 5, 700, 40))
+        assertNull(router.route(l, 2, 650, 40))
+        assertNull(router.route(l, 1, 650, 40))
+        assertEquals(SplitLayout.Hit.Mushaf(176, 40), router.route(l, 0, 600, 40))
     }
 
     @Test(expected = IllegalArgumentException::class)

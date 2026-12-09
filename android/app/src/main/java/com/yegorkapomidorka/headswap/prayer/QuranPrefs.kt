@@ -25,6 +25,10 @@ class QuranPrefs(ctx: Context) {
      * HOG: мусхаф на экране машины и во время движения - для пассажира, читающего вслед за чтецом. Включено по
      * умолчанию (просьба владельца), выключается на телефоне. Выключено - мусхаф только на стоянке.
      */
+    var mushafDriving: Boolean
+        get() = sp.getBoolean("mushafDriving", true)
+        set(v) = sp.edit().putBoolean("mushafDriving", v).apply()
+
     /**
      * HOG: при перекодировании видео мусхаф крупно, а карта AA полосой сбоку (решение владельца 2026-12-09). Без
      * перекодирования - как раньше, мусхаф на весь экран.
@@ -32,10 +36,6 @@ class QuranPrefs(ctx: Context) {
     var mushafSplit: Boolean
         get() = sp.getBoolean("mushafSplit", true)
         set(v) = sp.edit().putBoolean("mushafSplit", v).apply()
-
-    var mushafDriving: Boolean
-        get() = sp.getBoolean("mushafDriving", true)
-        set(v) = sp.edit().putBoolean("mushafDriving", v).apply()
 
     /** HOG: при подключении к машине продолжить Коран с места остановки (сура или страница плана заучивания). */
     var autoResume: Boolean

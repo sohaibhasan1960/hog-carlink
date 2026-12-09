@@ -75,21 +75,38 @@ data class SplitLayout(
 class SplitTouchRouter {
     private enum class Owner { NONE, AA, MUSHAF }
     private var owner = Owner.NONE
+    /** Мусхафу второй палец: остаток жеста (после POINTER_UP палец 0 может быть другим) не отдаём - ложное листание. */
+    private var mushafMulti = false
 
-    /** Куда отправить событие. Null - выбросить (MOVE без DOWN). */
+    /**
+     * Куда отправить событие. Null - выбросить. Жест без DOWN (раздел включили, пока палец лежал на карте) - AA:
+     * он видел DOWN и должен получить UP, иначе на карте «залипнет» нажатие.
+     */
+    @Synchronized
     fun route(layout: SplitLayout, action: Int, x: Int, y: Int): SplitLayout.Hit? {
         val a = action and 0xFF
-        if (a == 0) owner = if (layout.hit(x, y) is SplitLayout.Hit.Aa) Owner.AA else Owner.MUSHAF
-        val hit = when (owner) {
-            Owner.AA -> layout.toAa(x, y)
-            Owner.MUSHAF -> layout.hit(x, y).let { it as? SplitLayout.Hit.Mushaf ?: mushafEdge(layout, x, y) }
-            Owner.NONE -> null
+        if (a == 0) {
+            owner = if (layout.hit(x, y) is SplitLayout.Hit.Aa) Owner.AA else Owner.MUSHAF
+            mushafMulti = false
         }
-        if (a == 1 || a == 3) owner = Owner.NONE
+        if (owner == Owner.MUSHAF && (a == 5 || a == 6)) mushafMulti = true
+        val hit = when (owner) {
+            Owner.AA, Owner.NONE -> layout.toAa(x, y)
+            Owner.MUSHAF -> if (mushafMulti) null
+                else layout.hit(x, y).let { it as? SplitLayout.Hit.Mushaf ?: mushafEdge(layout, x, y) }
+        }
+        if (a == 1 || a == 3) {
+            owner = Owner.NONE
+            mushafMulti = false
+        }
         return hit
     }
 
-    fun reset() { owner = Owner.NONE }
+    @Synchronized
+    fun reset() {
+        owner = Owner.NONE
+        mushafMulti = false
+    }
 
     private fun mushafEdge(layout: SplitLayout, x: Int, y: Int): SplitLayout.Hit.Mushaf {
         val m = layout.main

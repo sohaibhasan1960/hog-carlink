@@ -76,6 +76,10 @@ class GlRelay(
     private var overlayH = 0
     private var overlayVersion = Long.MIN_VALUE
     private var overlayPollNs = 0L
+    /** Страница рисуется на своей нити (Canvas с текстом - десятки мс), GL-нить только грузит готовую. */
+    private val overlayWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "aa-split-render") }
+    /** Рендер страницы идёт: следующий не просим, Bitmap не трогаем до загрузки. Только GL-нить. */
+    private var overlayBusy = false
     private val stripQuad: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val texQuad: FloatBuffer = ByteBuffer.allocateDirect(16 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
         // Bitmap: строка 0 сверху и у GL это t=0; низ экрана (y=-1) берёт t=1
@@ -253,14 +257,41 @@ class GlRelay(
         overlayH = 0
     }
 
-    /** Картинка основной части: не чаще [OVERLAY_POLL_MS] спрашиваем её и грузим в текстуру только изменившуюся. */
+    /**
+     * Картинка основной части: не чаще [OVERLAY_POLL_MS] просим рабочую нить перерисовать её (если изменилась), а
+     * готовую грузим в текстуру уже на GL-нити. Пока рендер идёт, новый не просим: Bitmap мусхафа один.
+     */
     private fun updateOverlay(s: SplitOverlay, now: Long) {
+        if (overlayBusy) return
         if (overlayVersion != Long.MIN_VALUE && now - overlayPollNs < OVERLAY_POLL_MS * 1_000_000) return
         overlayPollNs = now
+        overlayBusy = true
         val m = s.layout.main
-        val b = s.frame(m.w, m.h) ?: return
-        val v = s.version()
-        if (v == overlayVersion) return
+        try {
+            overlayWorker.execute {
+                val b = try { s.frame(m.w, m.h) } catch (t: Throwable) {
+                    log("GlRelay: мусхаф не нарисован: ${t.javaClass.simpleName}: ${t.message}")
+                    null
+                }
+                val v = s.version()
+                handler.post {
+                    overlayBusy = false
+                    if (released || split !== s || b == null) return@post
+                    try {
+                        if (uploadOverlay(b, v) && haveFrame && drawGated()) redraws.incrementAndGet()
+                    } catch (t: Throwable) {
+                        log("GlRelay.uploadOverlay: ${t.javaClass.simpleName}: ${t.message}")
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            overlayBusy = false
+        }
+    }
+
+    /** true - загружена новая картинка. Только GL-нить. */
+    private fun uploadOverlay(b: Bitmap, v: Long): Boolean {
+        if (v == overlayVersion && overlayW != 0) return false
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTex)
         if (b.width != overlayW || b.height != overlayH) {
@@ -271,6 +302,7 @@ class GlRelay(
             GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, b)
         }
         overlayVersion = v
+        return true
     }
 
     private fun drawQuad(q: FloatBuffer, pos: Int, tex: Int) {
@@ -357,6 +389,7 @@ class GlRelay(
             latch.countDown()
         }
         latch.await(2, TimeUnit.SECONDS)
+        overlayWorker.shutdownNow()
         thread.quitSafely()
     }
 
