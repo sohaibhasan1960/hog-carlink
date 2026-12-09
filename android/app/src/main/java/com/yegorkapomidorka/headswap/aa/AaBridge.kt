@@ -3231,6 +3231,22 @@ class AaBridgeCore(
         waitSince = clockMs()
     }
 
+    /**
+     * HOG: телефон перегрелся (CRITICAL и выше, ревью лучших практик 2026-12-09). Перекодирование выключаем до конца
+     * сессии - видео AA идёт как есть, нагрузка падает. Не трогаем ГУ, где passthrough не работает (Mobis, CN7, RM56)
+     * и экран HOG (desktop). BridgeService вернёт поле к настройке на следующей сессии. Возвращает true, если выключили.
+     */
+    @Synchronized
+    fun thermalPassthrough(why: String): Boolean {
+        if (!transcodeEnabled || desktopSurfaceEnabled || huMobisNx4c || huHyundaiCn7 || huPioneerRm56) return false
+        log("BRIDGE перегрев ($why): перекодирование выключаю до конца сессии, видео AA как есть", true)
+        stopTranscoderAsync()
+        transcodeEnabled = false
+        gotIdr = false
+        waitSince = clockMs()
+        return true
+    }
+
     /** Called under the core monitor; block frames before the connector observes the failure. */
     private fun stopDesktopVideo(message: String) {
         if (desktopVideoError != null) return

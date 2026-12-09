@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- HOG CarLink: азан, икама и азкары по местному времени (prayer/): будильники, звук как медиа, пересчёт после перезагрузки -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- HOG: USE_EXACT_ALARM есть только с API 33; на Android 12/12L (31-32) без этого setAlarmClock бросает SecurityException -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />

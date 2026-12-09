@@ -61,6 +61,7 @@ class ThermalThrottle(private val relaxMs: Long = RELAX_MS) {
     fun levelFor(status: Int, headroom: Float, inCall: Boolean = false, overloaded: Boolean = false): ThermalLevel = when {
         inCall -> ThermalLevel.HOT
         status >= STATUS_SEVERE -> ThermalLevel.HOT
+        !headroom.isNaN() && headroom >= HOT_HEADROOM -> ThermalLevel.HOT     // ADPF: прогноз 1.0 = SEVERE; часть телефонов статус не поднимает
         overloaded -> ThermalLevel.WARM
         status == STATUS_MODERATE -> ThermalLevel.WARM
         !headroom.isNaN() && headroom >= WARM_HEADROOM -> ThermalLevel.WARM
@@ -99,9 +100,14 @@ class ThermalThrottle(private val relaxMs: Long = RELAX_MS) {
         /** Значения PowerManager.THERMAL_STATUS_*. */
         const val STATUS_MODERATE = 2
         const val STATUS_SEVERE = 3
+        const val STATUS_CRITICAL = 4
+
+        /** HOG: CRITICAL и выше - не разгружать ступенями, а выключить перекодирование (ADPF: дальше телефон сам режет частоты). */
+        fun mustPassthrough(status: Int): Boolean = status >= STATUS_CRITICAL
 
         /** Прогноз на 10 с: столько от порога SEVERE - уже разгружаемся, не дожидаясь MODERATE. */
         const val WARM_HEADROOM = 0.85f
+        const val HOT_HEADROOM = 1.0f
         const val RELAX_MS = 60_000L
         private const val NEVER = Long.MIN_VALUE
     }

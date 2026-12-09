@@ -176,4 +176,19 @@ class ThermalThrottleTest {
         p.setThermalCap(100_000)
         assertEquals(BitratePolicy.FLOOR_BPS, p.current)
     }
+
+    @Test
+    fun forecastAtSevereIsHotEvenWhenStatusStaysLow() {
+        val t = ThermalThrottle()
+        assertEquals(ThermalLevel.WARM, t.levelFor(0, 0.9f))
+        assertEquals(ThermalLevel.HOT, t.levelFor(0, 1.0f))
+        assertEquals(ThermalLevel.NORMAL, t.levelFor(0, Float.NaN))
+    }
+
+    @Test
+    fun criticalAndAboveForcePassthrough() {
+        assertEquals(false, ThermalThrottle.mustPassthrough(3))
+        assertEquals(true, ThermalThrottle.mustPassthrough(4))
+        assertEquals(true, ThermalThrottle.mustPassthrough(6))
+    }
 }

@@ -86,6 +86,7 @@ import com.yegorkapomidorka.headswap.link.diag.NetProbe
 import com.yegorkapomidorka.headswap.link.diag.WLog
 import com.yegorkapomidorka.headswap.link.wifi.HotspotBeacon
 import com.yegorkapomidorka.headswap.link.wifi.WaitWake
+import com.yegorkapomidorka.headswap.link.wifi.WaitBudget
 import com.yegorkapomidorka.headswap.link.wifi.LanIface
 import com.yegorkapomidorka.headswap.ui.HeadswapNotification
 import java.util.concurrent.Executors
@@ -1808,6 +1809,9 @@ class BridgeService : Service() {
 
     private var waitWake: PowerManager.WakeLock? = null
     @Volatile private var waitWakeAt = 0L
+    @Volatile private var waitWakeMs = 0L
+    /** Общий бюджет удержания на одно появление машины (WaitBudget); под synchronized(this). */
+    private val waitBudget = WaitBudget()
     /** Сервис закрывается (finish/onDestroy): новых блокировок ожидания не брать, даже если поток ожидания ещё в open(). */
     private var waitWakeClosed = false
 
@@ -1817,14 +1821,22 @@ class BridgeService : Service() {
             synchronized(this) {
                 // ревью: Стоп или onDestroy, пока поток был в open() - pendingTcp6 ещё null, abort его не достал
                 if (waitWakeClosed || !alive) return
+                val now = SystemClock.elapsedRealtime()
+                val left = waitBudget.remaining(now)
+                if (left <= 0L) {
+                    WLog.ev(WLog.LINK, "wait-wake-skip", "why" to "budget", "capMs" to WaitWake.BUDGET_MS)
+                    return
+                }
+                val ms = minOf(WaitWake.timeoutMs(waitMs), left)
                 val w = waitWake ?: getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:wait-car")
                     .apply { setReferenceCounted(false) }
                     .also { waitWake = it }
-                w.acquire(WaitWake.timeoutMs(waitMs))
-                waitWakeAt = SystemClock.elapsedRealtime()
+                w.acquire(ms)
+                waitWakeAt = now
+                waitWakeMs = ms
             }
-            WLog.ev(WLog.LINK, "wait-wake", "ms" to WaitWake.timeoutMs(waitMs))
+            WLog.ev(WLog.LINK, "wait-wake", "ms" to waitWakeMs)
         } catch (e: Exception) {
             WLog.ev(WLog.LINK, "wait-wake-fail", "err" to e.javaClass.simpleName)
         }
@@ -1832,12 +1844,20 @@ class BridgeService : Service() {
 
     private fun releaseWaitWake(why: String = "wait-end", close: Boolean = false) {
         try {
-            val held = synchronized(this) {
+            var heldMs = -1L
+            synchronized(this) {
                 if (close) waitWakeClosed = true
                 val w = waitWake
-                if (w != null && w.isHeld) { w.release(); true } else false
+                val now = SystemClock.elapsedRealtime()
+                // ревью: блокировка могла истечь сама (isHeld=false) - время всё равно идёт в бюджет
+                if (waitWakeAt != 0L) {
+                    heldMs = minOf(now - waitWakeAt, waitWakeMs)
+                    waitBudget.spent(heldMs, now)
+                    waitWakeAt = 0L
+                }
+                if (w != null && w.isHeld) w.release()
             }
-            if (held) WLog.ev(WLog.LINK, "wait-wake-off", "why" to why, "heldMs" to SystemClock.elapsedRealtime() - waitWakeAt)
+            if (heldMs >= 0) WLog.ev(WLog.LINK, "wait-wake-off", "why" to why, "heldMs" to heldMs)
         } catch (e: Exception) {
             WLog.ev(WLog.LINK, "wait-wake-fail", "err" to e.javaClass.simpleName)
         }
@@ -1848,6 +1868,7 @@ class BridgeService : Service() {
      * при закрытии сессии блокировка берётся заново (раньше поле оставалось и следующая сессия шла без неё).
      */
     private fun holdSessionWake() {
+        synchronized(this) { waitBudget.reset() }      // сессия пошла: следующее появление машины с полным бюджетом
         val w = wakeLock ?: getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:session")
             .apply { setReferenceCounted(false) }      // HOG: повторный acquire продлевает, а не копит счётчик

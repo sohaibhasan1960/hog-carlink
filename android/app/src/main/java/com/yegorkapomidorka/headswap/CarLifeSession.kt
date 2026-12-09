@@ -1639,6 +1639,10 @@ class CarLifeSession(
                 AppLog.i("нагрузка: ${if (over) "декодер AA потерял ${lossTimes.size} кадра за ${OVERLOAD_WINDOW_MS / 1000} с - разгружаю до 20 fps" else "потерь нет минуту - снимаю разгрузку"}", true)
                 WLog.ev(WLog.VIDEO, "overload", "state" to if (over) "on" else "off", "losses" to lossTimes.size)
             }
+            if (ThermalThrottle.mustPassthrough(status) && bridge.thermalPassthrough("статус ${thermalName(status)}")) {
+                AppLog.i("нагрев: статус ${thermalName(status)} - перекодирование выключено до конца поездки", true)
+                WLog.ev(WLog.VIDEO, "thermal-passthrough", "status" to thermalName(status))
+            }
             val level = thermalThrottle.update(now, status, thermalHeadroom, call, over) ?: return
             applyThermal(level)
         } catch (e: Exception) {
