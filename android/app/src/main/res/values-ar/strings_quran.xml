@@ -74,7 +74,7 @@
     <string name="mf_listen_short">استمع</string>
     <string name="mf_exit">خروج</string>
     <string name="mf_car">المصحف على شاشة السيارة</string>
-    <string name="mf_car_sub">يظهر والسيارة متوقفة فقط</string>
+    <string name="mf_car_sub">صفحة كبيرة، والخرائط بجانبها مع إعادة الترميز</string>
     <string name="mf_car_moving">يظهر المصحف والسيارة متوقفة فقط</string>
     <string name="mf_car_nospeed">جارٍ التحقق من السرعة عبر GPS. يظهر المصحف على شاشة السيارة خلال ثوانٍ إن كانت متوقفة</string>
     <string name="mf_car_transcode">غير متاح أثناء تحويل الفيديو</string>

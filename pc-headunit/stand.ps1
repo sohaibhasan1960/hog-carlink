@@ -34,7 +34,7 @@ param(
 # Continue: in Windows PowerShell 5.1 any stderr line of a native command (adb progress) is an error record;
 # failures are checked by exit code below.
 $ErrorActionPreference = 'Continue'
-$Pkg = 'com.yegorkapomidorka.headswap.smoke'
+$Pkg = 'com.hog.carlink.smoke'
 $Here = $PSScriptRoot
 $Android = Join-Path (Split-Path $Here -Parent) 'android'
 $Apk = Join-Path $Android 'app\build\outputs\apk\smoke\app-smoke.apk'

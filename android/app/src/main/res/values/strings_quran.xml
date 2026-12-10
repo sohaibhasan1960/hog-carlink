@@ -74,7 +74,7 @@
     <string name="mf_listen_short">Listen</string>
     <string name="mf_exit">Exit</string>
     <string name="mf_car">Mushaf on the car screen</string>
-    <string name="mf_car_sub">Shown only while the car is stopped</string>
+    <string name="mf_car_sub">Large page, map beside it when transcoding</string>
     <string name="mf_car_moving">Shown only while the car is stopped</string>
     <string name="mf_car_nospeed">Checking the speed by GPS. The mushaf appears on the car screen within seconds if the car is stopped</string>
     <string name="mf_car_transcode">Not available while the video is re-encoded</string>
