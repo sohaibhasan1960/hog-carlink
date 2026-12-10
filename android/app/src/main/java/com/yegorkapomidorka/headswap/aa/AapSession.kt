@@ -86,6 +86,9 @@ interface AaPeer {
 
     /** Ночной режим AA (сенсор NIGHT): запоминается и уходит, как только телефон запустил сенсор. По умолчанию игнорируется. */
     fun sendNightMode(night: Boolean) {}
+
+    /** HOG: поля интерфейса AA на лету (UpdateUiConfig) - AA перекладывает интерфейс в оставшуюся область. */
+    fun sendUiMargins(top: Int, bottom: Int, left: Int, right: Int) {}
 }
 
 class AapSession(
@@ -245,6 +248,17 @@ class AapSession(
         }
         log("AA VideoFocus NATIVE (ГУ вышел из CarLife)", true)
         outQueue.offer(MsgJob(M.videoFocusNotification(projected = false, unsolicited = false), false, "exit: NATIVE"))
+    }
+
+    override fun sendUiMargins(top: Int, bottom: Int, left: Int, right: Int) {
+        if (!established || stopReason != null || !writerActive || !videoStarted) {
+            log("AA ui_config поля пропущены: видео ещё не идёт или сессия завершается", true)
+            return
+        }
+        log("AA UPDATE_UI_CONFIG поля t=$top b=$bottom l=$left r=$right", true)
+        outQueue.offer(MsgJob(M.updateUiMargins(top, bottom, left, right), false, "ui_config"))
+        // как open-headunit после смены полей: VideoFocus PROJECTED, чтобы AA перерисовал кадр
+        if (opts.videoFocus) outQueue.offer(MsgJob(M.videoFocusNotification(projected = true, unsolicited = true), false, "ui_config focus"))
     }
 
     @Volatile private var nightMode = false
@@ -767,7 +781,9 @@ class AapSession(
             }
             type == M.MEDIA_MIC_REQUEST && chan == M.CH_MIC -> onMicRequest(payload)
             type == M.MEDIA_ACK && chan == M.CH_MIC -> onMicAck(payload)
-            // MEDIA_STOP, MEDIA_ACK остальных каналов, UPDATE_UI_CONFIG_*: только лог
+            type == M.MEDIA_UPDATE_UI_CONFIG_REPLY && chan == M.CH_VIDEO ->
+                log("AA UPDATE_UI_CONFIG_REPLY ${payload.size} Б: ${PbReader.parse(payload)?.joinToString { "${it.number}" } ?: "?"}", true)
+            // MEDIA_STOP, MEDIA_ACK остальных каналов: только лог
         }
     }
 

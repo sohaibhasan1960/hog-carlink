@@ -143,6 +143,8 @@ object AapMessages {
     const val MEDIA_MIC_RESPONSE = 0x8006
     const val MEDIA_VIDEO_FOCUS_REQUEST = 0x8007
     const val MEDIA_VIDEO_FOCUS_NOTIFICATION = 0x8008
+    const val MEDIA_UPDATE_UI_CONFIG_REQUEST = 0x8009
+    const val MEDIA_UPDATE_UI_CONFIG_REPLY = 0x800A
 
     private val MEDIA_NAMES = mapOf(
         0x0000 to "MEDIA_DATA", 0x0001 to "MEDIA_CODEC_CONFIG", 0x8000 to "MEDIA_SETUP", 0x8001 to "MEDIA_START",
@@ -249,6 +251,17 @@ object AapMessages {
 
     fun videoFocusNotification(projected: Boolean = true, unsolicited: Boolean = true) =
         AapOut(CH_VIDEO, MEDIA_VIDEO_FOCUS_NOTIFICATION, AapPb().v(1, if (projected) 1 else 2).bool(2, unsolicited).toByteArray())
+
+    /**
+     * HOG: UpdateUiConfigRequest (0x8009, канал видео, ГУ -> телефон): новые поля интерфейса AA без переподключения.
+     * UiConfig{margins=1 Insets{top=1,bottom=2,left=3,right=4}}; ответ - UPDATE_UI_CONFIG_REPLY (0x800A).
+     * Источники: open-headunit media.proto, open-android-auto AdditionalVideoConfigData.proto (AA 17.3).
+     * ui_theme не шлём (обновление с ним AA отвергает); ui_elements мы и в SDR не задаём.
+     */
+    fun updateUiMargins(top: Int, bottom: Int, left: Int, right: Int) = AapOut(
+        CH_VIDEO, MEDIA_UPDATE_UI_CONFIG_REQUEST,
+        AapPb().msg(1, AapPb().msg(1, AapPb().v(1, top).v(2, bottom).v(3, left).v(4, right))).toByteArray(),
+    )
 
     fun mediaAck(chan: Int, sessionId: Int) = AapOut(chan, MEDIA_ACK, AapPb().v(1, sessionId).v(2, 1).toByteArray())
 

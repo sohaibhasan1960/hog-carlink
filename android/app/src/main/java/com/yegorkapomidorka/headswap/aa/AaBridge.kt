@@ -2055,6 +2055,7 @@ class AaBridgeCore(
             mushafSplit = false
             splitRouter.reset()
             transcoder?.setSplit(null)
+            sendSplitMargins(0)
             log("BRIDGE мусхаф пополам убран ($why): AA на весь экран", true)
             updateGps(clockMs())
             return
@@ -2077,7 +2078,26 @@ class AaBridgeCore(
         val l = splitLayout?.takeIf { it.outW == g.outW && it.outH == g.outH } ?: SplitLayout(g.outW, g.outH)
         splitLayout = l
         val version = mushafVersion
-        return t.setSplit(SplitOverlay(l, frame, version))
+        val ok = t.setSplit(SplitOverlay(l, frame, version))
+        if (ok) sendSplitMargins(l.stripW)
+        return ok
+    }
+
+    /**
+     * HOG: AA перекладывает свой интерфейс в полосу (UpdateUiConfig margins), а не показывает угол прежнего экрана.
+     * [stripW] = 0 - вернуть поля как в SDR. Поля - в координатах кадра AA; полоса слева от начала области интерфейса.
+     */
+    private fun sendSplitMargins(stripW: Int) {
+        val g = videoMode
+        val top = if (marginsAtBottom) 0 else g.marginH / 2
+        val bottom = g.marginH - top
+        val left = if (marginsAtBottom) 0 else g.marginW / 2
+        val baseRight = g.marginW - left
+        // ширина интерфейса в кадре AA ~ полоса выхода (масштаб кадр/выход по ширине)
+        val cw = g.aaW - g.marginW
+        val stripAa = if (stripW <= 0) 0 else (stripW.toLong() * cw / g.outW).toInt()
+        val right = if (stripW <= 0) baseRight else g.aaW - left - stripAa
+        peer?.sendUiMargins(top, bottom, left, right)
     }
 
     /** Транскодер ушёл насовсем (ошибка, перегрев): мусхаф пополам снять, AA на весь экран. Под монитором ядра. */
@@ -2087,6 +2107,7 @@ class AaBridgeCore(
         mushafOn = false
         mushafResume = false
         splitRouter.reset()
+        sendSplitMargins(0)
         log("BRIDGE мусхаф пополам снят ($why): AA на весь экран", true)
         updateGps(clockMs())
     }
