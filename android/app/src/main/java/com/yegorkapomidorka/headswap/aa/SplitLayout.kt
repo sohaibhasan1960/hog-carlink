@@ -65,6 +65,15 @@ data class SplitLayout(
     companion object {
         /** Треть кадра: на 1280 - 432 px (около 300 dp у ID.6), карта с рейкой приложений и куском маршрута. */
         fun defaultStripW(outW: Int): Int = (outW / 3 / 8 * 8).coerceAtLeast(8)
+
+        /**
+         * Решение владельца 2026-12-10: карта справа, на месте карточки музыки AA, мусхаф слева. AA кладёт интерфейс
+         * в правую часть кадра (UpdateUiConfig), поэтому окно - тоже правый край кадра.
+         */
+        fun mapRight(outW: Int, outH: Int): SplitLayout {
+            val w = defaultStripW(outW)
+            return SplitLayout(outW, outH, stripW = w, stripLeft = false, windowX = outW - w)
+        }
     }
 }
 

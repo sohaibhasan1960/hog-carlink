@@ -2055,7 +2055,7 @@ class AaBridgeCore(
             mushafSplit = false
             splitRouter.reset()
             transcoder?.setSplit(null)
-            sendSplitMargins(0)
+            sendSplitMargins(null)
             log("BRIDGE мусхаф пополам убран ($why): AA на весь экран", true)
             updateGps(clockMs())
             return
@@ -2075,28 +2075,35 @@ class AaBridgeCore(
         val t = transcoder ?: return false
         val frame = mushafFrame ?: return false
         val g = videoMode
-        val l = splitLayout?.takeIf { it.outW == g.outW && it.outH == g.outH } ?: SplitLayout(g.outW, g.outH)
+        val l = splitLayout?.takeIf { it.outW == g.outW && it.outH == g.outH } ?: SplitLayout.mapRight(g.outW, g.outH)
         splitLayout = l
         val version = mushafVersion
         val ok = t.setSplit(SplitOverlay(l, frame, version))
-        if (ok) sendSplitMargins(l.stripW)
+        if (ok) sendSplitMargins(l)
         return ok
     }
 
     /**
      * HOG: AA перекладывает свой интерфейс в полосу (UpdateUiConfig margins), а не показывает угол прежнего экрана.
-     * [stripW] = 0 - вернуть поля как в SDR. Поля - в координатах кадра AA; полоса слева от начала области интерфейса.
+     * [l] = null - вернуть поля как в SDR. Поля - в координатах кадра AA; интерфейс - в той стороне, где полоса.
      */
-    private fun sendSplitMargins(stripW: Int) {
+    private fun sendSplitMargins(l: SplitLayout?) {
         val g = videoMode
         val top = if (marginsAtBottom) 0 else g.marginH / 2
         val bottom = g.marginH - top
-        val left = if (marginsAtBottom) 0 else g.marginW / 2
-        val baseRight = g.marginW - left
+        val baseLeft = if (marginsAtBottom) 0 else g.marginW / 2
+        val baseRight = g.marginW - baseLeft
         // ширина интерфейса в кадре AA ~ полоса выхода (масштаб кадр/выход по ширине)
         val cw = g.aaW - g.marginW
-        val stripAa = if (stripW <= 0) 0 else (stripW.toLong() * cw / g.outW).toInt()
-        val right = if (stripW <= 0) baseRight else g.aaW - left - stripAa
+        val stripAa = if (l == null) 0 else (l.stripW.toLong() * cw / g.outW).toInt()
+        val left = when {
+            l == null || l.stripLeft -> baseLeft
+            else -> g.aaW - baseRight - stripAa
+        }
+        val right = when {
+            l == null || !l.stripLeft -> baseRight
+            else -> g.aaW - baseLeft - stripAa
+        }
         peer?.sendUiMargins(top, bottom, left, right)
     }
 
@@ -2107,7 +2114,7 @@ class AaBridgeCore(
         mushafOn = false
         mushafResume = false
         splitRouter.reset()
-        sendSplitMargins(0)
+        sendSplitMargins(null)
         log("BRIDGE мусхаф пополам снят ($why): AA на весь экран", true)
         updateGps(clockMs())
     }

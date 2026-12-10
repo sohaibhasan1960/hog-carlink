@@ -72,4 +72,15 @@ class SplitLayoutTest {
     fun windowMustFit() {
         SplitLayout(1280, 688, stripW = 424, windowX = 900)
     }
+
+    @Test
+    fun mapRightShowsRightEdgeOfAaFrame() {
+        val l = SplitLayout.mapRight(1280, 688)
+        assertEquals(SplitLayout.Rect(856, 0, 424, 688), l.strip)
+        assertEquals(SplitLayout.Rect(0, 0, 856, 688), l.main)
+        // касание у левого края полосы - в AA у x=856 (там AA рисует интерфейс), мусхаф - от 0
+        assertEquals(SplitLayout.Hit.Aa(856, 100), l.hit(856, 100))
+        assertEquals(SplitLayout.Hit.Aa(1279, 100), l.hit(1279, 100))
+        assertEquals(SplitLayout.Hit.Mushaf(855, 100), l.hit(855, 100))
+    }
 }
