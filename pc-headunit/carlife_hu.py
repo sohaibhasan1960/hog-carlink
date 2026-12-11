@@ -1121,6 +1121,7 @@ class HeadUnit:
                     and now - self.first_frame_at >= self.TOUCH_DELAY):
                 touched = True
                 self.send_tap()
+            self.poll_cmds()
             if self.kill_num is not None:
                 if (not self.killed and self.first_frame_at is not None
                         and now - self.first_frame_at >= self.o.kill_after):
@@ -1130,6 +1131,46 @@ class HeadUnit:
                     self.finish(f"bridge did NOT close the other sockets within {self.KILL_WAIT:g} s after kill "
                                 f"{self.o.kill_chan}")
             self.stop.wait(0.05)
+
+    _cmd_pos = 0
+
+    def poll_cmds(self):
+        """Bench: lines appended to <out>/cmds.txt run as touches: tap X Y | swipe X1 Y1 X2 Y2 [ms] | sleep S."""
+        f = self.o.out / "cmds.txt"
+        try:
+            data = f.read_text(encoding="utf-8")
+        except OSError:
+            return
+        if len(data) < self._cmd_pos:
+            self._cmd_pos = 0
+        if len(data) <= self._cmd_pos or not data.endswith("\n"):
+            return
+        new, self._cmd_pos = data[self._cmd_pos:], len(data)
+        threading.Thread(target=self.run_cmds, args=(new.splitlines(),), daemon=True).start()
+
+    def run_cmds(self, lines):
+        for ln in lines:
+            w = ln.split()
+            if not w:
+                continue
+            self.log(f"cmd: {ln}")
+            if w[0] == "tap":
+                x, y = int(w[1]), int(w[2])
+                self.send_touch_event(TOUCH_DOWN, x, y)
+                time.sleep(0.08)
+                self.send_touch_event(TOUCH_UP, x, y)
+            elif w[0] == "swipe":
+                x1, y1, x2, y2 = map(int, w[1:5])
+                ms = int(w[5]) if len(w) > 5 else 400
+                n = max(2, ms // 16)
+                self.send_touch_event(TOUCH_DOWN, x1, y1)
+                for i in range(1, n + 1):
+                    time.sleep(ms / 1000 / n)
+                    self.send_touch_event(TOUCH_MOVE, x1 + (x2 - x1) * i // n, y1 + (y2 - y1) * i // n)
+                self.send_touch_event(TOUCH_UP, x2, y2)
+            elif w[0] == "sleep":
+                time.sleep(float(w[1]))
+            time.sleep(0.15)
 
     def send_tap(self):
         x, y = self.vid_size[0] // 2, self.vid_size[1] // 2

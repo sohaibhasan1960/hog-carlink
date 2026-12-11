@@ -620,6 +620,8 @@ class AaBridgeCore(
         mushafSplit = false
         splitRouter.reset()
         mushafResume = false
+        mapPeek = false
+        peekSwallow = false
         mushafParkedSince = NEVER
         mushafPendingSince = NEVER
         carSpeedKmh = -1
@@ -1137,10 +1139,27 @@ class AaBridgeCore(
         var y = y0
         var px = px0
         var py = py0
+        if (peekSwallow) {                  // HOG: остаток жеста, раскрывшего карту, AA не отдаём
+            val a = action and 0xFF
+            if (a == 1 || a == 3) peekSwallow = false
+            return
+        }
         val sl = splitLayout
         if (mushafSplit && sl != null) {    // HOG: пополам - жест AA или мусхафу, решается на DOWN
             lastUserInputMs = clockMs()
-            when (val hit = splitRouter.route(sl, action, x, y)) {
+            val hit0 = splitRouter.route(sl, action, x, y)
+            if (action and 0xFF == 0 && hit0 is SplitLayout.Hit.Aa && hit0.y < sl.outH - splitBarPx(sl)) {
+                // AA не отдаёт касания карте навигатора в полосе (поля UpdateUiConfig; стенд ID6_HD 2026-12-12:
+                // панель AA в полосе отвечает, карта Google - нет). Касание карты раскрывает AA на весь экран,
+                // мусхаф вернётся сам после MAP_PEEK_IDLE_MS без касаний.
+                splitRouter.reset()
+                peekSwallow = true
+                exitMushaf("касание карты в полосе: карта на весь экран", resume = true)
+                mapPeek = true
+                peer?.sendKey(KEYCODE_AA_NAVIGATION)   // без неё AA на весь экран открывает свою главную, а не карту
+                return
+            }
+            when (val hit = hit0) {
                 null -> return
                 is SplitLayout.Hit.Mushaf -> {
                     // второй палец мусхафу не нужен (роутер выбрасывает остаток такого жеста)
@@ -1956,6 +1975,18 @@ class AaBridgeCore(
         private set
     @Volatile private var splitLayout: SplitLayout? = null
     private val splitRouter = SplitTouchRouter()
+    /** HOG: карта раскрыта касанием из полосы; мусхаф вернётся после MAP_PEEK_IDLE_MS без касаний. */
+    @Volatile private var mapPeek = false
+    /** HOG: жест, раскрывший карту, ещё идёт - до UP/CANCEL его не передаём. */
+    @Volatile private var peekSwallow = false
+
+    /** Высота нижней панели AA (кнопки приложений, микрофон, часы) в кадре ГУ: касания там - панели, не карте. */
+    private fun splitBarPx(sl: SplitLayout): Int {
+        val g = videoMode
+        val density = g.densityFor(densityOverride)
+        val ch = (g.aaH - g.marginH).coerceAtLeast(1)
+        return (SPLIT_BAR_DP * density / 160 * sl.outH / ch).coerceIn(0, sl.outH / 2)
+    }
 
     fun onCarSpeed(kmh: Int) {
         val prev = carSpeedKmh
@@ -1994,7 +2025,7 @@ class AaBridgeCore(
 
     /** Показать мусхаф на экране машины. null - показан, иначе причина отказа: carlife / transcode / nospeed / moving. */
     @Synchronized
-    fun enterMushaf(): String? {
+    fun enterMushaf(openNav: Boolean = true): String? {
         if (mushafOn) return null
         val scene = mushafScene
         // HOG: при перекодировании - пополам с AA (карта сбоку), а не отказ
@@ -2025,8 +2056,14 @@ class AaBridgeCore(
             mushafOn = true
             mushafSplit = true
             mushafResume = false
+            mapPeek = false
             mushafParkedSince = NEVER
             splitRouter.reset()
+            // HOG (просьба владельца 2026-12-12): в полосе сразу карта - кнопка NAVIGATION открывает навигатор AA
+            if (openNav) {
+                peer?.sendKey(KEYCODE_AA_NAVIGATION)
+                log("BRIDGE мусхаф пополам: открываю навигатор в полосе (NAVIGATION)", true)
+            }
             log("BRIDGE мусхаф на экране пополам: ${splitLayout}, AA в полосе (ГУ $carSpeedKmh, GPS $phoneSpeedKmh км/ч)", true)
             updateGps(clockMs())
             return null
@@ -2046,7 +2083,10 @@ class AaBridgeCore(
     /** Вернуть AA на экран: заглушка без картинки, пока не придёт IDR от AA (его просим сразу). */
     @Synchronized
     fun exitMushaf(why: String, resume: Boolean = false) {
-        if (!resume) mushafResume = false       // «خروج» водителя: сам не возвращаем
+        if (!resume) {                          // «خروج» водителя: сам не возвращаем
+            mushafResume = false
+            mapPeek = false
+        }
         if (!mushafOn) return
         mushafOn = false
         mushafResume = resume
@@ -2536,9 +2576,13 @@ class AaBridgeCore(
         if (mushafResume) {
             if (!parked(now) && !mushafWhileDriving()) mushafParkedSince = NEVER
             else if (mushafParkedSince == NEVER) mushafParkedSince = now
+            else if (mapPeek && now - lastUserInputMs < MAP_PEEK_IDLE_MS) Unit   // карту ещё трогают
             else if (now - mushafParkedSince >= MUSHAF_RESUME_MS) {
-                log("BRIDGE мусхаф: машина стоит ${(now - mushafParkedSince) / 1000} с - возвращаю на экран", true)
-                if (enterMushaf() != null) mushafResume = false
+                if (mapPeek) log("BRIDGE карта: без касаний ${(now - lastUserInputMs) / 1000} с - возвращаю мусхаф пополам", true)
+                else log("BRIDGE мусхаф: машина стоит ${(now - mushafParkedSince) / 1000} с - возвращаю на экран", true)
+                val peek = mapPeek
+                mapPeek = false
+                if (enterMushaf(openNav = !peek) != null) mushafResume = false
                 if (mushafOn && !mushafSplit) return
             }
         }
@@ -3435,6 +3479,12 @@ class AaBridgeCore(
         /** Сколько машина должна простоять, чтобы мусхаф вернулся сам (не мигать в пробке «стоп-поехал»). */
 
         const val MUSHAF_RESUME_MS = 3_000L
+        /** HOG: карта, раскрытая из полосы, держится столько без касаний, потом мусхаф пополам снова. */
+        const val MAP_PEEK_IDLE_MS = 15_000L
+        /** HOG: нижняя панель AA в полосе, dp (стенд: 113 px при 232 dpi, 78 px при 160). */
+        const val SPLIT_BAR_DP = 80
+        /** Кнопка NAVIGATION Android Auto (KEY_BINDING_REQUEST AA; NAVI ГУ шлёт её же). */
+        const val KEYCODE_AA_NAVIGATION = 65538
         const val DUP_DOWN_MS = 30L
 
         /** DOWN - дубль, если прошлый DOWN той же точки ещё не отпущен и пришёл не раньше [DUP_DOWN_MS] назад. */
