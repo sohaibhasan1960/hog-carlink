@@ -40,7 +40,7 @@ class SplitLayoutTest {
     @Test
     fun hitsMapToAaFrameOrMushafArea() {
         val w = SplitLayout(1280, 688, stripW = 424, windowX = 100)
-        assertEquals(SplitLayout.Hit.Aa(110, 20), w.hit(10, 20))
+        assertEquals(SplitLayout.Hit.Aa(10, 20), w.hit(10, 20))
         assertEquals(SplitLayout.Hit.Mushaf(0, 30), w.hit(424, 30))
         assertEquals(SplitLayout.Hit.Mushaf(855, 687), w.hit(1279, 687))
         val r = SplitLayout(1280, 688, stripLeft = false)
@@ -78,9 +78,11 @@ class SplitLayoutTest {
         val l = SplitLayout.mapRight(1280, 688)
         assertEquals(SplitLayout.Rect(856, 0, 424, 688), l.strip)
         assertEquals(SplitLayout.Rect(0, 0, 856, 688), l.main)
-        // касание у левого края полосы - в AA у x=856 (там AA рисует интерфейс), мусхаф - от 0
-        assertEquals(SplitLayout.Hit.Aa(856, 100), l.hit(856, 100))
-        assertEquals(SplitLayout.Hit.Aa(1279, 100), l.hit(1279, 100))
+        // AA рисует интерфейс с x=856 (поле UpdateUiConfig), но касания считает от этого поля: левый край полосы - 0
+        assertEquals(SplitLayout.Hit.Aa(0, 100), l.hit(856, 100))
+        assertEquals(SplitLayout.Hit.Aa(423, 100), l.hit(1279, 100))
+        // палец уехал на мусхаф слева - прижат к левому краю полосы
+        assertEquals(SplitLayout.Hit.Aa(0, 40), l.toAa(10, 40))
         assertEquals(SplitLayout.Hit.Mushaf(855, 100), l.hit(855, 100))
     }
 }

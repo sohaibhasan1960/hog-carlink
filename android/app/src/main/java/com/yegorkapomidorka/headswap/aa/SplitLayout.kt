@@ -44,7 +44,11 @@ data class SplitLayout(
     }
 
     sealed interface Hit {
-        /** Касание в полосе: координаты в кадре AA (как без раздела, дальше mapTouch). */
+        /**
+         * Касание в полосе: x от левого края полосы, y как в кадре (дальше mapTouch). AA кладёт интерфейс в полосу
+         * полями UpdateUiConfig и считает касания от левого поля, а не от края кадра: при карте справа (поле 856)
+         * абсолютный x уводил касание за правый край интерфейса, и AA его не принимал (стенд 2026-12-11).
+         */
         data class Aa(val x: Int, val y: Int) : Hit
         /** Касание мусхафа: координаты внутри основной части. */
         data class Mushaf(val x: Int, val y: Int) : Hit
@@ -52,14 +56,14 @@ data class SplitLayout(
 
     fun hit(x: Int, y: Int): Hit {
         val s = strip
-        return if (s.contains(x, y)) Hit.Aa(windowX + x - s.x, y)
+        return if (s.contains(x, y)) Hit.Aa(x - s.x, y)
         else Hit.Mushaf((x - main.x).coerceIn(0, main.w - 1), y.coerceIn(0, outH - 1))
     }
 
-    /** Точка в окне AA для пальца, ушедшего за полосу посреди жеста AA: прижать к краю окна. */
+    /** Точка в полосе для пальца, ушедшего за неё посреди жеста AA: прижать к краю полосы. */
     fun toAa(x: Int, y: Int): Hit.Aa {
         val s = strip
-        return Hit.Aa(windowX + (x - s.x).coerceIn(0, s.w - 1), y.coerceIn(0, outH - 1))
+        return Hit.Aa((x - s.x).coerceIn(0, s.w - 1), y.coerceIn(0, outH - 1))
     }
 
     companion object {
