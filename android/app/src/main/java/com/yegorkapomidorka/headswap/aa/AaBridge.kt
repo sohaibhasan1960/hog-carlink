@@ -2580,8 +2580,10 @@ class AaBridgeCore(
             else if (mushafParkedSince == NEVER) mushafParkedSince = now
             else if (mapPeek && !mapPeekMayReturn(mushafParkedSince, lastUserInputMs, now)) Unit
             else if (now - mushafParkedSince >= MUSHAF_RESUME_MS) {
-                if (mapPeek) log("BRIDGE карта: стоянка ${(now - mushafParkedSince) / 1000} с, без касаний ${(now - lastUserInputMs) / 1000} с - возвращаю мусхаф пополам", true)
-                else log("BRIDGE мусхаф: машина стоит ${(now - mushafParkedSince) / 1000} с - возвращаю на экран", true)
+                // источник «стоим» (ГУ или GPS телефона) и скорости - для разбора поездки
+                val src = "источник ${if (carFresh(now)) "ГУ" else if (phoneFresh(now)) "GPS" else "нет"}, ГУ $carSpeedKmh, GPS ${"%.1f".format(phoneSpeedKmh)} км/ч"
+                if (mapPeek) log("BRIDGE карта: стоянка ${(now - mushafParkedSince) / 1000} с, без касаний ${(now - lastUserInputMs) / 1000} с ($src) - возвращаю мусхаф пополам", true)
+                else log("BRIDGE мусхаф: машина стоит ${(now - mushafParkedSince) / 1000} с ($src) - возвращаю на экран", true)
                 val peek = mapPeek
                 mapPeek = false
                 if (enterMushaf(openNav = !peek) != null) mushafResume = false
