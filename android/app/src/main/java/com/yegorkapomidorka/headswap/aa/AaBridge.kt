@@ -2574,11 +2574,13 @@ class AaBridgeCore(
         }
         // HOG: мусхаф убирали из-за движения - машина снова стоит MUSHAF_RESUME_MS: вернуть его на экран
         if (mushafResume) {
-            if (!parked(now) && !mushafWhileDriving()) mushafParkedSince = NEVER
+            // карта, раскрытая из полосы: только реальная стоянка (и в режиме пассажира) - в движении экран сам не меняем
+            val stopped = parked(now) || (!mapPeek && mushafWhileDriving())
+            if (!stopped) mushafParkedSince = NEVER
             else if (mushafParkedSince == NEVER) mushafParkedSince = now
-            else if (mapPeek && now - lastUserInputMs < MAP_PEEK_IDLE_MS) Unit   // карту ещё трогают
+            else if (mapPeek && !mapPeekMayReturn(mushafParkedSince, lastUserInputMs, now)) Unit
             else if (now - mushafParkedSince >= MUSHAF_RESUME_MS) {
-                if (mapPeek) log("BRIDGE карта: без касаний ${(now - lastUserInputMs) / 1000} с - возвращаю мусхаф пополам", true)
+                if (mapPeek) log("BRIDGE карта: стоянка ${(now - mushafParkedSince) / 1000} с, без касаний ${(now - lastUserInputMs) / 1000} с - возвращаю мусхаф пополам", true)
                 else log("BRIDGE мусхаф: машина стоит ${(now - mushafParkedSince) / 1000} с - возвращаю на экран", true)
                 val peek = mapPeek
                 mapPeek = false
@@ -3479,8 +3481,17 @@ class AaBridgeCore(
         /** Сколько машина должна простоять, чтобы мусхаф вернулся сам (не мигать в пробке «стоп-поехал»). */
 
         const val MUSHAF_RESUME_MS = 3_000L
-        /** HOG: карта, раскрытая из полосы, держится столько без касаний, потом мусхаф пополам снова. */
+        /** HOG: карта, раскрытая из полосы, держится столько без касаний (на стоянке), потом мусхаф пополам снова. */
         const val MAP_PEEK_IDLE_MS = 15_000L
+        /** HOG: столько машина должна простоять (скорость ~0), чтобы раскрытая карта ушла обратно в полосу. */
+        const val MAP_PEEK_PARK_MS = 5_000L
+
+        /**
+         * HOG: раскрытую касанием карту можно убрать обратно в полосу: машина стоит с [parkedSince] не меньше
+         * [MAP_PEEK_PARK_MS] и водитель не трогал экран [MAP_PEEK_IDLE_MS]. В движении (parkedSince = никогда) - нет.
+         */
+        internal fun mapPeekMayReturn(parkedSince: Long, lastInputMs: Long, now: Long): Boolean =
+            parkedSince != NEVER && now - parkedSince >= MAP_PEEK_PARK_MS && now - lastInputMs >= MAP_PEEK_IDLE_MS
         /** HOG: нижняя панель AA в полосе, dp (стенд: 113 px при 232 dpi, 78 px при 160). */
         const val SPLIT_BAR_DP = 80
         /** Кнопка NAVIGATION Android Auto (KEY_BINDING_REQUEST AA; NAVI ГУ шлёт её же). */

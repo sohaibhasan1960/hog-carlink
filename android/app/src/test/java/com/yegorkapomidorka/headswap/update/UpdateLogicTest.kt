@@ -115,4 +115,12 @@ class UpdateLogicTest {
         assertFalse(UpdateLogic.shouldCheck(true, last, now + UpdateLogic.RETRY_MS - 1))
         assertTrue(UpdateLogic.shouldCheck(true, last, now + UpdateLogic.RETRY_MS))
     }
+
+    @Test
+    fun hogTestBuildIsNotReplacedBySameHogRelease() {
+        // HOG: 4.1.1-hog.55-test1 (vc 134) на руках - опубликованный hog.55 обновлением не предлагается, hog.56 - да
+        assertEquals(55, UpdateLogic.hogBuild("4.1.1-hog.55-test1"))
+        assertFalse(UpdateLogic.isNewer("4.1.1-hog.55", "4.1.1-hog.55-test1"))
+        assertTrue(UpdateLogic.isNewer("4.1.1-hog.56", "4.1.1-hog.55-test1"))
+    }
 }
