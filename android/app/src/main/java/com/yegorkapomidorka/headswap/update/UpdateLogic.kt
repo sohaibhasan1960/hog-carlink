@@ -2,7 +2,8 @@ package com.yegorkapomidorka.headswap.update
 
 /**
  * Чистая логика обновлений без Android: релизы GitHub, сравнение версий, выбор APK, когда проверять.
- * Релиз: тег vX.Y.Z, файл headswap-X.Y.Z.apk; «последний» определяет сам GitHub (не черновик и не пре-релиз).
+ * HOG: релиз - тег vX.Y.Z-hog.N, файл hog-carlink-<версия>.apk в репозитории [REPO]; «последний» определяет сам GitHub
+ * (не черновик и не пре-релиз). ADR 0063 (заменяет 0012).
  */
 object UpdateLogic {
     /** HOG CarLink: свои релизы (тег v2.6.0-hog.N, файл hog-carlink-<версия>.apk), подписанные своим ключом. */
@@ -88,4 +89,26 @@ object UpdateLogic {
     /** Пора ли автопроверке: включена и с прошлой прошло [CHECK_INTERVAL_MS] (часы перевели назад - тоже пора). */
     fun shouldCheck(enabled: Boolean, lastCheckMs: Long, nowMs: Long): Boolean =
         enabled && (nowMs - lastCheckMs >= CHECK_INTERVAL_MS || nowMs < lastCheckMs)
+
+    /**
+     * HOG (ревью 09 R4): установка, пока подключена машина, рвёт связь. Кнопки без диалога (настройки, действие диагноза)
+     * при машине сначала только предупреждают; повторное нажатие в течение [CAR_CONFIRM_MS] ставит. true - можно ставить.
+     */
+    const val CAR_CONFIRM_MS = 15_000L
+
+    fun carGate(carRunning: Boolean, lastWarnMs: Long, nowMs: Long): Boolean =
+        !carRunning || (lastWarnMs > 0 && nowMs >= lastWarnMs && nowMs - lastWarnMs <= CAR_CONFIRM_MS)
+
+    /**
+     * HOG (ревью 09 R12): уведомление «есть обновление» в конце сессии с машиной - один раз на версию и не для версии,
+     * плашку которой закрыли. available - версия новее установленной или null.
+     */
+    fun shouldNotify(available: String?, notified: String, dismissed: String): Boolean =
+        available != null && available != notified && available != dismissed
+
+    /**
+     * HOG (09 R12, независимая проверка 12-12): уведомление реально видно, только если уведомления приложения включены и
+     * канал не выключен. Иначе версию не помечаем «уведомлённой».
+     */
+    fun notificationShown(appEnabled: Boolean, channelEnabled: Boolean): Boolean = appEnabled && channelEnabled
 }

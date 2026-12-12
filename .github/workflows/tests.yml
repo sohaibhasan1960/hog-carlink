@@ -1,5 +1,7 @@
-# HOG CarLink: unit tests and lint on every push and pull request (review 2026-12-03, item 95).
-# Debug only: release needs the signing key and head-unit certificates, which are not in the repository.
+# HOG CarLink: tests on every push and pull request (review 2026-12-03, item 95; review 2026-12-12, part 9 R3 and R7, ADR 0065).
+# Release itself is not built here: it needs the signing key, which is never in the repository or in CI.
+# smokeRelease goes through the same R8 as release, signed with a debug key, on throwaway head-unit certificates.
+# Actions are pinned by full commit SHA; the version is in the comment (update: git ls-remote --tags <repo>).
 name: tests
 
 on:
@@ -12,22 +14,58 @@ permissions:
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests and lint
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      # Log contract (ADR 0016, 0065): a changed log line must still match tools/logdiag_rules.json
+      - name: Log diagnosis rules (logdiag, logdigest)
+        working-directory: .
+        run: python -X utf8 -m unittest tools/test_logdiag.py tools/test_logdigest.py
+      - name: PC head unit offline tests
+        working-directory: pc-headunit
+        run: |
+          python -m pip install -r requirements.txt
+          python -X utf8 tests/test_offline.py
+
+      - name: Unit tests, coverage report (no threshold) and lint
+        run: ./gradlew --no-daemon -Pcoverage testDebugUnitTest createDebugUnitTestCoverageReport lintDebug
+
+      # Throwaway self-signed certificates: syncAaCerts refuses any *release* build without head-unit certs.
+      # They only let the build run; this APK is not uploaded and cannot talk to Android Auto.
+      - name: Throwaway head-unit certificates
+        working-directory: .
+        run: |
+          for p in hur jvc; do
+            mkdir -p "$RUNNER_TEMP/aa/$p"
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=ci-$p" \
+              -keyout "$RUNNER_TEMP/aa/$p/key.pem" -out "$RUNNER_TEMP/aa/$p/cert.pem" 2>/dev/null
+          done
+          echo "HEADSWAP_AA_CERTS=$RUNNER_TEMP/aa" >> "$GITHUB_ENV"
+      - name: R8 output (smokeRelease + verifySmokeReleaseR8)
+        run: ./gradlew --no-daemon assembleSmokeRelease
+
+      - name: Coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage
+          path: android/app/build/reports/coverage/
+          if-no-files-found: ignore
       - name: Test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-reports
           path: android/app/build/reports/

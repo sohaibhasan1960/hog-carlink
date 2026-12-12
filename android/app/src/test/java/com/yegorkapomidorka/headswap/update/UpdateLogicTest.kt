@@ -123,4 +123,35 @@ class UpdateLogicTest {
         assertFalse(UpdateLogic.isNewer("4.1.1-hog.55", "4.1.1-hog.55-test1"))
         assertTrue(UpdateLogic.isNewer("4.1.1-hog.56", "4.1.1-hog.55-test1"))
     }
+
+    // HOG (ревью 09 R4): без машины ставим сразу; с машиной первое нажатие только предупреждает, второе в 15 с ставит
+    @Test
+    fun carGateWarnsFirstThenAllowsSecondPressWithinWindow() {
+        val now = 1_000_000L
+        assertTrue(UpdateLogic.carGate(carRunning = false, lastWarnMs = 0, nowMs = now))
+        assertFalse(UpdateLogic.carGate(carRunning = true, lastWarnMs = 0, nowMs = now))
+        assertTrue(UpdateLogic.carGate(true, now - 5_000, now))
+        assertTrue(UpdateLogic.carGate(true, now - UpdateLogic.CAR_CONFIRM_MS, now))
+        assertFalse(UpdateLogic.carGate(true, now - UpdateLogic.CAR_CONFIRM_MS - 1, now))
+        // часы перевели назад: старое предупреждение не считается согласием
+        assertFalse(UpdateLogic.carGate(true, now + 1_000, now))
+    }
+
+    // HOG (ревью 09 R12): уведомление в конце сессии - один раз на версию, не для закрытой плашки, не без новой версии
+    @Test
+    fun sessionEndNotifiesOncePerVersionAndRespectsDismissed() {
+        assertTrue(UpdateLogic.shouldNotify("4.1.1-hog.57", notified = "", dismissed = ""))
+        assertFalse(UpdateLogic.shouldNotify(null, "", ""))
+        assertFalse(UpdateLogic.shouldNotify("4.1.1-hog.57", notified = "4.1.1-hog.57", dismissed = ""))
+        assertFalse(UpdateLogic.shouldNotify("4.1.1-hog.57", notified = "", dismissed = "4.1.1-hog.57"))
+        assertTrue(UpdateLogic.shouldNotify("4.1.1-hog.58", notified = "4.1.1-hog.57", dismissed = "4.1.1-hog.57"))
+    }
+
+    // HOG (09 R12): уведомления выключены (приложение или канал) - версия не помечается, придёт после разрешения
+    @Test
+    fun versionIsMarkedNotifiedOnlyWhenNotificationIsVisible() {
+        assertTrue(UpdateLogic.notificationShown(appEnabled = true, channelEnabled = true))
+        assertFalse(UpdateLogic.notificationShown(appEnabled = false, channelEnabled = true))
+        assertFalse(UpdateLogic.notificationShown(appEnabled = true, channelEnabled = false))
+    }
 }

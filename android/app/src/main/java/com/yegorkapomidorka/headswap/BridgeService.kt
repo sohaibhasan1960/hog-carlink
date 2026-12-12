@@ -1854,6 +1854,8 @@ class BridgeService : Service() {
         if (sessionMode == BridgeMode.DESKTOP) onDesktopSessionClosing(s)
         session = null
         markCarSeen()
+        // HOG (ревью 09 R12, ADR 0063): конец поездки - проверка обновления и уведомление; ничего не качает и не ставит
+        if (s.everStarted) com.yegorkapomidorka.headswap.update.Updater.onCarSessionEnd(this)
         CarLifeState.wirelessSession = false
         if (wifiBMode && autoStarted && !autoMode && !stopRequested) {
             // машина ушла по Bluetooth, пока шла беспроводная сессия (ГУ держала Wi-Fi): ожидание заново не начинаем

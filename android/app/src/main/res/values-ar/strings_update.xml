@@ -34,4 +34,15 @@
     <string name="upd_err_bad_signature">الملف الذي نُزّل غير موقّع بتوقيع HOG CarLink المثبّت، فلم يُثبَّت</string>
     <string name="upd_err_not_newer">الإصدار على GitHub (%1$s) ليس أحدث من الإصدار المثبّت (%2$s)</string>
     <string name="upd_err_conflict">يتعارض مع التطبيق المثبّت (ربما موقّع بمفتاح مختلف؟)</string>
+
+    <string name="upd_err_network">لا يوجد اتصال بالإنترنت أو لم يردّ الخادم</string>
+    <string name="upd_err_unexpected">خطأ غير متوقع، والتفاصيل في سجل التطبيق</string>
+    <string name="upd_err_http">ردّ الخادم بالرمز %1$d</string>
+    <string name="upd_err_status">رمز أداة التثبيت %1$d</string>
+
+    <!-- HOG (review 09 R4): install button without the dialog while the car is connected; toast fits two lines (Android 12+) -->
+    <string name="upd_car_warn">السيارة متصلة والتحديث يقطع الاتصال. اضغط مجددًا خلال 15 ث للتحديث الآن.</string>
+    <!-- HOG (review 09 R12): notification at the end of a car session, nothing is downloaded -->
+    <string name="upd_notif_title">يتوفر HOG CarLink %1$s</string>
+    <string name="upd_notif_text">افتح التطبيق للتحديث. لا يُنزَّل شيء قبل موافقتك.</string>
 </resources>

@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -64,6 +65,9 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "WIRELESS_BETA", "true")
+            // HOG (ревью 09 R7): отчёт покрытия unit-тестов без порога, только по -Pcoverage (CI): иначе тесты медленнее.
+            // ./gradlew -Pcoverage createDebugUnitTestCoverageReport -> build/reports/coverage/test/debug/
+            enableUnitTestCoverage = project.hasProperty("coverage")
             // HOG: debug (и smoke через initWith) - стандартным debug-ключом, не ключом релиза. Отлаживаемая сборка с
             // ключом релиза ставилась бы поверх установок пользователей (run-as к токенам, экспортированный BridgeService
             // из src/debug, все команды cmd). Ревью 2026-12-03, п.83. Переход debug -> release теперь через удаление.
@@ -80,12 +84,26 @@ android {
             versionNameSuffix = "-smoke"
             matchingFallbacks += listOf("debug")
         }
+        // HOG (ревью 09 R3, ADR 0064): тот же код через R8, что и release, но debug-ключом и с суффиксом .smoke - проверка
+        // ужатого APK на стенде и в CI без ключа релиза. Ключ релиза сюда не попадает: подпись переопределена ниже.
+        create("smokeRelease") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".smoke"
+            versionNameSuffix = "-smoke"
+            matchingFallbacks += listOf("release")
+        }
     }
 
     sourceSets {
         // debug-транспорт для эмулятора ГУ (DebugTransport); манифест свой: exported BridgeService как в debug и без <permission> TEMPLATE_RENDERER
         getByName("smoke") {
             kotlin.srcDir("src/debug/java")
+        }
+        // smokeRelease: debug-транспорт и манифест smoke, как у smoke
+        getByName("smokeRelease") {
+            kotlin.srcDir("src/debug/java")
+            manifest.srcFile("src/smoke/AndroidManifest.xml")
         }
     }
 
@@ -163,9 +181,158 @@ val brandStrings = brandId?.let {
     }
 }
 
+// HOG (ревью 09 R3, ADR 0064): проверка ужатого R8 вывода, без телефона. Источники - файлы R8 варианта: mapping.txt
+// (оставленные классы "a.B -> a.B:") и usage.txt рядом (что выкинуто: строка класса без ":" - класс выкинут целиком; в mapping.txt
+// выкинутые попадают не все, независимая проверка 12-12 это показала). Падает, если
+// (1) класс из пакетов под -keep в proguard-rules.pro (keptPrefixes) переименован или выкинут целиком - правила сузили по ошибке;
+// (2) нет класса, который код называет строкой "com.yegorkapomidorka.headswap....", или библиотечного из requiredClasses.
+// Не видит имён, собранных из частей, и отражения в библиотеках вне списка: это ловит только запуск APK (RUNBOOK).
+abstract class VerifyR8Output : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mapping: RegularFileProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Input
+    abstract val keptPrefixes: ListProperty<String>
+
+    @get:Input
+    abstract val requiredClasses: ListProperty<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val kept = HashSet<String>()
+        val broken = ArrayList<String>()
+        val prefixes = keptPrefixes.get()
+        mapping.get().asFile.forEachLine { l ->
+            if (l.isEmpty() || l[0] == ' ' || l[0] == '#' || !l.endsWith(":")) return@forEachLine
+            val i = l.indexOf(" -> ")
+            if (i < 0) return@forEachLine
+            val from = l.substring(0, i)
+            val to = l.substring(i + 4, l.length - 1)
+            if (from == to) kept += from
+            else if (prefixes.any { from.startsWith(it) }) broken += "$from -> $to"
+        }
+        // своё имя класса строкой: последний сегмент с заглавной и хотя бы одной строчной (ACTION "...STOP" - не класс)
+        val byName = Regex("\"(com\\.yegorkapomidorka\\.headswap(?:\\.[a-z0-9_]+)*\\.[A-Z][A-Za-z0-9_$]*[a-z][A-Za-z0-9_$]*)\"")
+        val required = sortedSetOf<String>()
+        required += requiredClasses.get()
+        sources.asFileTree.matching { include("**/*.kt", "**/*.java") }.forEach { f ->
+            byName.findAll(f.readText()).forEach { required += it.groupValues[1] }
+        }
+        // usage.txt: "a.B" - класс выкинут целиком; "a.B:" и члены с отступом - выкинуты только члены (класс остался)
+        val usage = File(mapping.get().asFile.parentFile, "usage.txt")
+        if (!usage.isFile) throw GradleException("R8 output check (ADR 0064): no usage.txt next to ${mapping.get().asFile}")
+        val removed = HashSet<String>()
+        usage.forEachLine { l ->
+            if (l.isEmpty() || l[0] == ' ' || l[0] == '#' || l.endsWith(":")) return@forEachLine
+            removed += l.trim()
+            if (prefixes.any { l.startsWith(it) }) broken += "$l -> removed (usage.txt)"
+        }
+        val missing = required.filter { it !in kept || it in removed }
+        report.get().asFile.writeText(
+            "classes kept unrenamed: ${kept.size}\nrequired by name: ${required.size}\n" +
+                required.joinToString("\n") { (if (it in kept) "ok   " else "MISS ") + it } +
+                "\nkept packages renamed or removed: ${broken.size}\n" + broken.take(50).joinToString("\n") + "\n",
+        )
+        if (broken.isNotEmpty() || missing.isNotEmpty()) {
+            throw GradleException(
+                "R8 output check failed (ADR 0064): kept packages renamed/removed ${broken.size} ${broken.take(3)}, " +
+                    "missing by-name classes ${missing.take(10)}. Report: ${report.get().asFile}",
+            )
+        }
+        logger.lifecycle("verifyR8: ${kept.size} classes kept, ${required.size} by-name classes present, keep rules hold")
+    }
+}
+
+// HOG (ревью 09 R3): APK, mapping.txt и SHA256SUMS.txt одной папкой на версию: build/outputs/hog-release/<вариант>/<версия>/.
+// Без mapping.txt номера строк в трассах этой версии потом не восстановить; папку целиком - на Drive (docs/RUNBOOK.md).
+abstract class ArchiveReleaseOutputs : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val apkDir: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mapping: RegularFileProperty
+
+    @get:Input
+    abstract val version: Property<String>
+
+    @get:OutputDirectory
+    abstract val outDir: DirectoryProperty
+
+    @TaskAction
+    fun archive() {
+        val dir = outDir.get().asFile.resolve(version.get())
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val sums = StringBuilder()
+        apkDir.get().asFile.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().sortedBy { it.name }.forEach { apk ->
+            apk.copyTo(File(dir, apk.name), overwrite = true)
+            val md = MessageDigest.getInstance("SHA-256")
+            apk.inputStream().use { inp ->
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = inp.read(buf)
+                    if (n < 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            sums.append(md.digest().joinToString("") { "%02x".format(it) }).append("  ").append(apk.name).append('\n')
+        }
+        mapping.get().asFile.copyTo(File(dir, "mapping.txt"), overwrite = true)
+        File(dir, "SHA256SUMS.txt").writeText(sums.toString())
+        logger.lifecycle("archive: $dir")
+    }
+}
+
+// Пакеты под -keep в proguard-rules.pro (держать в паре с файлом) и библиотечные классы, которые ищут по имени.
+val r8KeptPrefixes = listOf(
+    "com.yegorkapomidorka.headswap.",
+    "androidx.car.app.",
+    "org.bouncycastle.jcajce.provider.",
+    "org.bouncycastle.jce.provider.",
+    "org.bouncycastle.pqc.jcajce.provider.",
+    "com.flyfishxu.kadb.",
+)
+val r8RequiredLibraryClasses = listOf(
+    "org.bouncycastle.jce.provider.BouncyCastleProvider",
+    "com.flyfishxu.kadb.Kadb",
+    "androidx.car.app.CarAppService",
+)
+
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(copyLogdiagRules, CopyLogdiagRules::outDir)
+        // HOG (ADR 0064): ужатые варианты - проверка R8 перед assemble и архив APK + mapping.txt после
+        if (variant.buildType == "release" || variant.buildType == "smokeRelease") {
+            val cap = variant.name.replaceFirstChar { it.uppercase() }
+            val mappingFile = variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.OBFUSCATION_MAPPING_FILE)
+            val verify = tasks.register<VerifyR8Output>("verify${cap}R8") {
+                mapping.set(mappingFile)
+                sources.from(layout.projectDirectory.dir("src/main/java"))
+                keptPrefixes.set(r8KeptPrefixes)
+                requiredClasses.set(r8RequiredLibraryClasses)
+                report.set(layout.buildDirectory.file("reports/r8/${variant.name}.txt"))
+            }
+            val archive = tasks.register<ArchiveReleaseOutputs>("archive${cap}Outputs") {
+                apkDir.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.APK))
+                mapping.set(mappingFile)
+                version.set(variant.outputs.first().versionName.map { it ?: "unknown" })
+                outDir.set(layout.buildDirectory.dir("outputs/hog-release/${variant.name}"))
+            }
+            tasks.matching { it.name == "assemble$cap" }.configureEach {
+                dependsOn(verify)
+                finalizedBy(archive)
+            }
+        }
         if (brandStrings != null) {
             variant.sources.res?.addGeneratedSourceDirectory(brandStrings, BrandStrings::outDir)
             variant.sources.res?.addStaticSourceDirectory(brandDir!!.resolve("res").path)

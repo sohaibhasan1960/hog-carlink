@@ -44,6 +44,11 @@ Changes against upstream tag `v2.6.0` (see `git log v2.6.0..`):
 - 4.0.0-hog.29: self-diagnosis in Arabic. tools/logdiag_rules.json gets title_ar/what_ar/advice_ar/ask_ar/text_ar for all 39 rules; LogDiag picks ar -> en -> ru (Arabic phone language), the "update to X" step is Arabic too. "Headswap" replaced by "HOG CarLink" in the rule texts (ru/en); build_without_certs points to the HOG CarLink release instead of the upstream site.
 - 4.0.0-hog.28: owner requests from the support inbox (2026-11-06). Support form remembers name and phone from the last sent request (Google name as fallback). Logo: launcher background and the home header chip grey (#4B5258 / #5A6168 dark) with white letters, gold bar kept. Problem report header in Arabic; user-visible "Headswap" replaced by "HOG CarLink" in all strings except the GPL attribution ("based on Headswap (GPL-3.0)"), desktop name, onboarding mode card, launcher about line, updater User-Agent, hogcarlink-*.log in the clear dialog
 
+- Later versions (up to 4.1.1-hog.56 and on): this list is not continued here. What changed in each release is in the
+  release notes at https://github.com/sohaibhasan1960/hog-carlink/releases and in `git log`; decisions are in `docs/adr/`
+  (HOG records from 0039).
+
 Build: `cd android && ./gradlew assembleRelease`. Needs JDK 17+, Android SDK platform 37,
 `~/.android-keys/carlink-release.properties`, and the AA head unit certs in
 `android/app/src/main/assets/aa/{hur,jvc}/` (not in git; taken from the official Headswap 2.6.0 APK).
+Release steps, R8 check, mapping.txt and what to do with a bad release: `docs/RUNBOOK.md`.

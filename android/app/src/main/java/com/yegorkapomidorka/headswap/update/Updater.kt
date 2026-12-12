@@ -2,12 +2,17 @@ package com.yegorkapomidorka.headswap.update
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageInstaller
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -21,6 +26,7 @@ import android.widget.Toast
 import com.yegorkapomidorka.headswap.AppLocale
 import com.yegorkapomidorka.headswap.AppLog
 import com.yegorkapomidorka.headswap.CarLifeState
+import com.yegorkapomidorka.headswap.MainActivity
 import com.yegorkapomidorka.headswap.R
 import com.yegorkapomidorka.headswap.ui.UiText
 import com.yegorkapomidorka.headswap.ui.dp
@@ -49,6 +55,11 @@ class UpdatePrefs(ctx: Context) {
     var dismissed: String
         get() = sp.getString("dismissed", "") ?: ""
         set(v) = sp.edit().putString("dismissed", v).apply()
+
+    /** HOG (09 R12): версия, о которой уже было уведомление в конце сессии: второй раз не уведомляем. */
+    var notified: String
+        get() = sp.getString("notified", "") ?: ""
+        set(v) = sp.edit().putString("notified", v).apply()
 
     fun save(r: UpdateLogic.Release) = sp.edit()
         .putString("version", r.version).putString("tag", r.tag).putString("url", r.apkUrl).putLong("size", r.size)
@@ -94,6 +105,10 @@ object Updater {
     private var installed: String? = null
     private var cleaned = false
 
+    /** HOG (09 R4): когда последний раз предупредили «машина подключена» вместо установки; 0 - не предупреждали. */
+    @Volatile
+    private var carWarnAt = 0L
+
     /** Ошибка с текстом для пользователя; message - для лога. */
     private class Fail(val text: UiText, message: String) : Exception(message)
 
@@ -132,6 +147,75 @@ object Updater {
         val p = UpdatePrefs(ctx)
         if (UpdateLogic.shouldCheck(p.enabled, p.lastCheck, System.currentTimeMillis())) check(ctx, manual = false)
     }
+
+    /**
+     * HOG (ревью 09 R12): конец сессии с машиной. Кто ездит с автозапуском и не открывает приложение, иначе не узнает
+     * о версии с исправлением. Проверяем на тех же условиях, что при открытии (включено, раз в 6 часов) и только при
+     * интернете в сети; нашлась новее - уведомление «есть обновление». Ничего не скачиваем и не ставим: по нажатию
+     * открывается приложение, дальше обычная плашка и диалог. ADR 0063. Вызов - из BridgeService в конце сессии.
+     */
+    fun onCarSessionEnd(ctx: Context) {
+        if (!UpdateLogic.ENABLED) return
+        val app = ctx.applicationContext
+        val p = UpdatePrefs(app)
+        if (!p.enabled) return
+        if (UpdateLogic.shouldCheck(true, p.lastCheck, System.currentTimeMillis()) && hasInternet(app)) {
+            AppLog.i("обновления: проверка в конце сессии с машиной")
+            check(app, manual = false) { notifyIfNew(app) }
+        } else {
+            notifyIfNew(app)
+        }
+    }
+
+    /** Уведомить о версии новее установленной, если о ней ещё не уведомляли и её плашку не закрывали. */
+    private fun notifyIfNew(app: Context) {
+        val p = UpdatePrefs(app)
+        val rel = available(app)
+        if (!UpdateLogic.shouldNotify(rel?.version, p.notified, p.dismissed)) return
+        rel ?: return
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val l = AppLocale.wrap(app)
+        nm.createNotificationChannel(NotificationChannel(NOTIF_CHANNEL, l.getString(R.string.upd_title), NotificationManager.IMPORTANCE_DEFAULT))
+        // Android 13+ без POST_NOTIFICATIONS или с выключенным каналом notify() молча ничего не показывает (исключения нет):
+        // такую версию не помечаем, иначе после разрешения уведомлений о ней не узнают никогда (независимая проверка 12-12)
+        val channelImportance = nm.getNotificationChannel(NOTIF_CHANNEL)?.importance ?: NotificationManager.IMPORTANCE_NONE
+        if (!UpdateLogic.notificationShown(nm.areNotificationsEnabled(), channelImportance != NotificationManager.IMPORTANCE_NONE)) {
+            AppLog.i("обновления: уведомления выключены, о ${rel.version} не уведомляю")
+            return
+        }
+        val open = PendingIntent.getActivity(
+            app, NOTIF_ID, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = Notification.Builder(app, NOTIF_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_headswap)
+            .setContentTitle(l.getString(R.string.upd_notif_title, rel.version))
+            .setContentText(l.getString(R.string.upd_notif_text))
+            .setStyle(Notification.BigTextStyle().bigText(l.getString(R.string.upd_notif_text)))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        try {
+            nm.notify(NOTIF_ID, n)
+            p.notified = rel.version
+            AppLog.i("обновления: уведомление о ${rel.version}")
+        } catch (_: SecurityException) {
+            // старые прошивки бросают при запрете: тоже не помечаем, плашка на главном всё равно покажет
+        }
+    }
+
+    /** Есть сеть с проверенным интернетом (сеть машины без интернета не считается). */
+    private fun hasInternet(ctx: Context): Boolean = try {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (_: Exception) {
+        false
+    }
+
+    private const val NOTIF_CHANNEL = "update"
+    private const val NOTIF_ID = 0x75D
 
     /**
      * Запросить последний релиз в фоне. manual: ошибку и «последняя версия» показать тостом.
@@ -198,6 +282,19 @@ object Updater {
             return
         }
         if (!confirm) {
+            // HOG (09 R4): без диалога и при подключённой машине - сначала короткое предупреждение тостом (диалог не
+            // годится: при крупном шрифте его кнопки не видны); ставим только по второму нажатию в течение 15 с
+            val now = System.currentTimeMillis()
+            if (!UpdateLogic.carGate(CarLifeState.running, carWarnAt, now)) {
+                carWarnAt = now
+                AppLog.i("обновление: машина подключена, предупредил и не ставлю ${rel.version}")
+                // тост на Android 12+ режется до двух строк: та же строка остаётся в карточке «Обновления» настроек
+                val warn = UiText.res(R.string.upd_car_warn)
+                error = warn
+                toast(act.applicationContext, warn)
+                return
+            }
+            carWarnAt = 0L
             download(act.applicationContext, rel)
             return
         }
@@ -284,7 +381,7 @@ object Updater {
                 AppLog.i("обновление: жду подтверждения установки")
                 step = Step.IDLE
                 if (confirm == null) {
-                    fail(ctx, UiText.res(R.string.upd_err_install, UiText.raw(message ?: "no confirm intent")), "обновление: нет intent подтверждения", null)
+                    fail(ctx, UiText.res(R.string.upd_err_install, UiText.res(R.string.upd_err_status, status)), "обновление: нет intent подтверждения ($message)", null)
                     return
                 }
                 try {
@@ -302,7 +399,7 @@ object Updater {
                 step = Step.IDLE
             }
             else -> {
-                val why = if (status == PackageInstaller.STATUS_FAILURE_CONFLICT) UiText.res(R.string.upd_err_conflict) else UiText.raw(message ?: "status $status")
+                val why = if (status == PackageInstaller.STATUS_FAILURE_CONFLICT) UiText.res(R.string.upd_err_conflict) else UiText.res(R.string.upd_err_status, status)
                 fail(ctx, UiText.res(R.string.upd_err_install, why), "обновление: установка не удалась, статус $status: $message", null)
             }
         }
@@ -315,7 +412,12 @@ object Updater {
         toast(ctx.applicationContext, text)
     }
 
-    private fun reason(e: Exception): UiText = (e as? Fail)?.text ?: UiText.raw(e.message ?: e.javaClass.simpleName)
+    /**
+     * Причина для тоста и экрана. HOG (ревью 08 R2 в): текст исключения («IOException: …») пользователю не показываем,
+     * только строку из ресурсов; сырой текст остаётся в логе (AppLog.e с исключением, ADR 0016).
+     */
+    private fun reason(e: Exception): UiText = (e as? Fail)?.text
+        ?: UiText.res(if (e is java.io.IOException) R.string.upd_err_network else R.string.upd_err_unexpected)
 
     private fun toast(app: Context, text: UiText) {
         main.post { Toast.makeText(app, text.get(AppLocale.wrap(app)), Toast.LENGTH_LONG).show() }
@@ -343,7 +445,7 @@ object Updater {
         return fetchFromPage(app)
     }
 
-    /** Без API: github.com/.../releases/latest отвечает редиректом на страницу тега; APK по имени headswap-<версия>.apk. */
+    /** Без API: github.com/.../releases/latest отвечает редиректом на страницу тега; APK по имени hog-carlink-<версия>.apk. */
     private fun fetchFromPage(app: Context): UpdateLogic.Release {
         val c = open(UpdateLogic.PAGE_LATEST, app)
         c.instanceFollowRedirects = false
@@ -351,7 +453,7 @@ object Updater {
             val code = c.responseCode
             val tag = UpdateLogic.tagFromLocation(c.getHeaderField("Location"))
                 ?: throw Fail(
-                    if (code == 404 || code in 300..399) UiText.res(R.string.upd_err_no_release) else UiText.raw("HTTP $code"),
+                    if (code == 404 || code in 300..399) UiText.res(R.string.upd_err_no_release) else UiText.res(R.string.upd_err_http, code),
                     "страница релиза: HTTP $code без тега",
                 )
             val ver = UpdateLogic.versionFromTag(tag)
@@ -389,7 +491,7 @@ object Updater {
         val c = open(rel.apkUrl, app)
         try {
             val code = c.responseCode
-            if (code != 200) throw Fail(UiText.raw("HTTP $code"), "APK: HTTP $code")
+            if (code != 200) throw Fail(UiText.res(R.string.upd_err_http, code), "APK: HTTP $code")
             val total = if (rel.size > 0) rel.size else c.contentLengthLong
             val md = MessageDigest.getInstance("SHA-256")
             var done = 0L

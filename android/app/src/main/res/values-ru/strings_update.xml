@@ -34,4 +34,15 @@
     <string name="upd_err_bad_signature">скачанный файл подписан не так, как установленный HOG CarLink, поэтому не установлен</string>
     <string name="upd_err_not_newer">версия на GitHub (%1$s) не новее установленной (%2$s)</string>
     <string name="upd_err_conflict">конфликт с установленным приложением (подписано другим ключом?)</string>
+
+    <string name="upd_err_network">нет интернета или сервер не ответил</string>
+    <string name="upd_err_unexpected">непредвиденная ошибка, подробности в логе приложения</string>
+    <string name="upd_err_http">сервер ответил кодом %1$d</string>
+    <string name="upd_err_status">код установщика %1$d</string>
+
+    <!-- HOG (review 09 R4): install button without the dialog while the car is connected; toast fits two lines (Android 12+) -->
+    <string name="upd_car_warn">Машина подключена: обновление оборвёт связь. Нажмите ещё раз в течение 15 с.</string>
+    <!-- HOG (review 09 R12): notification at the end of a car session, nothing is downloaded -->
+    <string name="upd_notif_title">Доступен HOG CarLink %1$s</string>
+    <string name="upd_notif_text">Откройте приложение, чтобы обновить. Без вашего подтверждения ничего не скачивается.</string>
 </resources>

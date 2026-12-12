@@ -26,14 +26,18 @@
 ## Стек и сборка
 
 - Один gradle-модуль `:app` (`android/`), minSdk 29, target 37, JDK 17.
-- **Без AndroidX и Compose.** `MainActivity : android.app.Activity`, экраны строятся кодом (`ui/Kit.kt`, `ui/Screen.kt`).
-  Строки: `res/values` (en) и `res/values-ru`, обе правятся вместе.
-- Варианты: `debug`, `release`, `smoke` (buildType: debug с суффиксом `.smoke`, ставится рядом с release).
-  Flavors нет. `-Pwlbeta=false` выключает воздух.
+- `MainActivity : android.app.Activity`, экраны телефона строятся кодом (`ui/Kit.kt`, `ui/Screen.kt`). AndroidX в зависимостях
+  есть: Compose (лаунчер рабочего стола `launcher/`), media3 (аудиокнига, кэш хифза), credentials (вход Google), car.app (`carapp/`).
+  Строки: `res/values` (en), `res/values-ru` и `res/values-ar`, правятся вместе.
+- Варианты: `debug`, `release`, `smoke` (buildType: debug с суффиксом `.smoke`, ставится рядом с release), `smokeRelease`
+  (release через R8, но debug-ключом и с тем же суффиксом `.smoke`; ADR 0064). Flavors нет. `-Pwlbeta=false` выключает воздух.
 - Сертификаты AA (`assets/aa/{hur,jvc}`) в git нет. Задача `syncAaCerts` берёт их из основного checkout, release без них падает.
-  Подпись release — `~/.android-keys/headswap-release.properties`.
+  Подпись release — `~/.android-keys/carlink-release.properties` (вне репо). R8 без переименования (`proguard-rules.pro`),
+  проверка ужатого вывода `verify<Вариант>R8`, `mapping.txt` рядом с APK в `build/outputs/hog-release/` (ADR 0064).
+  Выпуск и «плохой релиз» — `docs/RUNBOOK.md`.
 - Тесты: `cd android; ./gradlew testDebugUnitTest` (JUnit4, `android/app/src/test/...`). Python: `pc-headunit/tests/`,
-  `python -X utf8 -m unittest tools/test_logdiag.py`.
+  `python -X utf8 -m unittest tools/test_logdiag.py tools/test_logdigest.py`. CI (`.github/workflows/tests.yml`) гоняет всё это,
+  lint и сборку `smokeRelease` (ADR 0065).
 
 ## Пакеты
 
@@ -45,7 +49,12 @@
 | `$P/ui/` | Экраны (`HomeScreen`, `OnboardingScreen`, `SettingsScreen`, `DevScreen`, `DiagScreen`, `CarChooser`), чистая логика (`HeadswapState`/`HomeLogic`, `Readiness`), `LogShare` (zip логов). Онбординг: путь = режим × способ подключения (`ConnKind` в `SetupPrefs`, prefs `hog_setup`) × API (шаг `LOCAL_NET` с 37) × режим установки (`WAKE`), на пути AA последний шаг `TRY` (`AaServerCheck`) — `OnboardingPath`, ADR 0045/0047. `BackgroundCheck` (в `Readiness.kt`) — готовность фона на каждом появлении машины. |
 | `$P/carapp/` | Свой хост Car App Library для навигатора рабочего стола (ADR 0021). `CarAppCatalog` (поиск по CarAppService + NAVIGATION), `CarAppSession` (одна сессия: bind → handshake → create/start/resume, поверхность, области, Trip → `aa/DesktopNavHints`), `CarAppHost` (фасад для лаунчера), `CarUiMapper` + `CarUi` (шаблоны → модель для Compose), `CarAppLogic` (чистая: области, dpi, вердикты). Шаблоны рисует `launcher/NavHostUi.kt`. |
 | `$P/diag/` | `LogDiag` — Kotlin-порт `tools/logdiag.py`, те же правила. |
-| `$P/update/` | `UpdateLogic` (GitHub releases/latest, чистая), `Updater` (скачать, SHA-256, PackageInstaller). ADR 0012. |
+| `$P/update/` | `UpdateLogic` (GitHub releases/latest своего репо, чистая), `Updater` (скачать, SHA-256, подпись, PackageInstaller; предупреждение при машине; уведомление в конце сессии). ADR 0063 (заменяет 0012). |
+| `$P/dex/` | Режим рабочего стола (Headswap Desktop) и его доступы: активация с ПК/телефона (`PhoneActivation*`, `PhoneAdb`), процессы через `app_process` по имени класса (`VdmHostMain` — shell-хост VirtualDevice на Android 17, ADR 0033), звук и видео рабочего стола (`DesktopAudio*`, `DesktopVideoDelivery`), клавиши и шайба (`DesktopKeys`), помощник (`PhoneAssistant`). |
+| `$P/launcher/` | Лаунчер рабочего стола на Compose (`LauncherActivity` на дисплее ГУ): плитки и «Слои» (`HomeTilesLogic`, ADR 0027, 0030), окна приложений (`EmbedHost`/`EmbedUi`), шайба (`LauncherKnob`, ADR 0024), цвета (ADR 0036), уведомления, музыка, телефон, Алиса (ADR 0034). |
+| `$P/notify/` | `HeadswapNotificationListener` — уведомления телефона для экрана ГУ; в лог только пакет и количество. |
+| `$P/embed/` | Границы встроенных окон рабочего стола: `EmbeddedSessionRegistry` (сессии и аренды дисплеев), `EmbeddedGatewayPolicy` (проверка аргументов). |
+| `$P/apps/` | HOG: установка приложений каталога «для магнитолы» из их релизов GitHub (`CarApps`, `CarAppInstaller`): SHA-256, пакет и сертификат автора до установки. |
 | `src/debug`, `src/release` | `DebugTransport.kt`: в debug — TCP к эмулятору ГУ, в release — заглушка. |
 | `pc-headunit/` | Python. `hu.py` — AA-ГУ для ПК (эталоны `golden.txt` для тестов). `carlife_hu.py` — эмулятор ГУ CarLife для проверки моста. |
 | `tools/` | `logdiag.py` + `logdiag_rules.json` (причина обрыва по логу), `logdigest.py` (сводка лога). |
@@ -192,7 +201,8 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 
 ## Логи
 
-- `AppLog`: logcat `Headswap` + файл `headswap-<дата>.log` в external files. `AppLog.msg` пишет `RX|TX <КАНАЛ> 0x… ИМЯ len=…`.
+- `AppLog`: logcat `Headswap` (в release только пометки об ошибках) + файл `hogcarlink-<дата>.log` в external files
+  (`AppLog.LOG_PREFIX`; старые `headswap-` `LogShare` тоже подбирает). Пределы: 5 МиБ файл, 40 МиБ всего, 15 файлов, 3 дня (ADR 0065). `AppLog.msg` пишет `RX|TX <КАНАЛ> 0x… ИМЯ len=…`.
   `WLog`: строки `WL <фаза> <событие> k=v`. Нагрев: `WL video thermal` раз в минуту (батарея, статус, ступень и причина,
   Wi-Fi `wifiBand/wifiMhz/rssi` без имени сети, память `pssMb/availMb/lowMem/trim`), эпизоды `WL trip throttle` (ADR 0040, 0055).
   Приём от ГУ: `WL link rx-silence state=on|off` (пауза ≥ 20 с, только запись), `WL link rx-gap maxMs=` в конце сессии. `CrashLog`: краши и причины прошлых смертей процесса (`low_memory`).

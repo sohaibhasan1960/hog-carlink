@@ -76,7 +76,7 @@ cd android
 ./gradlew assembleDebug
 ```
 
-Release-подпись читается из `~/.android-keys/headswap-release.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Без этого файла собирается только debug.
+Release-подпись читается из `~/.android-keys/carlink-release.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Без этого файла собирается только debug.
 
 ### Сертификат head unit
 

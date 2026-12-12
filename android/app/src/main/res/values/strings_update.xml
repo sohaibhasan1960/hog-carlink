@@ -34,4 +34,15 @@
     <string name="upd_err_bad_signature">the downloaded file is not signed like the installed HOG CarLink, so it was not installed</string>
     <string name="upd_err_not_newer">version on GitHub (%1$s) is not newer than the installed one (%2$s)</string>
     <string name="upd_err_conflict">it conflicts with the installed app (signed with a different key?)</string>
+
+    <string name="upd_err_network">no internet connection or the server did not answer</string>
+    <string name="upd_err_unexpected">unexpected error, details are in the app log</string>
+    <string name="upd_err_http">the server answered with code %1$d</string>
+    <string name="upd_err_status">installer code %1$d</string>
+
+    <!-- HOG (review 09 R4): install button without the dialog while the car is connected; toast fits two lines (Android 12+) -->
+    <string name="upd_car_warn">Car connected: updating drops the link. Press again within 15 s to update now.</string>
+    <!-- HOG (review 09 R12): notification at the end of a car session, nothing is downloaded -->
+    <string name="upd_notif_title">HOG CarLink %1$s is available</string>
+    <string name="upd_notif_text">Open the app to update. Nothing is downloaded until you confirm.</string>
 </resources>
