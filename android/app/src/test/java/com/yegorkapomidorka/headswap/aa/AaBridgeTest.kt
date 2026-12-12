@@ -171,6 +171,23 @@ class AaBridgeCoreTest {
     }
 
     @Test
+    fun passengerModeNeverHidesMapFullScreenInPassthrough() {
+        // обзор 06 R13: проброс (пополам нельзя) + «мусхаф и при движении» - на ходу мусхаф не закрывает карту AA
+        core.mushafScene = { _, _, _ -> }
+        core.mushafWhileDriving = { true }
+        core.onCarlifeStart()
+        assertEquals("nospeed", core.enterMushaf())
+        core.onPhoneSpeed(40f)
+        assertEquals("moving", core.enterMushaf())
+        assertFalse(core.mushafOn)
+        core.onPhoneSpeed(0f)
+        assertNull(core.enterMushaf())                             // стоянка - можно на весь экран
+        core.onPhoneSpeed(30f)                                     // поехали - мусхаф убран, карта вернулась
+        assertFalse(core.mushafOn)
+        assertNull(link.scene)
+    }
+
+    @Test
     fun mushafLeavesWhenSpeedGoesStale() {
         core.mushafScene = { _, _, _ -> }
         core.onCarlifeStart()

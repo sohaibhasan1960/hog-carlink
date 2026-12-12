@@ -1952,7 +1952,10 @@ class AaBridgeCore(
     private fun updateGps(now: Long) {
         val pending = mushafPendingSince != NEVER && now - mushafPendingSince < MUSHAF_PENDING_MS
         if (!pending) mushafPendingSince = NEVER
-        val need = !mushafWhileDriving() && (mushafOn || mushafResume || pending)
+        // GPS не нужен только мусхафу пополам в режиме пассажира (карта видна, ждать стоянку незачем); раскрытой
+        // карте (mapPeek) он нужен - вернуть полосу можно только после реальной стоянки
+        val split = if (mushafOn) mushafSplit else canSplitNow()
+        val need = (mushafOn || mushafResume || pending) && !(drivingOk(split) && !mapPeek)
         if (need == gpsOn) return
         gpsOn = need
         log("BRIDGE GPS телефона ${if (need) "включён (мусхаф)" else "выключен (не нужен)"}", true)
@@ -1994,7 +1997,7 @@ class AaBridgeCore(
         carSpeedAt = clockMs()
         if (prev < 0) log("BRIDGE скорость от ГУ: $kmh км/ч (первое значение)", true)
         else if ((prev == 0) != (kmh == 0)) log("BRIDGE скорость от ГУ: $kmh км/ч", true)
-        if (mushafOn && kmh > 0 && !mushafWhileDriving()) synchronized(this) { exitMushaf("машина поехала: $kmh км/ч", resume = true) }
+        if (mushafOn && kmh > 0 && !drivingOk(mushafSplit)) synchronized(this) { exitMushaf("машина поехала: $kmh км/ч", resume = true) }
     }
 
     /** Скорость по GPS телефона ([PhoneSpeed]), км/ч; -1 - нет. Запасной источник, когда ГУ скорость не шлёт. */
@@ -2005,7 +2008,7 @@ class AaBridgeCore(
     fun onPhoneSpeed(kmh: Float) {
         phoneSpeedKmh = kmh
         phoneSpeedAt = clockMs()
-        if (mushafOn && !mushafWhileDriving() && !carFresh(phoneSpeedAt) && kmh >= PHONE_MOVE_KMH) synchronized(this) {
+        if (mushafOn && !drivingOk(mushafSplit) && !carFresh(phoneSpeedAt) && kmh >= PHONE_MOVE_KMH) synchronized(this) {
             exitMushaf("машина поехала (GPS телефона ${"%.0f".format(kmh)} км/ч)", resume = true)
         }
     }
@@ -2023,17 +2026,26 @@ class AaBridgeCore(
         else -> false
     }
 
+    /** Мусхаф сейчас можно показать пополам с AA (перекодирование, GL-реле, разрешено владельцем). */
+    private fun canSplitNow() = transcoder != null && !desktopSurfaceEnabled && mushafFrame != null && mushafSplitAllowed()
+
+    /**
+     * HOG: режим пассажира (мусхаф и при движении) - только пополам, когда карта AA видна рядом. На весь экран
+     * (проброс, ADR 0018) мусхаф закрыл бы навигатор на ходу - там всегда нужна стоянка (обзор 2026-12-12, 06 R13).
+     */
+    private fun drivingOk(split: Boolean) = split && mushafWhileDriving()
+
     /** Показать мусхаф на экране машины. null - показан, иначе причина отказа: carlife / transcode / nospeed / moving. */
     @Synchronized
     fun enterMushaf(openNav: Boolean = true): String? {
         if (mushafOn) return null
         val scene = mushafScene
         // HOG: при перекодировании - пополам с AA (карта сбоку), а не отказ
-        val split = transcoder != null && !desktopSurfaceEnabled && mushafFrame != null && mushafSplitAllowed()
+        val split = canSplitNow()
         val why = when {
             !carlifeStarted || scene == null -> "carlife"
             !split && (transcoder != null || transcodeEnabled || desktopSurfaceEnabled) -> "transcode"
-            mushafWhileDriving() -> null       // владелец разрешил и в движении (пассажир)
+            drivingOk(split) -> null           // владелец разрешил и в движении (пассажир), карта видна рядом
             !carFresh(clockMs()) && !phoneFresh(clockMs()) -> "nospeed"
             !parked() -> "moving"
             else -> null
@@ -2565,7 +2577,7 @@ class AaBridgeCore(
         updateGps(now)
         if (mushafOn) {
             val wasSplit = mushafSplit
-            if (!mushafWhileDriving() && !parked(now)) exitMushaf("не стоянка: ГУ $carSpeedKmh, GPS $phoneSpeedKmh км/ч", resume = true)
+            if (!drivingOk(mushafSplit) && !parked(now)) exitMushaf("не стоянка: ГУ $carSpeedKmh, GPS $phoneSpeedKmh км/ч", resume = true)
             // пополам кадры AA идут: ключевой кадр при потере просим как обычно
             if (!wasSplit) {
                 waitSince = 0L
@@ -2575,7 +2587,7 @@ class AaBridgeCore(
         // HOG: мусхаф убирали из-за движения - машина снова стоит MUSHAF_RESUME_MS: вернуть его на экран
         if (mushafResume) {
             // карта, раскрытая из полосы: только реальная стоянка (и в режиме пассажира) - в движении экран сам не меняем
-            val stopped = parked(now) || (!mapPeek && mushafWhileDriving())
+            val stopped = parked(now) || (!mapPeek && drivingOk(canSplitNow()))
             if (!stopped) mushafParkedSince = NEVER
             else if (mushafParkedSince == NEVER) mushafParkedSince = now
             else if (mapPeek && !mapPeekMayReturn(mushafParkedSince, lastUserInputMs, now)) Unit
