@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.edit
 import com.yegorkapomidorka.headswap.AppLog
 import com.yegorkapomidorka.headswap.MainActivity
 import com.yegorkapomidorka.headswap.R
@@ -38,7 +39,7 @@ class ObdScreen(host: MainActivity) : Screen(host) {
         val c = ctx
         link.log = { line -> main.post { addLog(line) } }
         val body = c.vbox(12).apply { pad(c, 16, 4, 16, 24) }
-        body.addView(c.text(c.getString(R.string.obd_lead), 14f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(20) })
+        body.addView(c.text(c.getString(R.string.obd_lead), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
         status = c.text(c.getString(R.string.obd_not_connected), 16f, 600, c.clr(R.color.acc))
         body.addView(status)
 
@@ -50,7 +51,7 @@ class ObdScreen(host: MainActivity) : Screen(host) {
         })
 
         body.addView(c.sectionTitle(c.getString(R.string.obd_live)))
-        values = c.text("—", 17f, 500).apply { lineHeight = c.dp(28) }
+        values = c.text("—", 17f, 500).apply { lineHeightSp(28) }
         body.addView(c.card().apply { pad(c, 16, 14, 16, 14); addView(values, lp(MATCH, WRAP)) }, lp(MATCH, WRAP))
 
         val row = c.hbox(8)
@@ -63,22 +64,41 @@ class ObdScreen(host: MainActivity) : Screen(host) {
         body.addView(c.sectionTitle(c.getString(R.string.obd_log)))
         logView = c.text("", 12f, 400, c.clr(R.color.on2)).apply { typeface = c.mono(); setTextIsSelectable(true) }
         body.addView(logView, lp(MATCH, WRAP))
-        body.addView(c.text(c.getString(R.string.obd_note), 13f, 400, c.clr(R.color.on2)).apply { gravity = Gravity.START; lineHeight = c.dp(19) })
+        body.addView(c.text(c.getString(R.string.obd_note), 13f, 400, c.clr(R.color.on2)).apply { gravity = Gravity.START; lineHeightSp(19) })
+        body.addView(c.text(c.getString(R.string.obd_unplug), 13f, 500, c.clr(R.color.on2)).apply { gravity = Gravity.START; lineHeightSp(19) })
 
         view = scaffold(c, c.getString(R.string.obd_title), { host.back() }, body)
     }
 
     override fun onShow() {
-        if (!link.granted() && android.os.Build.VERSION.SDK_INT >= 31) {
-            awaitingPermission = true
-            host.requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQ_BT)
-        }
+        // HOG (11 R10): разрешение не спрашиваем с порога - сначала объяснение в списке устройств, запрос по кнопке
         listDevices()
         if (link.connected) startPolling()
     }
 
     override fun onHide() {
         polling = false
+        // HOG (11 R10): сокет не держим в фоне; вернулись на экран - подключиться заново одним тапом
+        Thread { synchronized(link) { link.close() } }.start()
+        status.text = ctx.getString(R.string.obd_not_connected)
+    }
+
+    /** Кнопка разрешения: запрос, а если отказ окончательный - настройки приложения (путь без зацикливания). */
+    // BLUETOOTH_CONNECT есть только с API 31; ниже link.granted() = true и до запроса не доходит
+    @SuppressLint("InlinedApi")
+    private fun askPermission() {
+        val p = Manifest.permission.BLUETOOTH_CONNECT
+        val prefs = ctx.getSharedPreferences("obd", android.content.Context.MODE_PRIVATE)
+        val asked = prefs.getBoolean("asked_bt", false)
+        if (asked && !host.shouldShowRequestPermissionRationale(p)) {
+            try {
+                host.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", ctx.packageName, null)))
+            } catch (_: Exception) { }
+            return
+        }
+        prefs.edit { putBoolean("asked_bt", true) }
+        awaitingPermission = true
+        host.requestPermissions(arrayOf(p), REQ_BT)
     }
 
     override fun onBack(): Boolean {
@@ -98,6 +118,17 @@ class ObdScreen(host: MainActivity) : Screen(host) {
     private fun listDevices() {
         val c = ctx
         devicesBox.removeAllViews()
+        if (!link.granted()) {
+            val p = Manifest.permission.BLUETOOTH_CONNECT
+            val denied = ctx.getSharedPreferences("obd", android.content.Context.MODE_PRIVATE).getBoolean("asked_bt", false) &&
+                !host.shouldShowRequestPermissionRationale(p)
+            devicesBox.addView(c.text(c.getString(if (denied) R.string.obd_perm_denied else R.string.obd_perm_why), 14f, 400, c.clr(R.color.on2))
+                .apply { lineHeightSp(20) })
+            devicesBox.addView(c.tonalButton(c.getString(if (denied) R.string.obd_perm_settings else R.string.obd_perm_grant)).apply {
+                setOnClickListener { askPermission() }
+            }, lp(MATCH, c.dp(52)))
+            return
+        }
         val list = link.bonded()
         if (list.isEmpty()) {
             devicesBox.addView(c.text(c.getString(R.string.obd_no_devices), 14f, 400, c.clr(R.color.on2)))

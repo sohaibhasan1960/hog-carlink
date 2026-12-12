@@ -103,11 +103,12 @@ class LauncherLogicTest {
         assertEquals(listOf(AppRef("x.y", "x.y.Z")), AppList.decode("garbage\n/nope\nx.y/\nx.y/x.y.Z\nx.y/x.y.Z"))
     }
 
-    @Test fun navigatorDefaultsToYandexThenFirstKnown() {
-        assertEquals("ru.yandex.yandexnavi",
+    @Test fun navigatorDefaultsToGoogleThenWaze() {
+        // HOG ADR 0067: Google Maps и Waze первыми, Яндекс - только если других нет
+        assertEquals("com.waze",
             NavigatorPick.defaultFor(setOf("com.waze", "ru.yandex.yandexnavi", "other")))
         assertEquals("ru.yandex.yandexmaps",
-            NavigatorPick.defaultFor(setOf("com.waze", "ru.yandex.yandexmaps")))
+            NavigatorPick.defaultFor(setOf("app.organicmaps", "ru.yandex.yandexmaps")))
         assertEquals("com.google.android.apps.maps",
             NavigatorPick.defaultFor(setOf("app.organicmaps", "com.google.android.apps.maps")))
         assertNull(NavigatorPick.defaultFor(setOf("other")))
@@ -116,7 +117,7 @@ class LauncherLogicTest {
     @Test fun savedNavigatorWinsOnlyWhileInstalled() {
         val installed = setOf("com.waze", "ru.yandex.yandexnavi")
         assertEquals("com.waze", NavigatorPick.effective("com.waze", installed))
-        assertEquals("ru.yandex.yandexnavi", NavigatorPick.effective("gone.app", installed))
+        assertEquals("com.waze", NavigatorPick.effective("gone.app", installed))
         assertNull(NavigatorPick.effective("x", emptySet()))
     }
 
@@ -258,7 +259,7 @@ class LauncherLogicTest {
         assertEquals(listOf(PlayerChip.Slot(PlayerChip.Kind.PHONE, null, true)), none)
         // ничего не слушали: первый установленный онлайн-плеер
         val all = setOf(PlayerChip.YANDEX, PlayerChip.YT_MUSIC, PlayerChip.VK, "x")
-        assertEquals(listOf(PlayerChip.Kind.PHONE, PlayerChip.Kind.YANDEX), PlayerChip.slots(all, null, null).map { it.kind })
+        assertEquals(listOf(PlayerChip.Kind.PHONE, PlayerChip.Kind.YT_MUSIC), PlayerChip.slots(all, null, null).map { it.kind })
         // второй слот подменяется тем, что слушали последним
         val vk = PlayerChip.slots(all, PlayerChip.VK, PlayerChip.VK)
         assertEquals(listOf(PlayerChip.Kind.PHONE, PlayerChip.Kind.VK), vk.map { it.kind })

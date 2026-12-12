@@ -156,6 +156,7 @@ internal object ForeignActions {
         model.recentsHistory = ForeignDesktop.mergeHistory(model.recentsHistory, listOf(ref.pkg))
         AppLog.i("LAUNCHER недавние: открываю ${ref.key}", false)
         if (model.appKey == ref.key) { EmbedHost.refresh(EmbedHost.app); return }
+        if (LauncherActions.mushafBlocked(ref)) return
         model.starting = model.label(ref) ?: ref.pkg
         model.appKey = ref.key
     }

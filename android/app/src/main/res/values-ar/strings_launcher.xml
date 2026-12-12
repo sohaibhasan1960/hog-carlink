@@ -183,4 +183,16 @@
     <string name="l_s_alice_voice">Alice بالصوت فقط</string>
     <string name="l_s_alice_voice_on">بلا نافذة، شريط صغير في الأسفل؛ يعمل حتى والهاتف مقفل</string>
     <string name="l_s_alice_voice_off">Alice في لوحة بجانب الشريط الجانبي</string>
+    <!-- HOG CarLink: уведомления на экране ГУ по умолчанию выкл (ADR 0066), навигаторы (ADR 0067) -->
+    <string name="l_nav_waze">Waze</string>
+    <string name="l_nav_organic">Organic Maps</string>
+    <string name="l_s_notif_off">مطفأة</string>
+    <string name="l_s_notif_sender">المرسل</string>
+    <string name="l_s_notif_full">مع النص</string>
+    <string name="l_s_notif_consent_sender">ستظهر أسماء المرسلين على شاشة السيارة، ويراها كل من في السيارة.</string>
+    <string name="l_s_notif_consent_full">سيظهر نص الرسائل على شاشة السيارة، ومنه الرسائل الخاصة والرموز، ويراه كل من في السيارة.</string>
+    <string name="l_s_notif_confirm">تفعيل</string>
+    <string name="l_s_notif_cancel">إلغاء</string>
+    <!-- HOG: мусхаф в лаунчере только после стоянки 15 с (10 R4, ADR 0068) -->
+    <string name="l_mushaf_when_stopped">المصحف يظهر عند التوقف</string>
 </resources>

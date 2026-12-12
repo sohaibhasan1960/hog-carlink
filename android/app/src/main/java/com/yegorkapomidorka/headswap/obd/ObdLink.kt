@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.pm.PackageManager
+import com.yegorkapomidorka.headswap.link.diag.WLog
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -53,17 +54,21 @@ class ObdLink(private val ctx: Context) {
         } catch (e: Exception) {
             throw IllegalStateException("RFCOMM: ${e.message}")
         }
-        ctx.getSystemService(BluetoothManager::class.java)?.adapter?.cancelDiscovery()
         try {
-            s.connect()
+            openSequence(
+                cancelDiscovery = { ctx.getSystemService(BluetoothManager::class.java)?.adapter?.cancelDiscovery() },
+                connect = { s.connect() },
+                close = { s.close() },
+            )
         } catch (e: Exception) {
-            try {
-                s.close()
-            } catch (_: Exception) {
-            }
+            // замер 11 R9: уживается ли SPP с Bluetooth CarLife - видно по res рядом с сессией в логе
+            WLog.ev("obd", "connect", "res" to "fail", "err" to e.javaClass.simpleName)
             throw e
         }
+        WLog.ev("obd", "connect", "res" to "ok")
         socket = s
+        polls = 0
+        speedAnswered = null
         input = s.inputStream
         output = s.outputStream
         for (c in Elm327.INIT) {
@@ -94,9 +99,17 @@ class ObdLink(private val ctx: Context) {
         return sb.toString()
     }
 
+    private var polls = 0
+    private var speedAnswered: Boolean? = null
+
     /** Круг опроса: скорость, напряжение, наружная температура, батарея (PID 5B). */
     fun poll(): Reading {
         val speed = Elm327.speedKmh(cmd("010D"))
+        // 11 R9, только замер: отвечает ли машина на PID 0D (скорость) - кандидат в источник скорости (ADR 0070)
+        if (ObdMeasure.shouldLog(polls++, speedAnswered, speed != null)) {
+            WLog.ev("obd", "speed", "pid" to "0D", "ans" to (if (speed != null) 1 else 0), "kmh" to (speed ?: -1))
+        }
+        speedAnswered = speed != null
         val volts = Elm327.moduleVolts(cmd("0142"))
         val amb = Elm327.ambientC(cmd("0146"))
         val bat = Elm327.hybridBatteryPct(cmd("015B"))
@@ -111,6 +124,7 @@ class ObdLink(private val ctx: Context) {
         for (c in Elm327.MEB_SOC_SETUP) log("$c -> ${cmd(c).trim()}")
         val raw = cmd(Elm327.MEB_SOC_CMD, 4000)
         log("${Elm327.MEB_SOC_CMD} -> ${raw.trim()}")
+        WLog.ev("obd", "meb-soc", "ans" to (if (Elm327.mebSocPct(raw) != null) 1 else 0))
         for (c in listOf("ATCRA", "ATSP0", "ATH0")) cmd(c)
         return Elm327.mebSocPct(raw)
     }
@@ -126,6 +140,24 @@ class ObdLink(private val ctx: Context) {
     }
 
     companion object {
+        /**
+         * Подключение сокета (11 R3). cancelDiscovery() на Android 12+ требует BLUETOOTH_SCAN, а его в манифесте нет
+         * и не будет (меньше прав, ADR 0070): поиска здесь всё равно нет, поэтому SecurityException глотаем. Любая
+         * ошибка до или во время connect закрывает сокет.
+         */
+        internal fun openSequence(cancelDiscovery: () -> Unit, connect: () -> Unit, close: () -> Unit) {
+            try {
+                cancelDiscovery()
+            } catch (_: SecurityException) {
+            }
+            try {
+                connect()
+            } catch (e: Exception) {
+                try { close() } catch (_: Exception) { }
+                throw e
+            }
+        }
+
         private val SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
 
         fun looksLikeObd(name: String): Boolean {

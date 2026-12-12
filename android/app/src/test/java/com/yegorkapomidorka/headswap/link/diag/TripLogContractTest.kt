@@ -34,6 +34,21 @@ class TripLogContractTest {
         assertEquals(0L, t.f("qualified"))
     }
 
+    /** 10 R1 (в): режим моста - последнее значение в рейсе. */
+    @Test
+    fun bridgeModeField() {
+        val t = run(
+            0L to "WL trigger car-near src=acl t=1",
+            1_000L to "WL trip bridge mode=aa t=2",
+            2_000L to "WL trip bridge mode=desktop t=3",
+            3_000L to "WL trigger auto-off stopped=true t=4",
+        )
+        assertEquals(1L, t.f("bridge.desktop"))
+        val u = run(0L to "WL trigger car-near src=acl t=1", 1_000L to "WL trip bridge mode=aa t=2",
+            2_000L to "WL trigger auto-off stopped=true t=3")
+        assertEquals(0L, u.f("bridge.desktop"))
+    }
+
     @Test
     fun phasesAndQualified() {
         val t = run(

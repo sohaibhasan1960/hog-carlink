@@ -144,7 +144,7 @@
     <string name="step_mode_title">اختر الوضع</string>
     <string name="step_mode_subtitle">ما الذي يظهر على شاشة السيارة. يمكنك تغييره من الإعدادات في أي وقت.</string>
     <string name="step_mode_aa_body">Android Auto العادي: الخرائط والموسيقى والمكالمات. يعمل عبر خادم الوحدة الرئيسية.</string>
-    <string name="step_mode_own_body">تعرض شاشة السيارة سطح مكتب HOG CarLink أو مشغّل سيارة من الهاتف.</string>
+    <string name="step_mode_own_body">تعرض شاشة السيارة سطح مكتب HOG CarLink أو مشغّل سيارة من الهاتف. التفعيل يمنح التطبيق أيضًا قراءة إشعارات الهاتف، ولا تظهر على شاشة السيارة إلا إن فعّلتها (مطفأة افتراضيًا).</string>
     <string name="step_mode_warn_title">تنبيه</string>
     <string name="step_mode_warn_body">يحتاج هذا الوضع إلى وضع المطوّر في أندرويد وتفعيل HOG CarLink عبر «تصحيح الأخطاء اللاسلكي».</string>
     <string name="step_mode_warn_risk">هذه إعدادات فيها مخاطرة. تفعّلها على مسؤوليتك.</string>

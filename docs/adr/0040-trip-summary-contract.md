@@ -42,6 +42,7 @@
 | Хифз (05 س2) | **G4** | `WL trip hifz ev=page-done page=<1..604>` | `hifz_pages` (число страниц) |
 | Мусхаф (06 R2) | **G1** | `WL trip mushaf ev=open mode=split\|full auto=0/1`, `ev=refuse why=<…>`, `ev=close why=button\|moving\|peek\|drop\|stale`, `ev=peek`, `ev=return src=car\|gps\|none` | `mushaf_open`, `mushaf_openAuto`, `mushaf_refuse`, `mushaf_peek`, `mushaf_close_<why>`, `mushaf_return_<src>` |
 | Мусхаф, время | **G1** | `WL trip mushaf-min splitMs=N fullMs=N peekMs=N nospeedMs=N gpsAgeMaxMs=N fastInSplit=N` раз в минуту, если было что-то ненулевое | суммы, max |
+| Режим моста (10 R1) | **G9** | `WL trip bridge mode=aa\|desktop` — на каждое подключение | `bridge.desktop` (последнее: 1 — свой лаунчер) |
 | Итог | **G1** | `WL trip summary …` — все поля одной строкой при закрытии | для `logdigest`/поддержки |
 
 **Конец поездки.** `auto-off` (без `session=true`) больше не закрывает поездку сразу: если в течение 60 с машина

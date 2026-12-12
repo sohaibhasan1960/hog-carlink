@@ -24,6 +24,8 @@ class HuApp(
     val reqRes: Int? = null,
     /** Минимальный SDK_INT телефона; 0 - без ограничения. */
     val minSdk: Int = 0,
+    /** HOG (10 R6): видео и браузер на экране машины - строка «для пассажира и на стоянке». */
+    val passenger: Boolean = false,
 )
 
 /** Что показать про приложение: стоит ли оно и пойдёт ли на этом телефоне. */
@@ -42,7 +44,16 @@ object HuApps {
     private const val CATEGORY_PROJECTION = "com.google.android.gms.car.category.CATEGORY_PROJECTION"
     private const val CATEGORY_CAR_LAUNCHER = "android.intent.category.CAR_LAUNCHER"
 
-    val CATALOG: List<HuApp> = listOf(
+    /**
+     * HOG (10 R6, ADR 0067): весь список, CarStream в нём остаётся (код не удаляем), но в каталог не идёт -
+     * пакет `com.google.android.kk` выдаёт себя за Google, проверить его нельзя.
+     */
+    val HIDDEN = setOf("com.google.android.kk")
+
+    /** Что показываем в «Рекомендуем» и по чему узнаём установленные. */
+    val CATALOG: List<HuApp> get() = ALL.filterNot { it.pkg in HIDDEN }
+
+    val ALL: List<HuApp> = listOf(
         HuApp(
             "Fermata Auto", "me.aap.fermata.auto.dear.google.why",
             "https://github.com/AndreyPavlenko/Fermata/releases", R.string.apps_fermata_desc,
@@ -55,12 +66,12 @@ object HuApps {
         HuApp(
             "ParkedTube", "dev.codex.aaparkedyoutube",
             "https://github.com/gadmin2151/ParkedTube/releases", R.string.apps_parkedtube_desc,
-            R.string.apps_aabrowser_req, minSdk = 35,
+            R.string.apps_aabrowser_req, minSdk = 35, passenger = true,
         ),
         HuApp(
             "AABrowser", "com.kododake.aabrowser",
             "https://github.com/kododake/AABrowser/releases", R.string.apps_aabrowser_desc,
-            R.string.apps_aabrowser_req, minSdk = 35,
+            R.string.apps_aabrowser_req, minSdk = 35, passenger = true,
         ),
     )
 

@@ -1,6 +1,7 @@
 package com.yegorkapomidorka.headswap.tesla
 
 import android.content.Context
+import androidx.core.content.edit
 import com.yegorkapomidorka.headswap.AppLog
 import com.yegorkapomidorka.headswap.R
 import com.yegorkapomidorka.headswap.prayer.HifzPrefs
@@ -14,88 +15,190 @@ import com.yegorkapomidorka.headswap.quran.Quran
 import com.yegorkapomidorka.headswap.quran.QuranPages
 import org.json.JSONArray
 import org.json.JSONObject
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import java.io.OutputStream
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /**
  * HOG CarLink: «شاشة تسلا» - у Tesla нет CarLife / Android Auto, зато есть браузер. Телефон раздаёт точку доступа,
  * Tesla к ней подключается и открывает http://<адрес телефона>:[PORT]/ - страницу с мусхафом за чтецом, кнопками
  * плана заучивания и индикатором намаза (assets/tesla/index.html). Звук - с телефона по Bluetooth, как обычно.
  *
- * Свой маленький HTTP-сервер без зависимостей: GET /, /font.ttf, /state, /page?n=, /cmd?a=&k=. Команды - только
- * с ключом из адреса (в сети точки доступа могут быть и чужие устройства), чтение страниц и состояния - без ключа.
+ * Свой маленький HTTP-сервер без зависимостей: GET /, /font.ttf, /state, /page?n=, /cmd?a=. Слушает только адрес
+ * точки доступа телефона; каждый путь - с ключом ?k= и с Host = адрес телефона ([TeslaGate], ADR 0069).
  */
+@android.annotation.SuppressLint("StaticFieldLeak") // держит только applicationContext
 object TeslaWeb {
     const val PORT = 8686
 
+    /** Сервер на адресе точки доступа; null - точки доступа нет (или страница выключена). */
     @Volatile private var server: ServerSocket? = null
-    private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "tesla-web").also { it.isDaemon = true } }
+    @Volatile private var boundIp: String? = null
+    @Volatile private var active = false
+    @android.annotation.SuppressLint("StaticFieldLeak") // только applicationContext, не Activity
+    @Volatile private var appCtx: Context? = null
+    private var watcher: Thread? = null
 
-    val running: Boolean get() = server?.isClosed == false
+    /** Новый адрес точки доступа (или null - её нет): сервис обновляет уведомление. */
+    @Volatile var onAddress: ((String?) -> Unit)? = null
+
+    /**
+     * Запросы - на двух своих нитях низкого приоритета, очередь на 8; лишние соединения закрываются сразу
+     * (11 R2: медленные или многочисленные клиенты не держат нити и дескрипторы процесса, где живёт мост AA).
+     */
+    private val pool = ThreadPoolExecutor(2, 2, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(8)) { r ->
+        Thread(r, "tesla-web").also { it.isDaemon = true; it.priority = Thread.MIN_PRIORITY }
+    }
+    /** Сторож общего срока запроса: закрывает сокет, даже если клиент шлёт по байту реже таймаута чтения. */
+    private val watchdog = ScheduledThreadPoolExecutor(1) { r -> Thread(r, "tesla-deadline").also { it.isDaemon = true } }
+        .apply { removeOnCancelPolicy = true }
+
+    /** Общий срок одного запроса (чтение заголовков и ответ), мс; тест ставит короче. */
+    @Volatile internal var requestDeadlineMs = 15_000L
+    /** Как часто проверять адрес точки доступа: она часто поднимается после включения страницы. */
+    private const val WATCH_MS = 3_000L
+
+    /** Страница включена и сервис держит её (сокет может ждать точку доступа). */
+    val running: Boolean get() = active
 
     @Synchronized
     fun start(ctx: Context) {
-        if (running) return
+        if (active) return
         val app = ctx.applicationContext
+        appCtx = app
+        active = true
+        watcher = Thread({
+            while (active) {
+                val ip = hotspotAddresses(app).firstOrNull()
+                if (ip != boundIp) rebind(app, ip)
+                try { Thread.sleep(WATCH_MS) } catch (_: InterruptedException) { break }
+            }
+        }, "tesla-net").apply { isDaemon = true; start() }
+    }
+
+    @Synchronized
+    fun stop() {
+        active = false
+        watcher?.interrupt()
+        watcher = null
+        try { server?.close() } catch (_: Exception) { }
+        server = null
+        boundIp = null
+    }
+
+    /** Перепривязать сервер к адресу точки доступа [ip]; null - закрыть до её появления. */
+    @Synchronized
+    private fun rebind(app: Context, ip: String?) {
+        if (!active) return
+        try { server?.close() } catch (_: Exception) { }
+        server = null
+        boundIp = null
+        if (ip == null) {
+            AppLog.i("Tesla: точки доступа нет, страница ждёт", false)
+            onAddress?.invoke(null)
+            return
+        }
         val s = try {
             ServerSocket().apply {
                 reuseAddress = true
-                bind(InetSocketAddress(PORT))
+                bind(InetSocketAddress(InetAddress.getByName(ip), PORT))
             }
         } catch (e: Exception) {
             AppLog.e("Tesla: порт $PORT не открылся", e)
             return
         }
         server = s
-        Thread({
-            while (!s.isClosed) {
-                val c = try { s.accept() } catch (_: Exception) { break }
-                // только локальная сеть (точка доступа / Wi-Fi): не интернет через IPv6 оператора
-                val a = c.inetAddress
-                if (!(a.isSiteLocalAddress || a.isLinkLocalAddress || a.isLoopbackAddress)) {
-                    try { c.close() } catch (_: Exception) { }
-                    continue
-                }
-                pool.execute { serve(app, c) }
+        boundIp = ip
+        Thread({ acceptLoop(app, s) }, "tesla-accept").apply { isDaemon = true }.start()
+        // адрес без ключа: ключ - только на экране приложения (11 R5)
+        AppLog.i("Tesla: страница работает на точке доступа: http://$ip:$PORT/", true)
+        onAddress?.invoke(ip)
+    }
+
+    private fun acceptLoop(app: Context, s: ServerSocket) {
+        while (!s.isClosed) {
+            val c = try { s.accept() } catch (_: Exception) { break }
+            // адрес точки доступа проверяем на каждом соединении: она могла смениться или пропасть
+            val local = c.localAddress?.hostAddress
+            val a = c.inetAddress
+            if (!TeslaGate.acceptsLocal(local, hotspotAddresses(app)) ||
+                !(a.isSiteLocalAddress || a.isLinkLocalAddress || a.isLoopbackAddress)) {
+                try { c.close() } catch (_: Exception) { }
+                continue
             }
-        }, "tesla-accept").apply { isDaemon = true }.start()
-        AppLog.i("Tesla: страница работает: ${addresses().joinToString { url(app, it) }}", true)
+            try {
+                pool.execute { serve(app, c) }
+            } catch (_: RejectedExecutionException) {
+                try { c.close() } catch (_: Exception) { }
+            }
+        }
     }
 
-    @Synchronized
-    fun stop() {
-        try { server?.close() } catch (_: Exception) { }
-        server = null
-    }
+    /** IPv4 точки доступа телефона (без неё - пусто): только по ним страница и доступна. */
+    fun addresses(): List<String> = appCtx?.let { hotspotAddresses(it) } ?: hotspotAddresses(null)
 
-    /** IPv4 телефона: точка доступа (192.168.x / 172.x / 10.x), без loopback. */
-    fun addresses(): List<String> = try {
-        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
-            .flatMap { i -> i.inetAddresses.toList().filterIsInstance<Inet4Address>().map { i.name to it.hostAddress.orEmpty() } }
-            .sortedBy { (name, _) -> if (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("wlan1")) 0 else 1 }
-            .map { it.second }.filter { it.isNotEmpty() }
+    private fun hotspotAddresses(ctx: Context?): List<String> = try {
+        val ifaces = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().filter { it.isUp && !it.isLoopback }
+            .map { i -> i.name to i.inetAddresses.toList().filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress } }
+        TeslaGate.hotspotAddresses(ifaces, ctx?.let(::staIfaces))
     } catch (_: Exception) {
         emptyList()
     }
 
+    /** Интерфейсы сетей Wi-Fi, где телефон клиент (как в HotspotDetect): точка доступа среди них не бывает. */
+    @Suppress("DEPRECATION")
+    private fun staIfaces(ctx: Context): Set<String>? = try {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        cm.allNetworks
+            .filter { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+            .mapNotNull { cm.getLinkProperties(it)?.interfaceName }
+            .toSet()
+    } catch (_: Throwable) {
+        null
+    }
+
     fun url(ctx: Context, ip: String) = "http://$ip:$PORT/?k=${key(ctx)}"
 
-    /** Ключ команд: случайный (SecureRandom, 16 знаков), один на телефон; старый короткий заменяется. */
+    /**
+     * Ключ: случайный (SecureRandom, 16 знаков), один на телефон; нужен на каждый путь страницы. Ключ версий до
+     * [KEY_VERSION] стоял в уведомлении и в логе: при первом обращении после обновления он заменяется новым
+     * (один раз), старый больше не открывает страницу; новый виден только в приложении (обзор G9 F2, ADR 0069).
+     */
+    @Synchronized
     fun key(ctx: Context): String {
         val sp = ctx.getSharedPreferences("tesla", Context.MODE_PRIVATE)
-        sp.getString("key", null)?.takeIf { it.length >= KEY_LEN }?.let { return it }
+        val current = sp.getString("key", null)
+        if (!TeslaGate.keyNeedsRotation(current, sp.getInt("key_v", 0), KEY_LEN, KEY_VERSION)) return current!!
         val rnd = java.security.SecureRandom()
         val abc = "abcdefghjkmnpqrstuvwxyz23456789"
         val k = (1..KEY_LEN).map { abc[rnd.nextInt(abc.length)] }.joinToString("")
-        sp.edit().putString("key", k).apply()
+        sp.edit { putString("key", k); putInt("key_v", KEY_VERSION) }
+        if (current != null) AppLog.i("Tesla: ключ страницы заменён (прежний мог остаться в уведомлении старой версии)")
         return k
     }
+
+    /** 11 R5 (д): «Новый ключ» - старый адрес перестаёт открывать страницу. */
+    @Synchronized
+    fun newKey(ctx: Context): String {
+        ctx.getSharedPreferences("tesla", Context.MODE_PRIVATE).edit { remove("key") }
+        AppLog.i("Tesla: ключ страницы заменён кнопкой «Новый ключ»")
+        return key(ctx)
+    }
+
+    /** 2 - ключ больше не показывается в уведомлении и логе. */
+    private const val KEY_VERSION = 2
 
     private const val KEY_LEN = 16
     private const val MAX_LINE = 8 * 1024
@@ -108,38 +211,75 @@ object TeslaWeb {
 
     // ---------------- HTTP ----------------
 
+    /** Строка запроса и Host. */
+    internal class Request(val target: String, val host: String?)
+
+    /** Заголовки запроса; null - обрыв, слишком длинная строка или срок вышел. */
+    internal fun readRequest(inp: java.io.InputStream): Request? {
+        val line = readLine(inp) ?: return null
+        var host: String? = null
+        for (i in 0 until MAX_HEADERS) {
+            val h = readLine(inp) ?: return null
+            if (h.isEmpty()) break
+            if (h.regionMatches(0, "Host:", 0, 5, ignoreCase = true)) host = h.substring(5).trim()
+        }
+        return Request(line.split(' ').getOrNull(1) ?: "/", host)
+    }
+
+    /**
+     * Прочитать запрос с общим сроком [requestDeadlineMs]: сторож закрывает сокет, когда срок вышел, и чтение
+     * обрывается. [handle] отвечает в пределах того же срока.
+     */
+    internal fun <T> withDeadline(sock: Socket, block: () -> T): T? {
+        val guard = watchdog.schedule({ try { sock.close() } catch (_: Exception) { } }, requestDeadlineMs, TimeUnit.MILLISECONDS)
+        return try {
+            block()
+        } catch (_: Exception) {
+            null
+        } finally {
+            guard.cancel(false)
+        }
+    }
+
     private fun serve(ctx: Context, c: Socket) {
         c.use { sock ->
             try {
                 sock.soTimeout = 10_000
-                val inp = java.io.BufferedInputStream(sock.getInputStream())
-                val line = readLine(inp) ?: return
-                for (i in 0 until MAX_HEADERS) {
-                    val h = readLine(inp) ?: break
-                    if (h.isEmpty()) break
-                }
-                val target = line.split(' ').getOrNull(1) ?: "/"
-                val path = target.substringBefore('?')
-                val q = target.substringAfter('?', "").split('&').filter { it.contains('=') }
-                    .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
-                val out = sock.getOutputStream()
-                when (path) {
-                    "/", "/index.html" -> send(out, "text/html; charset=utf-8", ctx.assets.open("tesla/index.html").use { it.readBytes() })
-                    "/font.ttf" -> send(out, "font/ttf", fontBytes(ctx), cache = true)
-                    "/state" -> send(out, "application/json", state(ctx).toString().toByteArray())
-                    "/page" -> {
-                        val n = q["n"]?.toIntOrNull()?.coerceIn(1, QuranPages.PAGES) ?: 1
-                        send(out, "application/json", page(ctx, n, q["r"] == "1").toString().toByteArray(), cache = true)
-                    }
-                    "/cmd" -> {
-                        val ok = q["k"] == key(ctx) && command(ctx, q["a"].orEmpty(), q["p"]?.toIntOrNull())
-                        send(out, "application/json", JSONObject().put("ok", ok).toString().toByteArray(), status = if (ok) "200 OK" else "403 Forbidden")
-                    }
-                    else -> send(out, "text/plain", "not found".toByteArray(), status = "404 Not Found")
+                withDeadline(sock) {
+                    val inp = java.io.BufferedInputStream(sock.getInputStream())
+                    val req = readRequest(inp) ?: return@withDeadline
+                    handle(ctx, sock, req)
                 }
             } catch (_: Throwable) {
                 // и OutOfMemoryError: сломанный запрос не должен ронять приложение (и Android Auto вместе с ним)
             }
+        }
+    }
+
+    private fun handle(ctx: Context, sock: Socket, req: Request) {
+        val target = req.target
+        val path = target.substringBefore('?')
+        val q = target.substringAfter('?', "").split('&').filter { it.contains('=') }
+            .associate { it.substringBefore('=') to URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+        val out = sock.getOutputStream()
+        val local = sock.localAddress?.hostAddress.orEmpty()
+        val mushaf = QuranPrefs(ctx).mushafDriving
+        when (TeslaGate.route(path, req.host, q["k"], key(ctx), local, PORT, mushaf)) {
+            TeslaGate.Route.INDEX -> send(out, "text/html; charset=utf-8", ctx.assets.open("tesla/index.html").use { it.readBytes() })
+            TeslaGate.Route.FONT -> send(out, "font/ttf", fontBytes(ctx), cache = true)
+            TeslaGate.Route.STATE -> send(out, "application/json", state(ctx, mushaf).toString().toByteArray())
+            TeslaGate.Route.PAGE -> {
+                val n = q["n"]?.toIntOrNull()?.coerceIn(1, QuranPages.PAGES) ?: 1
+                send(out, "application/json", page(ctx, n, q["r"] == "1").toString().toByteArray(), cache = true)
+            }
+            TeslaGate.Route.PAGE_HIDDEN ->
+                send(out, "application/json", JSONObject().put("hidden", true).toString().toByteArray(), status = "403 Forbidden")
+            TeslaGate.Route.CMD -> {
+                val ok = command(ctx, q["a"].orEmpty(), q["p"]?.toIntOrNull())
+                send(out, "application/json", JSONObject().put("ok", ok).toString().toByteArray(), status = if (ok) "200 OK" else "400 Bad Request")
+            }
+            TeslaGate.Route.FORBIDDEN -> send(out, "text/plain; charset=utf-8", ctx.getString(R.string.tesla_forbidden).toByteArray(), status = "403 Forbidden")
+            TeslaGate.Route.NOT_FOUND -> send(out, "text/plain", "not found".toByteArray(), status = "404 Not Found")
         }
     }
 
@@ -171,9 +311,11 @@ object TeslaWeb {
 
     // ---------------- данные ----------------
 
-    private fun state(ctx: Context): JSONObject {
+    private fun state(ctx: Context, mushaf: Boolean): JSONObject {
         val now = PrayerPlayer.hifzNowPage
         val o = JSONObject()
+            // «Мусхаф на ходу» выключен: страница показывает только индикатор и кнопки звука (ADR 0069)
+            .put("mushaf", mushaf)
             .put("playing", PrayerPlayer.quranActive && now > 0 && !PrayerPlayer.quranPausedNow)
             .put("active", PrayerPlayer.quranActive && now > 0)
             .put("page", if (now > 0) now else HifzPrefs(ctx).page)
@@ -181,7 +323,11 @@ object TeslaWeb {
             .put("speed", Quran.speedLabel(QuranPrefs(ctx).speed))
             .put("labels", JSONObject()
                 .put("prev", ctx.getString(R.string.mf_prev)).put("next", ctx.getString(R.string.mf_next))
-                .put("play", ctx.getString(R.string.mf_play)).put("pause", ctx.getString(R.string.mf_pause)))
+                .put("play", ctx.getString(R.string.mf_play)).put("pause", ctx.getString(R.string.mf_pause))
+                .put("passenger", ctx.getString(R.string.tesla_passenger))
+                .put("firstUse", ctx.getString(R.string.tesla_first_use))
+                .put("firstUseOk", ctx.getString(R.string.tesla_first_use_ok))
+                .put("hidden", ctx.getString(R.string.tesla_mushaf_off)))
         PrayerIndicatorText.now(ctx)?.let { p ->
             o.put("prayer", JSONObject().put("phase", p.state.phase.name).put("title", p.title).put("tip", p.tip)
                 .put("name", p.name).put("remainMs", p.state.remainMs).put("spanMs", p.state.spanMs)

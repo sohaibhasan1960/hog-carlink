@@ -96,7 +96,8 @@
     <string name="tesla_sub">Mushaf, memorization plan and prayer indicator in the car browser</string>
     <string name="tesla_steps">1. Turn on the phone hotspot.
 2. Connect the Tesla to the phone network in the car Wi-Fi settings.
-3. Open the Tesla browser and type this address:</string>
+3. To keep the page while driving, turn on “Remain Connected in Drive” for this network in the Tesla Wi-Fi settings, if your Tesla has it.
+4. Open the Tesla browser and type this address:</string>
     <string name="tesla_no_ip">No network yet: turn on the hotspot, then come back here.</string>
     <string name="tesla_notif">Tesla screen is on</string>
     <string name="hf_car_juz">Juz %1$d</string>

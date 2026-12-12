@@ -15,7 +15,7 @@ import com.yegorkapomidorka.headswap.R
 
 /**
  * HOG CarLink: держит процесс со страницей «شاشة تسلا» ([TeslaWeb]), пока она включена: без foreground-сервиса
- * Android усыпит процесс, и браузер Tesla потеряет страницу. Уведомление показывает адрес для браузера.
+ * Android усыпит процесс, и браузер Tesla потеряет страницу. Уведомление - без адреса и ключа (ADR 0069).
  */
 class TeslaWebService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -29,27 +29,36 @@ class TeslaWebService : Service() {
         }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.tesla_title), NotificationManager.IMPORTANCE_LOW))
-        val addr = TeslaWeb.addresses().firstOrNull()?.let { TeslaWeb.url(this, it) } ?: getString(R.string.tesla_no_ip)
-        val open = PendingIntent.getActivity(this, 8, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_headswap)
-            .setContentTitle(getString(R.string.tesla_notif))
-            .setContentText(addr)
-            .setContentIntent(open)
-            .setOngoing(true)
-            .build()
         try {
-            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            startForeground(NOTIF_ID, notification(TeslaWeb.addresses().firstOrNull()), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
         } catch (e: Exception) {
             AppLog.e("Tesla: foreground не дали", e)
             stopSelf()
             return START_NOT_STICKY
         }
+        // точка доступа поднялась или пропала: текст уведомления следом
+        TeslaWeb.onAddress = { ip -> runCatching { nm.notify(NOTIF_ID, notification(ip)) } }
         TeslaWeb.start(this)
         return START_STICKY
     }
 
+    /**
+     * Уведомление без адреса и ключа (11 R5): ключ виден в уведомлении на экране блокировки и в общих снимках
+     * экрана. Адрес с ключом - только в приложении (Коран, раздел заучивания).
+     */
+    private fun notification(ip: String?): Notification {
+        val open = PendingIntent.getActivity(this, 8, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_headswap)
+            .setContentTitle(getString(R.string.tesla_notif))
+            .setContentText(getString(if (ip != null) R.string.tesla_notif_open_app else R.string.tesla_no_ip))
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+    }
+
     override fun onDestroy() {
+        TeslaWeb.onAddress = null
         TeslaWeb.stop()
         super.onDestroy()
     }

@@ -17,11 +17,14 @@ class HomeTilesLogicTest {
         assertEquals(CardView.NAVIGATOR, CardView.restore("junk"))
     }
 
-    @Test fun defaultLayersCycleLikeBefore() {
-        // четыре плашки: навигатор, YouTube, часы (музыка - своя плашка)
+    @Test fun defaultLayersHaveNoYoutube() {
+        // HOG ADR 0067: четыре плашки - навигатор и часы (музыка - своя плашка), YouTube только через «+»
         var t = HomeTiles(CardView.NAVIGATOR, CardView.MUSIC)
         val seen = List(3) { t = HomeTilesLogic.nextBig(t, HomeLayout.QUAD, all); t.big }
-        assertEquals(listOf(CardView.APP, CardView.CLOCK, CardView.NAVIGATOR), seen)
+        assertEquals(listOf(CardView.CLOCK, CardView.NAVIGATOR, CardView.CLOCK), seen)
+        assertEquals(listOf(nav(), music(), clock()), LayerList.DEFAULT)
+        // сохранённый список с YouTube остаётся как был
+        assertEquals(listOf(nav(), Layer.App(yt), music(), clock()), LayerList.decode("NAVIGATOR\napp:$yt\nMUSIC\nCLOCK"))
         // без YouTube - навигатор и часы
         assertEquals(CardView.CLOCK, HomeTilesLogic.nextBig(HomeTiles(CardView.NAVIGATOR, CardView.MUSIC), HomeLayout.QUAD, { it != yt }).big)
     }
@@ -84,7 +87,9 @@ class HomeTilesLogicTest {
         val list = listOf(nav(), Layer.App(tg))
         assertEquals(list, LayerList.decode(LayerList.encode(list)))
         assertEquals(listOf(nav()), LayerList.remove(listOf(nav()), nav()))
-        assertEquals(LayerList.DEFAULT, LayerList.add(LayerList.DEFAULT, Layer.App(tg)))
+        assertEquals(LayerList.DEFAULT + Layer.App(yt), LayerList.add(LayerList.DEFAULT, Layer.App(yt)))
+        val full = LayerList.DEFAULT + Layer.App(yt)
+        assertEquals(full, LayerList.add(full, Layer.App(tg)))
         assertEquals(emptyList<CardView>(), LayerList.freeBuiltins(LayerList.DEFAULT))
         assertEquals(listOf(CardView.MUSIC, CardView.CLOCK), LayerList.freeBuiltins(list))
     }
@@ -92,6 +97,8 @@ class HomeTilesLogicTest {
     @Test fun pickerHidesChosenAndNavigator() {
         val list = listOf(nav(), Layer.App(tg))
         assertEquals(listOf(yt), LayerList.pickableApps(listOf(tg, yt, "ru.yandex.yandexnavi", yt), list, "ru.yandex.yandexnavi"))
-        assertEquals(emptyList<String>(), LayerList.pickableApps(listOf(yt), LayerList.DEFAULT, null))
+        // по умолчанию слоёв три: YouTube можно добавить «+»
+        assertEquals(listOf(yt), LayerList.pickableApps(listOf(yt), LayerList.DEFAULT, null))
+        assertEquals(emptyList<String>(), LayerList.pickableApps(listOf(yt), LayerList.DEFAULT + Layer.App(tg), null))
     }
 }

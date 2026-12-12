@@ -11,7 +11,7 @@
     <string name="u40_need_1">Developer options and Wireless debugging. These are risky settings, you enable them at your own risk</string>
     <string name="u40_need_2">After a phone restart, activate again: it takes half a minute</string>
     <string name="u40_need_3">Sound only over the head unit Bluetooth for now</string>
-    <string name="u40_where">Settings → Mode</string>
+    <string name="u40_where">Settings → Advanced → Mode</string>
     <string name="u40_ok">Got it</string>
     <string name="u40_try">Try own launcher</string>
 </resources>

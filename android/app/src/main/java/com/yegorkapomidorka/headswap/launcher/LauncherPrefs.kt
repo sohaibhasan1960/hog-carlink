@@ -1,6 +1,7 @@
 package com.yegorkapomidorka.headswap.launcher
 
 import android.content.Context
+import androidx.core.content.edit
 
 /** Тема лаунчера: тёмная или светлая палитра (цвета - «Вид › Цвета»); «Авто» - по режиму фар машины (CHANGE_MD_THEME от ГУ). */
 enum class ThemeChoice {
@@ -80,10 +81,18 @@ class LauncherPrefs(private val context: Context) {
         get() = prefs.getBoolean("alice_voice_only", true)
         set(value) { prefs.edit().putBoolean("alice_voice_only", value).apply() }
 
-    /** «Уведомления» телефона на экране ГУ. */
+    /**
+     * «Уведомления» телефона на экране ГУ. HOG: по умолчанию выкл (ADR 0066): экран видят все в машине. Кто включал
+     * сам, тому остаётся включено.
+     */
     var notifications: Boolean
-        get() = prefs.getBoolean("notifications", true)
+        get() = prefs.getBoolean("notifications", false)
         set(value) { prefs.edit().putBoolean("notifications", value).apply() }
+
+    /** Текст уведомлений на экране ГУ; выкл (по умолчанию) - только отправитель и приложение (ADR 0066). */
+    var notifText: Boolean
+        get() = prefs.getBoolean("notif_text", false)
+        set(value) { prefs.edit { putBoolean("notif_text", value) } }
 
     /** «Скрыть строку статуса» (Для разработчиков): на части VW ГУ она дублирует свою строку машины. */
     var hideStatusBar: Boolean

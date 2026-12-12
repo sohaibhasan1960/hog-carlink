@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HOG CarLink: «شاشة تسلا» (tesla/, assets/tesla/index.html), ADR 0069 -->
+    <string name="tesla_notif_open_app">The page address is in the app: Quran, memorization section.</string>
+    <string name="tesla_forbidden">Incomplete link. Open the address exactly as HOG CarLink shows it (Quran, memorization section).</string>
+    <string name="tesla_passenger">For the passenger</string>
+    <string name="tesla_first_use">This page is for the passenger. The driver should not look at it while driving.</string>
+    <string name="tesla_first_use_ok">Got it</string>
+    <string name="tesla_mushaf_off">Showing the mushaf while driving is off in the app: here are the prayer indicator and the recitation only.</string>
+    <!-- HOG: новый ключ (11 R5 д), «Локальная сеть» (11 R7) -->
+    <string name="tesla_new_key">New key</string>
+    <string name="tesla_new_key_warn">The old page address will stop working. The Tesla will need the new address shown here.</string>
+    <string name="tesla_lan_why">On Android 17 the Tesla reaches this page through the “Local network” permission. Without it the page will not open in the car.</string>
+    <string name="tesla_lan_ok">Allow local network</string>
+    <string name="tesla_lan_denied">“Local network” is not allowed: the Tesla cannot open the page.</string>
+</resources>

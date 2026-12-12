@@ -7,6 +7,7 @@
         <exclude domain="sharedpref" path="support.xml" />
         <exclude domain="sharedpref" path="auto_report.xml" />
         <exclude domain="sharedpref" path="debug_cmd.xml" />
+        <exclude domain="sharedpref" path="tesla.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="car_wifi.xml" />
@@ -16,5 +17,7 @@
         <exclude domain="sharedpref" path="debug_cmd.xml" />
         <!-- HOG G6 (07 R14): логи приложения лежат в getExternalFilesDir - сырой лог с телефона на телефон не переносим -->
         <exclude domain="external" path="." />
+        <!-- HOG: ключ и включённость «شاشة تسلا» не переезжают на новый телефон (ADR 0069) -->
+        <exclude domain="sharedpref" path="tesla.xml" />
     </device-transfer>
 </data-extraction-rules>

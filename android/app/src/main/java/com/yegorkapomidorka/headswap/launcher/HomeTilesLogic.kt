@@ -36,9 +36,12 @@ object LayerList {
     const val MAX = 4
     /** Встроенные виды, которые бывают слоями (APP - это любое приложение, отдельным видом не бывает). */
     val BUILTIN = listOf(CardView.NAVIGATOR, CardView.MUSIC, CardView.CLOCK)
-    /** Как было до настройки: навигатор, YouTube, музыка, часы. */
+    /**
+     * Без настройки: навигатор, музыка, часы. HOG (ADR 0067, меняет 0030): YouTube вне слоёв по умолчанию - видео на
+     * экране машины добавляют сами через «+». Сохранённый список (layer_list) не меняется.
+     */
     val DEFAULT: List<Layer> =
-        listOf(Layer.View(CardView.NAVIGATOR), Layer.App(FullscreenApp.YOUTUBE), Layer.View(CardView.MUSIC), Layer.View(CardView.CLOCK))
+        listOf(Layer.View(CardView.NAVIGATOR), Layer.View(CardView.MUSIC), Layer.View(CardView.CLOCK))
     private const val APP = "app:"
 
     fun decode(s: String?): List<Layer> {

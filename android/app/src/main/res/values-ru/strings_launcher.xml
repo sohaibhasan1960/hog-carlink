@@ -182,4 +182,16 @@
     <string name="l_notif_clear_all">Очистить всё</string>
     <string name="l_notif_dismiss">Убрать</string>
     <string name="l_notif_open_in">Открыть в %1$s</string>
+    <!-- HOG CarLink: уведомления на экране ГУ по умолчанию выкл (ADR 0066), навигаторы (ADR 0067) -->
+    <string name="l_nav_waze">Waze</string>
+    <string name="l_nav_organic">Organic Maps</string>
+    <string name="l_s_notif_off">Выкл</string>
+    <string name="l_s_notif_sender">Отправитель</string>
+    <string name="l_s_notif_full">С текстом</string>
+    <string name="l_s_notif_consent_sender">На экране машины будут видны имена отправителей; их видят все в машине.</string>
+    <string name="l_s_notif_consent_full">На экране машины будет виден текст сообщений, в том числе личных и кодов; его видят все в машине.</string>
+    <string name="l_s_notif_confirm">Включить</string>
+    <string name="l_s_notif_cancel">Отмена</string>
+    <!-- HOG: мусхаф в лаунчере только после стоянки 15 с (10 R4, ADR 0068) -->
+    <string name="l_mushaf_when_stopped">Мусхаф открывается на стоянке</string>
 </resources>

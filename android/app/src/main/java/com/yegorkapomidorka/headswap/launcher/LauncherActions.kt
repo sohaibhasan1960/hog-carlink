@@ -80,6 +80,7 @@ object LauncherActions {
         if (ref.pkg == model.navigatorPkg) { openNavigatorWindow(); return }
         // тап по уже открытому приложению: экран не меняется, поэтому проверку задачи запускаем руками
         if (model.area == Area.App(ref)) { EmbedHost.refresh(EmbedHost.app); return }
+        if (mushafBlocked(ref)) return
         model.launchLock.begin(ref.key, now)
         model.starting = model.label(ref) ?: ref.pkg
         model.appKey = ref.key
@@ -88,6 +89,92 @@ object LauncherActions {
 
 
     /** Тап по телу карточки музыки: приложение плеера на весь экран справа от рейки. */
+    // ---- HOG 10 R4 (ADR 0068): мусхаф закрывает навигатор - только после стоянки 15 с по GPS телефона ----
+    private val mushafGate = LauncherMushafGate()
+    @Volatile private var mushafGpsUntil = 0L
+
+    internal fun isMushaf(ref: AppRef?): Boolean =
+        ref != null && ref.pkg == model.context.packageName && ref.cls == com.yegorkapomidorka.headswap.desktop.DesktopAppCatalog.OWN_MUSHAF
+
+    private fun mushafAllowed(open: Boolean): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        return mushafGate.allowed(com.yegorkapomidorka.headswap.aa.PhoneSpeed.kmh, com.yegorkapomidorka.headswap.aa.PhoneSpeed.atMs, now, open)
+    }
+
+    /** Отказ на ходу: открыть его сами, как только простоим 15 с (пока греется GPS). */
+    @Volatile private var mushafPending: AppRef? = null
+    /** Какой экран был при отказе: сменился - пользователь выбрал другое, отложенное открытие снимаем (F2). */
+    private var mushafPendingScreen = ""
+    private var mushafShown = false
+
+    private fun screenKey(): String = "${model.foreign?.key}|${model.area}|${model.appKey}"
+
+    /** Мусхаф просили открыть на ходу или без скорости: не открываем, «المصحف يظهر عند التوقف», греем GPS, откроем сами. */
+    internal fun mushafBlocked(ref: AppRef): Boolean {
+        if (!isMushaf(ref)) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (mushafAllowed(open = false)) {
+            AppLog.i("LAUNCHER мусхаф открыт окном: стоянка ${mushafGate.stoppedSec(now)} с (GPS телефона)", false)
+            mushafPending = null
+            return false
+        }
+        val kmh = com.yegorkapomidorka.headswap.aa.PhoneSpeed.kmh
+        AppLog.i("LAUNCHER мусхаф не открыт: ${if (kmh < 0) "нет скорости" else "скорость ${"%.0f".format(kmh)} км/ч, стоянка ${mushafGate.stoppedSec(now)} с"}", false)
+        model.showNotice(model.context.getString(com.yegorkapomidorka.headswap.R.string.l_mushaf_when_stopped))
+        mushafGpsUntil = now + LauncherMushafGate.GPS_WARM_MS
+        mushafPending = ref
+        mushafPendingScreen = screenKey()
+        updateMushafGps(now, need = true)
+        return true
+    }
+
+    /**
+     * Раз в секунду (LauncherRoot), всегда: ворота считают стоянку непрерывно (обзор G9 M1). Мусхаф окном закрывается,
+     * если поехали или пропала скорость; мусхаф плашкой «Слоёв» уступает навигатору через [LauncherModel.mushafOk] (M2).
+     */
+    fun mushafWatch() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val area = model.area
+        val window = MushafWatchLogic.window(model.foreign != null, area is Area.App && isMushaf(area.ref), isMushaf(model.appKey?.let(AppRef::parse)))
+        val tile = model.foreign == null && area == Area.Home && model.mushafTileWanted
+        val open = window || tile && model.mushafOk
+        val ok = mushafAllowed(open)
+        if (model.mushafOk != ok) {
+            model.mushafOk = ok
+            if (tile) AppLog.i("LAUNCHER мусхаф плашкой: ${if (ok) "показан после стоянки" else "уступил навигатору (едем или нет скорости)"}", false)
+        }
+        if (window && !ok) {
+            val kmh = com.yegorkapomidorka.headswap.aa.PhoneSpeed.kmh
+            AppLog.i("LAUNCHER мусхаф закрыт: ${if (kmh < 0) "нет скорости" else "поехали, ${"%.0f".format(kmh)} км/ч"}", false)
+            model.showNotice(model.context.getString(com.yegorkapomidorka.headswap.R.string.l_mushaf_when_stopped))
+            home()
+        }
+        val shownNow = window && ok || tile && ok
+        if (mushafShown && !shownNow) mushafGate.reset()
+        mushafShown = shownNow
+        val pending = mushafPending
+        if (pending != null) {
+            if (window) mushafPending = null // открыт - снимаем только теперь
+            else if (!MushafWatchLogic.pendingAlive(mushafPendingScreen, screenKey(), now, mushafGpsUntil)) {
+                mushafPending = null
+                AppLog.i("LAUNCHER мусхаф: отложенное открытие снято (выбрали другое или вышел срок)", false)
+            } else if (ok) {
+                AppLog.i("LAUNCHER мусхаф: простояли 15 с - открываю отложенный", false)
+                // в режиме чужого лаунчера - его путём («Недавние»), иначе area останется App (B1)
+                if (model.foreign != null) ForeignActions.openRecent(pending) else openApp(pending)
+                mushafPendingScreen = screenKey() // запуск сменил экран; не открылся (debounce) - повторим
+            }
+        }
+        if (mushafPending == null) mushafGpsUntil = 0L
+        updateMushafGps(now, need = MushafWatchLogic.gpsNeeded(window, tile, mushafPending != null))
+    }
+
+    /** GPS для ворот: просьба лаунчера, отдельная от моста AA ([com.yegorkapomidorka.headswap.aa.PhoneSpeed.want]). */
+    private fun updateMushafGps(@Suppress("UNUSED_PARAMETER") now: Long, need: Boolean) {
+        if (need) com.yegorkapomidorka.headswap.aa.PhoneSpeed.start(model.context)
+        com.yegorkapomidorka.headswap.aa.PhoneSpeed.want(com.yegorkapomidorka.headswap.aa.GpsClaims.LAUNCHER, need)
+    }
+
     fun openMusicApp() {
         val pkg = MusicController.state.pkg ?: model.musicPlayer ?: return
         val entry = model.catalog.firstOrNull { it.packageName == pkg } ?: return
@@ -104,10 +191,12 @@ object LauncherActions {
 
     /**
      * Помощник кнопки голоса: Яндекс с Алисой; нет его - Gemini из Google app (только голосом, ADR 0035).
-     * Ни того ни другого - Алиса (окно покажет ошибку).
+     * HOG: ни того ни другого - тоже Gemini, Алису без Яндекса не показываем (ADR 0067).
      */
-    internal fun gemini(): Boolean = ALICE_PACKAGES.none(::installed) &&
-        installed(com.yegorkapomidorka.headswap.dex.EmbeddedDisplayPolicy.GEMINI_PACKAGE)
+    internal fun gemini(): Boolean = AssistantPick.gemini(aliceInstalled())
+
+    /** Яндекс с Алисой стоит на телефоне: только тогда видны Алиса и её настройки (ADR 0067). */
+    internal fun aliceInstalled(): Boolean = ALICE_PACKAGES.any(::installed)
 
     /** Ключ «пакет/класс» помощника для дочернего окна. */
     internal fun aliceKey(): String {
@@ -181,7 +270,6 @@ object LauncherActions {
     /** Когда последний раз звали Gemini: YouTube Music перехватываем только сразу после вопроса. */
     private var geminiAt = 0L
     private const val GEMINI_MUSIC_MS = 60_000L
-    private const val YANDEX_MUSIC = "ru.yandex.music"
 
     /**
      * Gemini на «включи музыку» открывает YouTube Music: Яндекс Музыку он не знает (стенд 07.11). Задачу закрываем,
@@ -189,8 +277,8 @@ object LauncherActions {
      */
     private fun musicFromGemini(t: android.app.ActivityManager.RunningTaskInfo) {
         val ytm = com.yegorkapomidorka.headswap.dex.PhoneAssistant.YOUTUBE_MUSIC
-        // плеер не выбран («Плеер телефона») - Яндекс Музыка, если стоит: ради неё перехват и затеян
-        val player = model.musicPlayer ?: model.localPlayer ?: YANDEX_MUSIC.takeIf(::installed)
+        // HOG (ADR 0067): только выбранный плеер; не выбран - YouTube Music не трогаем (раньше подставлялась Яндекс Музыка)
+        val player = AssistantPick.geminiMusicTarget(model.musicPlayer, model.localPlayer)
         if (android.os.SystemClock.uptimeMillis() - geminiAt > GEMINI_MUSIC_MS || player == null || player == ytm) {
             AppLog.i("ASSIST YouTube Music не трогаем (Gemini не звали или плеер ${player ?: "не выбран"})", false)
             return

@@ -27,4 +27,10 @@
     <string name="obd_codes">Fault codes: %1$s</string>
     <string name="obd_soc">Battery charge: %1$s%%</string>
     <string name="obd_soc_none">The car did not answer the battery request</string>
+    <!-- HOG: разрешение с объяснением и путь после отказа, отключение адаптера (11 R10) -->
+    <string name="obd_perm_why">To show the paired OBD adapter and connect to it, the app needs the “Nearby devices” permission. It does not scan for devices or use your location.</string>
+    <string name="obd_perm_grant">Allow</string>
+    <string name="obd_perm_denied">The permission was denied. Turn it on in the app settings: Permissions, Nearby devices.</string>
+    <string name="obd_perm_settings">Open app settings</string>
+    <string name="obd_unplug">Unplug the adapter from the OBD port after use: an adapter left plugged in can be paired by someone else.</string>
 </resources>

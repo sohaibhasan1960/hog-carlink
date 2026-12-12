@@ -34,7 +34,17 @@ data class NotifRaw(
     val text: String,
 )
 
+/** Уведомления на экране ГУ (ADR 0066): выкл (по умолчанию), только отправитель, отправитель и текст. */
+enum class NotifMode { OFF, SENDER, FULL;
+    companion object {
+        fun of(on: Boolean, text: Boolean): NotifMode = if (!on) OFF else if (text) FULL else SENDER
+    }
+}
+
 object NotificationsLogic {
+    /** Показать на экране больше, чем сейчас, - только после экрана согласия; меньше - сразу. */
+    fun needsConsent(from: NotifMode, to: NotifMode): Boolean = to.ordinal > from.ordinal
+
     // Notification.FLAG_*
     const val FLAG_ONGOING = 0x2
     const val FLAG_NO_CLEAR = 0x20
@@ -98,6 +108,20 @@ object NotificationsLogic {
         if (initial || shadeOpen || !onScreen) return false
         if (next.importance < IMPORTANCE_DEFAULT) return false
         return prev == null || prev.text != next.text
+    }
+
+    /**
+     * Что видно на экране ГУ: кто и о чём. [showText] выкл (по умолчанию, ADR 0066) - вместо текста название
+     * приложения: экран видят все в машине, а в тексте бывают личные сообщения и коды.
+     */
+    fun shown(e: NotifEntry, appLabel: String, showText: Boolean): Pair<String, String> =
+        if (showText) e.who to e.text else e.who to appLabel
+
+    /** Строка язычка: текст; без текста - «кто · приложение» (или одно приложение, если «кто» и есть оно). */
+    fun tongue(e: NotifEntry, appLabel: String, showText: Boolean): String = when {
+        showText -> e.text
+        e.who.isBlank() || e.who == appLabel -> appLabel
+        else -> "${e.who} · $appLabel"
     }
 
     /** Сколько держать язычок: 4 с и по секунде на каждые 40 символов, не больше 10 с. */

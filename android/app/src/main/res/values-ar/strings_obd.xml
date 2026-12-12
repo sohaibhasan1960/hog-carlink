@@ -27,4 +27,10 @@
     <string name="obd_codes">أكواد الأعطال: %1$s</string>
     <string name="obd_soc">شحن البطارية: %1$s%%</string>
     <string name="obd_soc_none">لم تُجب السيارة على طلب الشحن</string>
+    <!-- HOG: разрешение с объяснением и путь после отказа, отключение адаптера (11 R10) -->
+    <string name="obd_perm_why">لعرض محوّل OBD المقترن والاتصال به يحتاج التطبيق إذن «الأجهزة المجاورة». لا يبحث عن أجهزة ولا يستعمل موقعك.</string>
+    <string name="obd_perm_grant">السماح</string>
+    <string name="obd_perm_denied">رُفض الإذن. فعّله من إعدادات التطبيق: الأذونات، الأجهزة المجاورة.</string>
+    <string name="obd_perm_settings">فتح إعدادات التطبيق</string>
+    <string name="obd_unplug">افصل المحوّل عن منفذ OBD بعد الاستعمال: المحوّل الموصول دائمًا قد يقترن به غيرك.</string>
 </resources>

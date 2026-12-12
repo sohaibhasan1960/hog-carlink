@@ -116,7 +116,7 @@
     <string name="step_mode_title">Выберите режим</string>
     <string name="step_mode_subtitle">Что показывать на магнитоле. Сменить можно в Настройках в любой момент.</string>
     <string name="step_mode_aa_body">Стандартный AA: карты, музыка и звонки из Android Auto. Работает через его сервер ГУ.</string>
-    <string name="step_mode_own_body">На магнитоле свой рабочий стол HOG CarLink или автолаунчер с телефона.</string>
+    <string name="step_mode_own_body">На магнитоле свой рабочий стол HOG CarLink или автолаунчер с телефона. Активация также даёт приложению чтение уведомлений телефона; на экране машины они видны, только если их включить (по умолчанию выключены).</string>
     <string name="step_mode_warn_title">Внимание</string>
     <string name="step_mode_warn_body">Для этого режима понадобятся режим разработчика Android и активация HOG CarLink через «Отладку по Wi-Fi».</string>
     <string name="step_mode_warn_risk">Это рискованные настройки. Включаете их на свой страх и риск.</string>

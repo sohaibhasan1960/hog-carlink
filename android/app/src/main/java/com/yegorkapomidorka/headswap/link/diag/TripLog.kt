@@ -169,6 +169,8 @@ class TripLog {
                 }
             }
             "hifz" -> if (k["ev"] == "page-done") inc("hifz.pages", 1)
+            // 10 R1 (в): последний режим моста в рейсе; 1 - свой лаунчер (desktop), 0 - Android Auto
+            "bridge" -> when (k["mode"]) { "desktop" -> acc["bridge.desktop"] = 1; "aa" -> acc["bridge.desktop"] = 0 }
             "mushaf" -> when (k["ev"]) {
                 "open" -> {
                     inc("mushaf.open", 1)

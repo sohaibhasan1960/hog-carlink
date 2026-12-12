@@ -1,5 +1,7 @@
 package com.yegorkapomidorka.headswap.ui
 
+import com.yegorkapomidorka.headswap.tesla.TeslaLan
+import androidx.core.view.isNotEmpty
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -84,6 +86,9 @@ class QuranScreen(host: MainActivity) : Screen(host) {
 
     private fun pageNames(page: Int) = QuranPages.surahs(page).joinToString("، ") { Quran.name(it) }
 
+    /** Вернулись из запроса «Локальной сети» (11 R7) - перерисовать подсказку. */
+    override fun onPermissionResult() { if (hifzBox.isNotEmpty()) buildHifz() }
+
     private fun buildHifz() {
         val c = ctx
         hifzBox.removeAllViews()
@@ -167,6 +172,12 @@ class QuranScreen(host: MainActivity) : Screen(host) {
         // HOG: «شاشة تسلا» - мусхаф и план в браузере Tesla (у неё нет CarLife / Android Auto)
         val tesla = com.yegorkapomidorka.headswap.tesla.TeslaWeb
         hifzBox.addView(ToggleRow(c, c.getString(R.string.tesla_title), c.getString(R.string.tesla_sub), tesla.enabled(c)) { on ->
+            // 11 R7: Android 17+ - без «Локальной сети» Tesla до страницы не достучится; спрашиваем с объяснением
+            if (on && TeslaLan.needsAsk(android.os.Build.VERSION.SDK_INT, TeslaLan.granted(c))) {
+                AlertDialog.Builder(host).setTitle(R.string.tesla_title).setMessage(R.string.tesla_lan_why)
+                    .setPositiveButton(R.string.tesla_lan_ok) { _, _ -> TeslaLan.request(host) }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
             tesla.setEnabled(c, on)
             com.yegorkapomidorka.headswap.tesla.TeslaWebService.apply(c)
             hifzBox.postDelayed({ buildHifz() }, 400)
@@ -179,6 +190,18 @@ class QuranScreen(host: MainActivity) : Screen(host) {
                 pad(c, 16, 0, 16, 0)
                 lineHeight = c.dp(22)
                 setTextIsSelectable(true)
+            }, lp(MATCH, WRAP))
+            if (TeslaLan.needsAsk(android.os.Build.VERSION.SDK_INT, TeslaLan.granted(c))) {
+                hifzBox.addView(c.text(c.getString(R.string.tesla_lan_denied), 14f, 500, c.clr(R.color.warn)).apply { pad(c, 16, 0, 16, 0) }, lp(MATCH, WRAP))
+                hifzBox.addView(c.linkButton(c.getString(R.string.tesla_lan_ok)).apply { setOnClickListener { TeslaLan.request(host) } }, lp(MATCH, WRAP))
+            }
+            // 11 R5 (д): новый ключ - старый адрес (в чужом браузере, на снимке экрана) больше не откроет страницу
+            hifzBox.addView(c.linkButton(c.getString(R.string.tesla_new_key)).apply {
+                setOnClickListener {
+                    AlertDialog.Builder(host).setTitle(R.string.tesla_new_key).setMessage(R.string.tesla_new_key_warn)
+                        .setPositiveButton(R.string.tesla_new_key) { _, _ -> tesla.newKey(c); buildHifz() }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                }
             }, lp(MATCH, WRAP))
         }
         hifzBox.addView(c.text(c.getString(R.string.hf_note), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(19) })

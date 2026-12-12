@@ -148,7 +148,7 @@ private fun NotificationsOverlayBody(barBandH: Int) {
     // язычок убирает себя сам: 4 с и секунда на каждые 40 символов
     LaunchedEffect(head?.seq) {
         val h = head ?: return@LaunchedEffect
-        kotlinx.coroutines.delay(NotificationsLogic.showMs(h.item.entry.text))
+        kotlinx.coroutines.delay(NotificationsLogic.showMs(NotificationsLogic.tongue(h.item.entry, h.item.appLabel, repo.showText)))
         repo.endHeadsUp(h.seq)
     }
 
@@ -294,7 +294,7 @@ private fun TongueBody(item: NotifItem, minW: Int, maxW: Int, dragThr: Float, li
     val repo = NotificationsRepo
     Pressable(
         Modifier.widthIn(min = m.dp(minW), max = m.dp(maxW)).width(IntrinsicSize.Max),
-        description = item.entry.who + ": " + item.entry.text,
+        description = NotificationsLogic.shown(item.entry, item.appLabel, repo.showText).let { (w, t) -> "$w: $t" },
         focusShape = RoundedCornerShape(bottomStart = m.dp(px(44f)), bottomEnd = m.dp(px(44f))),
         onTap = { repo.openShade(item.key) },
     ) {
@@ -305,7 +305,7 @@ private fun TongueBody(item: NotifItem, minW: Int, maxW: Int, dragThr: Float, li
         ) {
             NotifAvatar(item, px(72f))
             Spacer(Modifier.width(m.dp(px(28f))))
-            Txt(item.entry.text, s.f1, color = Pal.TEXT, weight = FontWeight.Medium, maxLines = 2)
+            Txt(NotificationsLogic.tongue(item.entry, item.appLabel, repo.showText), s.f1, color = Pal.TEXT, weight = FontWeight.Medium, maxLines = 2)
         }
         // полоска лежит на нижнем крае вместе с язычком; тач-зона - T x 2T от нижней кромки вверх
         // сдвиг к месту полоски на строке статуса — на обёртке (рамку шайбы Pressable рисует до своего modifier)
@@ -385,13 +385,15 @@ private fun NotifRow(item: NotifItem, expanded: Boolean) {
     fun px(v: Float) = Math.round(v * k)
     val repo = NotificationsRepo
     val e = item.entry
+    // «Только отправитель» (по умолчанию, ADR 0066): вместо текста - название приложения
+    val (who, text) = NotificationsLogic.shown(e, item.appLabel, repo.showText)
     val launch = if (expanded) repo.launchRef(e.pkg) else null
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // cooperative: список под строками прокручивается пальцем; сдвиг по горизонтали дальше порога убирает строку
             Pressable(
                 Modifier.weight(1f).heightIn(min = m.dp(s.t)),
-                description = e.who + ": " + e.text,
+                description = "$who: $text",
                 cooperative = true,
                 onSwipe = { dx, dy -> if (abs(dx) > px(80f) && abs(dx) > 2 * abs(dy)) { repo.dismiss(item.key); true } else false },
                 onTap = { repo.toggleExpanded(item.key) },
@@ -403,8 +405,8 @@ private fun NotifRow(item: NotifItem, expanded: Boolean) {
                 ) {
                     NotifAvatar(item, px(64f))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(m.dp(2))) {
-                        Txt(e.who, s.f2, color = Pal.TEXT, weight = FontWeight.Bold)
-                        Txt(e.text, s.f2, color = Pal.SEC2, maxLines = if (expanded) 40 else 2)
+                        Txt(who, s.f2, color = Pal.TEXT, weight = FontWeight.Bold)
+                        Txt(text, s.f2, color = Pal.SEC2, maxLines = if (expanded) 40 else 2)
                     }
                     Txt(NotificationsLogic.time(e.postTime), max(14, Math.round(s.f2 * 0.8f)), color = Pal.SEC2, weight = FontWeight.SemiBold, mono = true)
                 }

@@ -146,7 +146,7 @@
     <string name="step_mode_title">Choose a mode</string>
     <string name="step_mode_subtitle">What to show on the head unit. You can change it in Settings at any time.</string>
     <string name="step_mode_aa_body">Standard AA: maps, music and calls from Android Auto. Works through its head-unit server.</string>
-    <string name="step_mode_own_body">The head unit shows the HOG CarLink desktop or a car launcher from the phone.</string>
+    <string name="step_mode_own_body">The head unit shows the HOG CarLink desktop or a car launcher from the phone. Activation also lets the app read phone notifications; they appear on the car screen only if you turn them on (off by default).</string>
     <string name="step_mode_warn_title">Attention</string>
     <string name="step_mode_warn_body">This mode needs Android developer mode and HOG CarLink activation through “Wireless debugging”.</string>
     <string name="step_mode_warn_risk">These are risky settings. You turn them on at your own risk.</string>

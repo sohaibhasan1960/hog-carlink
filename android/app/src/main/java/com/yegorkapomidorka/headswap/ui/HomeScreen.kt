@@ -40,6 +40,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private val stagesBox = ctx.vbox()
     /** HOG CarLink: вопрос «поделиться отпечатком незнакомой машины» (CarPrints), когда такая машина была. */
     private val printBox = ctx.vbox()
+    /** HOG CarLink: отладка по сети открыта (ADB TCP 5555 / беспроводная отладка) - карточка AdbNotice, ADR 0068. */
+    private val adbBox = ctx.vbox()
     private val footer = ctx.vbox(4)
     private var lastState: HomeState? = null
     private var lastDesk: DesktopHomeState? = null
@@ -88,6 +90,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         body.addView(heroBox, lp(MATCH, WRAP))
         body.addView(c.card(24).apply { pad(c, 0, 6, 0, 6); addView(stagesBox, lp(MATCH, WRAP)) }, lp(MATCH, WRAP))
         body.addView(printBox, lp(MATCH, WRAP))
+        body.addView(adbBox, lp(MATCH, WRAP))
         // HOG CarLink: быстрый доступ плитками 2x2 (дизайн PhoneHome.dc.html) вместо столбика текстовых ссылок
         body.addView(c.sectionTitle(c.getString(R.string.home_quick)).apply { pad(c, 4, 8, 4, 0) })
         body.addView(quickGrid(), lp(MATCH, WRAP))
@@ -118,6 +121,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         // открыли экран: проверяем сервер ГУ короткой сессией (в режиме «Свой лаунчер» порт 5277 не нужен)
         if (!desktopMode) AaServerCheck.wantAuto()
         renderPrintAsk()
+        AdbNotice.render(adbBox, desktopMode)
         tick()
     }
 

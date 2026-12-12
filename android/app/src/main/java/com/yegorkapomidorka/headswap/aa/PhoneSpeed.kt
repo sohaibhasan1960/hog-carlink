@@ -68,10 +68,24 @@ object PhoneSpeed {
         }
     }
 
-    /** Включить или выключить сам GPS (раз в секунду); пассивная подписка не трогается. */
-    @SuppressLint("MissingPermission")
+    /** Кто просит GPS (мост AA, лаунчер): GPS горит, пока просит хоть один (HOG, ADR 0068). */
+    private val claims = GpsClaims()
+
+    /** Мост AA (BridgeService): включить или выключить сам GPS; пассивная подписка не трогается. */
+    fun setGps(on: Boolean) = want(GpsClaims.AA, on)
+
+    /**
+     * Просьба владельца [owner] о GPS. Один владелец не гасит GPS другого. Если включить не вышло (GPS выключен
+     * в системе), следующий вызов пробует снова.
+     */
     @Synchronized
-    fun setGps(on: Boolean) {
+    fun want(owner: String, on: Boolean) {
+        claims.set(owner, on)
+        apply(claims.active)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun apply(on: Boolean) {
         val m = lm ?: return
         if (on == gps) return
         try {
@@ -99,6 +113,7 @@ object PhoneSpeed {
         } catch (_: Exception) {
         }
         gps = false
+        claims.clear()
         try {
             m.removeUpdates(listener)
         } catch (_: Exception) {

@@ -58,7 +58,12 @@ internal object LauncherModel {
     var animations by mutableStateOf(true)
     var autoplay by mutableStateOf(true)
     /** «Уведомления» телефона на экране ГУ (слушатель - [NotificationsRepo]). */
-    var notifications by mutableStateOf(true)
+    var notifications by mutableStateOf(false)
+    /** Текст уведомлений на экране ГУ ([LauncherPrefs.notifText]). */
+    var notifText by mutableStateOf(false)
+    /** Режим, который ждёт согласия на экране настроек (ADR 0066); null - не ждёт. */
+    var notifPending by mutableStateOf<NotifMode?>(null)
+    val notifMode: NotifMode get() = NotifMode.of(notifications, notifText)
     /** «Алиса только голосом» ([LauncherPrefs.aliceVoiceOnly]). */
     var aliceVoiceOnly by mutableStateOf(true)
     var localPlayer by mutableStateOf<String?>(null)
@@ -90,7 +95,15 @@ internal object LauncherModel {
     /** Ключ запуска приложения плашки из каталога; null - не установлено (или каталог ещё грузится). */
     val tileAppKey: String? get() = catalog.firstOrNull { it.packageName == tileApp }?.key
     /** Установлено ли приложение; пока каталог не загружен - да, чтобы не сбросить выбор. Навигатор - нет: у него своё окно. */
-    fun installed(pkg: String): Boolean = pkg != navigatorPkg && (!catalogLoaded || catalog.any { it.packageName == pkg })
+    fun installed(pkg: String): Boolean = installedRaw(pkg) && LauncherMushafGate.tileShowable(pkg, ownPkg, mushafOk)
+    private val ownPkg: String get() = if (::appCtx.isInitialized) appCtx.packageName else ""
+    private fun installedRaw(pkg: String): Boolean = pkg != navigatorPkg && (!catalogLoaded || catalog.any { it.packageName == pkg })
+    /** HOG (ADR 0068): мусхаф можно показать - простояли 15 с по GPS телефона. Ставит [LauncherActions.mushafWatch]. */
+    var mushafOk by mutableStateOf(false)
+    /** На главном плашка выбрана под мусхаф (без ворот): ему нужен GPS, чтобы набрать стоянку. */
+    val mushafTileWanted: Boolean
+        get() = tileApp == ownPkg &&
+            CardView.APP in HomeTilesLogic.normalize(HomeTiles(cardView, smallView, tileApp), homeLayout, installedRaw(tileApp)).let { listOf(it.big, it.small) }
     /** Плашки с учётом правил. */
     val tiles: HomeTiles
         get() = HomeTilesLogic.normalize(HomeTiles(cardView, smallView, tileApp), homeLayout, installed(tileApp))
@@ -180,6 +193,8 @@ internal object LauncherModel {
         animations = prefs.animations
         autoplay = prefs.autoplay
         notifications = prefs.notifications
+        notifText = prefs.notifText
+        NotificationsRepo.showText = notifText
         NotificationsRepo.setEnabled(notifications)
         aliceVoiceOnly = prefs.aliceVoiceOnly
         hideStatusBar = prefs.hideStatusBar
@@ -270,6 +285,23 @@ internal object LauncherModel {
         aliceVoiceOnly = on; prefs.aliceVoiceOnly = on
     }
     fun chooseNotifications(on: Boolean) { notifications = on; prefs.notifications = on; NotificationsRepo.setEnabled(on) }
+
+    /** Пилюля режима уведомлений: показать больше, чем сейчас, - только после согласия ([notifPending]). */
+    fun requestNotifMode(mode: NotifMode) {
+        if (NotificationsLogic.needsConsent(notifMode, mode)) notifPending = mode
+        else { notifPending = null; applyNotifMode(mode) }
+    }
+
+    fun confirmNotifMode() { notifPending?.let(::applyNotifMode); notifPending = null }
+
+    fun cancelNotifMode() { notifPending = null }
+
+    private fun applyNotifMode(mode: NotifMode) {
+        notifText = mode == NotifMode.FULL
+        prefs.notifText = notifText
+        NotificationsRepo.showText = notifText
+        chooseNotifications(mode != NotifMode.OFF)
+    }
     fun chooseLocalPlayer(pkg: String?) { localPlayer = pkg; prefs.localPlayer = pkg }
     fun chooseOnlinePlayer(pkg: String?) { onlinePlayer = pkg; prefs.onlinePlayer = pkg }
     private val currentTiles: HomeTiles get() = HomeTiles(cardView, smallView, tileApp)
@@ -362,6 +394,12 @@ internal object LauncherModel {
         area = next
     }
     fun home() { go(Area.Home); previous = null }
+
+    /** HOG: короткое сообщение внизу экрана (например «المصحف يظهر عند التوقف»), гаснет через [NOTICE_MS]. */
+    var notice by mutableStateOf<String?>(null)
+    var noticeAt = 0L
+    fun showNotice(text: String) { notice = text; noticeAt = now() }
+    const val NOTICE_MS = 4_000L
 
     /** «Назад» с экрана лаунчера: на предыдущий экран, если он был не главным, иначе на главный. */
     fun back() {

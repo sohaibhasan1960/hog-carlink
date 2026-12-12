@@ -356,4 +356,6 @@
     <string name="set_car_model_sub">Choose your car by hand if the app did not recognize it</string>
     <string name="set_install_mode">Install mode (for centres)</string>
     <string name="set_install_mode_sub">Every setup step with the wake test and the connection test, then a report you share yourself</string>
+    <!-- HOG 10 R6: видео и браузер на экране машины -->
+    <string name="apps_passenger_parked">For the passenger, and when parked</string>
 </resources>

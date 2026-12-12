@@ -96,7 +96,8 @@
     <string name="tesla_sub">Мусхаф, план заучивания и индикатор намаза в браузере машины</string>
     <string name="tesla_steps">1. Включите точку доступа на телефоне.
 2. Подключите Tesla к сети телефона в настройках Wi-Fi машины.
-3. Откройте браузер Tesla и введите адрес:</string>
+3. Чтобы страница не пропадала в движении, включите для этой сети «Remain Connected in Drive» в настройках Wi-Fi Tesla, если он есть.
+4. Откройте браузер Tesla и введите адрес:</string>
     <string name="tesla_no_ip">Сети ещё нет: включите точку доступа и вернитесь сюда.</string>
     <string name="tesla_notif">Экран Tesla работает</string>
     <string name="hf_car_juz">Джуз %1$d</string>

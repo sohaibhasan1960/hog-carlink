@@ -9,16 +9,16 @@ import org.junit.Test
 class HuAppsTest {
     private val fermata = HuApps.CATALOG.first { it.name == "Fermata Auto" }
     private val parkedTube = HuApps.CATALOG.first { it.name == "ParkedTube" }
-    private val carStream = HuApps.CATALOG.first { it.name == "CarStream" }
+    private val carStream = HuApps.ALL.first { it.name == "CarStream" }
     private val browser = HuApps.CATALOG.first { it.name == "AABrowser" }
 
     @Test
     fun catalogHasFourAppsWithGithubReleases() {
         assertEquals(
             listOf("me.aap.fermata.auto.dear.google.why", "com.google.android.kk", "dev.codex.aaparkedyoutube", "com.kododake.aabrowser"),
-            HuApps.CATALOG.map { it.pkg },
+            HuApps.ALL.map { it.pkg }, // CarStream в коде, но не в каталоге (10 R6)
         )
-        assertTrue(HuApps.CATALOG.all { it.url.startsWith("https://github.com/") && it.url.endsWith("/releases") })
+        assertTrue(HuApps.ALL.all { it.url.startsWith("https://github.com/") && it.url.endsWith("/releases") })
     }
 
     @Test
@@ -85,7 +85,7 @@ class HuAppsTest {
     fun catalogAppMissedByQueriesStillInstalled() {
         val r = select(emptyList(), installed = setOf(fermata.pkg))
         assertEquals(listOf(fermata.pkg), r.installed)
-        assertEquals(listOf(carStream, parkedTube, browser), r.recommended)
+        assertEquals(listOf(parkedTube, browser), r.recommended)
     }
 
     @Test
@@ -130,6 +130,10 @@ class HuAppsTest {
 
     @Test
     fun catalogSizeIsFour() {
-        assertEquals(4, HuApps.CATALOG.size)
+        // HOG 10 R6: CarStream скрыт из каталога, но в коде остаётся
+        assertEquals(4, HuApps.ALL.size)
+        assertEquals(3, HuApps.CATALOG.size)
+        assertTrue(carStream !in HuApps.CATALOG)
+        assertTrue(parkedTube.passenger && browser.passenger && !fermata.passenger)
     }
 }

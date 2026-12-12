@@ -91,6 +91,8 @@ object Upgrade40Notice {
             },
             lp(MATCH, c.dp(44)).margins(c, 0, 4, 0, 0),
         )
+        // HOG (10 R1 б, ADR 0067): лаунчер - раздел «متقدّم», окно 4.0 больше не ведёт к шагу выбора режима; кнопка остаётся в коде
+        panel.getChildAt(panel.childCount - 1).visibility = View.GONE
 
         return FrameLayout(c).apply {
             pad(c, 16, 24, 16, 24)

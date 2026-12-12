@@ -10,7 +10,7 @@
     <string name="u40_need_1">خيارات المطوّرين وتصحيح الأخطاء اللاسلكي. هذه إعدادات فيها مخاطرة، تفعّلها على مسؤوليتك</string>
     <string name="u40_need_2">بعد إعادة تشغيل الهاتف، فعّل من جديد: يستغرق نصف دقيقة</string>
     <string name="u40_need_3">الصوت حاليًا عبر بلوتوث شاشة السيارة فقط</string>
-    <string name="u40_where">الإعدادات ← الوضع</string>
+    <string name="u40_where">الإعدادات ← متقدّم ← الوضع</string>
     <string name="u40_ok">فهمت</string>
     <string name="u40_try">جرّب المشغّل الخاص</string>
 </resources>

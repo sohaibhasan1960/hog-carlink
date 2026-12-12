@@ -168,22 +168,24 @@ public final class ManualAccessLauncher {
     }
 
     /**
-     * Phone notifications on the head unit screen: the listener is enabled from the shell, like the other grants, and
-     * (Android 15+) allowed to see sensitive content such as one-time codes. Optional: any failure is only reported,
-     * the activation itself never depends on it.
+     * Phone notifications on the head unit screen: the listener is enabled from the shell, like the other grants. The
+     * screen shows nothing until the user turns notifications on in the launcher settings (off by default, ADR 0066).
+     * Sensitive content (Android 15+, one-time codes) is never requested: the op goes back to the system default.
+     * Optional: any failure is only reported, the activation itself never depends on it.
      */
     private static void grantNotificationAccess(String packageName) {
         try {
             run(5000, "cmd", "notification", "allow_listener", ManualAccessPolicy.notificationListener(packageName));
+            System.out.println("Чтение уведомлений телефона разрешено HeadSwap. На экране ГУ они появятся, только если включить их в настройках лаунчера.");
         } catch (Exception error) {
             System.out.println("Уведомления на экране ГУ: доступ не выдан (" + safe(error.getMessage()) + ").");
         }
-        // The op appeared in Android 15; older systems have nothing to allow and would print a spurious error.
-        if (Build.VERSION.SDK_INT >= 35) {
+        String[] reset = ManualAccessPolicy.sensitiveNotificationsReset(packageName, Build.VERSION.SDK_INT);
+        if (reset != null) {
             try {
-                run(5000, "appops", "set", packageName, "RECEIVE_SENSITIVE_NOTIFICATIONS", "allow");
-            } catch (Exception error) {
-                System.out.println("Уведомления на экране ГУ: содержимое скрытых уведомлений недоступно (" + safe(error.getMessage()) + ").");
+                run(5000, reset);
+            } catch (Exception ignored) {
+                // nothing was granted, nothing to take back
             }
         }
     }

@@ -84,6 +84,19 @@ public final class ManualAccessPolicy {
         return packageName + "/" + NOTIFICATION_LISTENER_CLASS;
     }
 
+    /** Android 15+ app op for sensitive notification content (one-time codes and the like). */
+    public static final String SENSITIVE_NOTIFICATIONS_OP = "RECEIVE_SENSITIVE_NOTIFICATIONS";
+
+    /**
+     * HOG (ADR 0066): sensitive notification content is never requested. Activation resets the op to the system default,
+     * which also takes back an "allow" written by an earlier version. Null below Android 15, where the op does not exist.
+     */
+    public static String[] sensitiveNotificationsReset(String packageName, int sdk) {
+        requirePackage(packageName);
+        if (sdk < 35) return null;
+        return new String[] { "appops", "set", packageName, SENSITIVE_NOTIFICATIONS_OP, "default" };
+    }
+
     public static List<String> arguments(Options options) {
         requirePackage(options.packageName);
         requireToken(options.token);

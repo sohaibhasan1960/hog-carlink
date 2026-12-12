@@ -65,11 +65,13 @@ import kotlinx.coroutines.withContext
 enum class SettingsPage { LOOK, NAVIGATOR, MUSIC, HOME, SYSTEM, ABOUT, COLORS }
 
 /** Навигаторы раздела «Навигатор», плитки 2x2 в порядке макета. */
-private val NAV_TILES = listOf(
+private val NAV_LABELS = mapOf(
+    NavigatorPick.GOOGLE_MAPS to R.string.l_nav_google_maps,
+    NavigatorPick.WAZE to R.string.l_nav_waze,
     NavigatorPick.YANDEX_NAVI to R.string.l_nav_yandex_navi,
-    "ru.dublgis.dgismobile" to R.string.l_nav_2gis,
     NavigatorPick.YANDEX_MAPS to R.string.l_nav_yandex_maps,
-    "com.google.android.apps.maps" to R.string.l_nav_google_maps,
+    NavigatorPick.DGIS to R.string.l_nav_2gis,
+    NavigatorPick.ORGANIC to R.string.l_nav_organic,
 )
 
 /**
@@ -229,14 +231,17 @@ fun LauncherSettingsScreen() {
                         SettingsPage.SYSTEM -> {
                             val info = systemInfo()
                             for ((i, row) in info.withIndex()) InfoCard(row.first, row.second, d, cell(i).fillMaxWidth())
-                            SwitchCard(stringResource(R.string.l_s_notifications), model.notifications, d, cell(info.size).fillMaxWidth()) {
-                                model.chooseNotifications(it)
-                            }
-                            SwitchCard(stringResource(R.string.l_s_alice_voice), model.aliceVoiceOnly, d, cell(info.size + 1).fillMaxWidth(),
+                            var row = info.size
+                            NotifCard(d, cell(row++).fillMaxWidth())
+                            // HOG: Алиса скрыта, пока Яндекс с Алисой не стоит (ADR 0067); строка уходит, «О приложении» выше
+                            val alice = remember { LauncherActions.aliceInstalled() }
+                            if (alice) SwitchCard(stringResource(R.string.l_s_alice_voice), model.aliceVoiceOnly, d, cell(row++).fillMaxWidth(),
                                 sub = stringResource(if (model.aliceVoiceOnly) R.string.l_s_alice_voice_on else R.string.l_s_alice_voice_off)) {
                                 model.chooseAliceVoiceOnly(it)
                             }
-                            Placed(info.size + 2) { AboutLinkCard(d, Modifier) }
+                            Placed(row) { AboutLinkCard(d, Modifier) }
+                            // согласие - поверх всей страницы: текст переносится целиком, не обрезается (обзор G9 F5)
+                            if (model.notifPending != null) NotifConsentPanel(d, Modifier.fillMaxSize())
                         }
                         SettingsPage.ABOUT -> AboutPanel(d, rowH)
                     }
@@ -318,6 +323,50 @@ private fun ThemeCard(d: SettingsDims, modifier: Modifier) {
                 ThemeChoice.AUTO to R.string.l_s_theme_auto)) {
                 val label = stringResource(res)
                 Pill(label, model.theme == choice, d) { model.chooseTheme(choice) }
+            }
+        }
+    }
+}
+
+/** Согласие на показ уведомлений (ADR 0066): на всю страницу «Система», текст целиком, «Включить» / «Отмена». */
+@Composable
+private fun NotifConsentPanel(d: SettingsDims, modifier: Modifier) {
+    val m = LocalMetrics.current
+    val s = m.spec
+    val model = LauncherModel
+    val pending = model.notifPending ?: return
+    Card(modifier) {
+        Column(Modifier.fillMaxSize().padding(start = m.dp(d.padStart), end = m.dp(d.padEnd), top = m.dp(s.g8), bottom = m.dp(s.g8)),
+            verticalArrangement = Arrangement.spacedBy(m.dp(s.g8), Alignment.CenterVertically)) {
+            Txt(stringResource(R.string.l_s_notifications), s.f2, weight = FontWeight.SemiBold, ellipsis = false)
+            val text = stringResource(if (pending == NotifMode.FULL) R.string.l_s_notif_consent_full else R.string.l_s_notif_consent_sender)
+            Txt(text, s.f2, Modifier.fillMaxWidth(), maxLines = Int.MAX_VALUE, ellipsis = false)
+            Row(horizontalArrangement = Arrangement.spacedBy(m.dp(s.g8))) {
+                Pill(stringResource(R.string.l_s_notif_confirm), true, d) { model.confirmNotifMode() }
+                Pill(stringResource(R.string.l_s_notif_cancel), false, d) { model.cancelNotifMode() }
+            }
+        }
+    }
+}
+
+/**
+ * «Уведомления» (ADR 0066): три пилюли - выкл, только отправитель, с текстом. Показать больше, чем сейчас, можно
+ * только после согласия: поверх страницы [NotifConsentPanel] с текстом о том, кто увидит, и кнопками «Включить» / «Отмена».
+ */
+@Composable
+private fun NotifCard(d: SettingsDims, modifier: Modifier) {
+    val m = LocalMetrics.current
+    val s = m.spec
+    val model = LauncherModel
+    Card(modifier) {
+        Row(Modifier.fillMaxSize().padding(start = m.dp(d.padStart), end = m.dp(d.padEnd)), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(m.dp(s.g8))) {
+            run {
+                Txt(stringResource(R.string.l_s_notifications), s.f2, Modifier.weight(1f), ellipsis = true)
+                for ((mode, res) in listOf(NotifMode.OFF to R.string.l_s_notif_off, NotifMode.SENDER to R.string.l_s_notif_sender,
+                    NotifMode.FULL to R.string.l_s_notif_full)) {
+                    Pill(stringResource(res), model.notifMode == mode, d) { model.requestNotifMode(mode) }
+                }
             }
         }
     }
@@ -633,11 +682,15 @@ private fun NavigatorTiles(d: SettingsDims, rowH: Int, modifier: Modifier) {
     val s = m.spec
     val model = LauncherModel
     val installed = model.installedPackages
+    // HOG (ADR 0067): Google Maps и Waze, затем установленные; Яндекс и 2GIS без установки не показываем
+    val tiles = NavigatorPick.tiles(installed.toSet())
     Column(modifier, verticalArrangement = Arrangement.spacedBy(m.dp(d.gap))) {
         for (r in 0 until 2) {
             Row(Modifier.height(m.dp(rowH)).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(m.dp(d.gap))) {
                 for (c in 0 until 2) {
-                    val (pkg, res) = NAV_TILES[r * 2 + c]
+                    val pkg = tiles.getOrNull(r * 2 + c)
+                    if (pkg == null) { Spacer(Modifier.weight(1f)); continue }
+                    val res = NAV_LABELS.getValue(pkg)
                     val has = pkg in installed
                     val label = stringResource(res)
                     OptionBox(has && model.navigatorPkg == pkg, Modifier.weight(1f).fillMaxHeight().alpha(if (has) 1f else 0.4f),

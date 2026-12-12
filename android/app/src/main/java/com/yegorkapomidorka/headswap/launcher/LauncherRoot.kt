@@ -68,6 +68,8 @@ fun LauncherRoot(connected: Boolean) {
     LaunchedEffect(Unit) {
         while (true) {
             PhoneController.tick(model.context)
+            LauncherActions.mushafWatch() // HOG 10 R4: мусхаф на ходу не закрывает навигатор (ADR 0068)
+            if (model.notice != null && model.now() - model.noticeAt >= LauncherModel.NOTICE_MS) model.notice = null
             delay(1000)
         }
     }
@@ -101,6 +103,7 @@ fun LauncherRoot(connected: Boolean) {
                 } else if (model.foreign != null) {
                     // чужой лаунчер: только его окно и наша панель навигации, без рейки и оверлеев звонка
                     ForeignRoot()
+                    LauncherNotice() // «المصحف يظهر عند التوقف» и здесь (обзор G9-2, F1)
                 } else {
                     // рейка у начала строки: слева, в RTL справа. «Карта слева» - физическая сторона (HomeScreen).
                     // Полноэкранный YouTube забирает и её место: выход - кнопкой самого YouTube (FullscreenApp)
@@ -136,6 +139,7 @@ fun LauncherRoot(connected: Boolean) {
                         }
                         RemoveConfirm()
                     }
+                    LauncherNotice()
                 }
             }
         }
@@ -319,6 +323,24 @@ private fun StatusIcons(st: StatusInfo, showNet: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.dp(s.g4))) {
             SvgIcon(Ico.VOLUME, s.statusFs, Pal.SEC2)
             Txt(st.volume.toString(), s.statusFs, color = Pal.SEC2)
+        }
+    }
+}
+
+/** HOG: короткое сообщение лаунчера (ADR 0068) - снизу по центру, над окнами; и в режиме чужого лаунчера. */
+@Composable
+private fun LauncherNotice() {
+    val text = LauncherModel.notice ?: return
+    val metrics = LocalMetrics.current
+    val spec = metrics.spec
+    Ltr {
+        Box(Modifier.fillMaxSize().padding(bottom = metrics.dp(spec.m * 3)), contentAlignment = Alignment.BottomCenter) {
+            LocaleDir {
+                Box(Modifier.clip(RoundedCornerShape(metrics.dp(spec.radius))).background(Pal.SURFACE_HI)
+                    .padding(horizontal = metrics.dp(spec.m * 2), vertical = metrics.dp(spec.m))) {
+                    Txt(text, spec.f1)
+                }
+            }
         }
     }
 }

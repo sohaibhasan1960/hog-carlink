@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HOG CarLink: «شاشة تسلا» (tesla/, assets/tesla/index.html), ADR 0069 -->
+    <string name="tesla_notif_open_app">عنوان الصفحة في التطبيق: القرآن، قسم الحفظ.</string>
+    <string name="tesla_forbidden">الرابط ناقص. افتح العنوان كما يظهر في تطبيق HOG CarLink (القرآن، قسم الحفظ).</string>
+    <string name="tesla_passenger">مخصّص للراكب</string>
+    <string name="tesla_first_use">هذه الصفحة مخصّصة للراكب. لا ينظر إليها السائق أثناء القيادة.</string>
+    <string name="tesla_first_use_ok">فهمت</string>
+    <string name="tesla_mushaf_off">عرض المصحف أثناء القيادة مطفأ في التطبيق: هنا مؤشر الصلاة والتلاوة فقط.</string>
+    <!-- HOG: новый ключ (11 R5 д), «Локальная сеть» (11 R7) -->
+    <string name="tesla_new_key">مفتاح جديد</string>
+    <string name="tesla_new_key_warn">سيتوقف العنوان القديم للصفحة عن العمل، وتحتاج تسلا العنوان الجديد الظاهر هنا.</string>
+    <string name="tesla_lan_why">على Android 17 تصل تسلا إلى هذه الصفحة بإذن «الشبكة المحلية». بدونه لن تفتح الصفحة في السيارة.</string>
+    <string name="tesla_lan_ok">السماح بالشبكة المحلية</string>
+    <string name="tesla_lan_denied">إذن «الشبكة المحلية» غير ممنوح: لا تستطيع تسلا فتح الصفحة.</string>
+</resources>

@@ -1786,6 +1786,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             addView(c.vbox(4).apply {
                 addView(c.text(label, 17f, 500))
                 catalog?.let { addView(c.text(c.getString(it.descRes), 14f, 400, c.clr(R.color.on2))) }
+                if (catalog?.passenger == true) addView(c.text(c.getString(R.string.apps_passenger_parked), 13f, 500, c.clr(R.color.warn)))
                 if (catalog != null && HuApps.status(c, catalog).unsupported) {
                     addView(c.text(c.getString(R.string.apps_unsupported), 13f, 400, c.clr(R.color.warn)))
                 }
@@ -1845,6 +1846,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             pad(c, 16, 12, 12, 8)
             addView(c.text(app.name, 17f, 500))
             addView(c.text(c.getString(app.descRes), 14f, 400, c.clr(R.color.on2)))
+            if (app.passenger) addView(c.text(c.getString(R.string.apps_passenger_parked), 13f, 500, c.clr(R.color.warn)))
             app.reqRes?.let { addView(c.text(c.getString(it), 13f, 400, c.clr(R.color.on2))) }
             val carApp = com.yegorkapomidorka.headswap.apps.CarApp.forPkg(app.pkg)
             if (unsupported) {

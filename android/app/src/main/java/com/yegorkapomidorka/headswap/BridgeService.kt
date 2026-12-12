@@ -1344,6 +1344,8 @@ class BridgeService : Service() {
         if (wantedMode == BridgeMode.DESKTOP && desktopNotActivated(transport)) return
         reconcileHostMode(wantedMode)
         sessionMode = wantedMode
+        // HOG 10 R1 (в): режим моста в сводке поездки (ADR 0040, строка «Режим моста»)
+        WLog.ev("trip", "bridge", "mode" to wantedMode.key)
         DexState.desktopSession = wantedMode == BridgeMode.DESKTOP
         if (wantedMode == BridgeMode.DESKTOP) {
             startDesktopSession(transport)

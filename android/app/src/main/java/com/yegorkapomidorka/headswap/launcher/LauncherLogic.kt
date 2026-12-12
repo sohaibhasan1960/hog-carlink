@@ -111,8 +111,18 @@ object NavigatorPick {
     const val YANDEX_NAVI = "ru.yandex.yandexnavi"
     const val YANDEX_MAPS = "ru.yandex.yandexmaps"
     const val GOOGLE_MAPS = "com.google.android.apps.maps"
-    val KNOWN = listOf(YANDEX_NAVI, YANDEX_MAPS, "ru.dublgis.dgismobile",
-        GOOGLE_MAPS, "com.waze", "app.organicmaps")
+    const val WAZE = "com.waze"
+    const val DGIS = "ru.dublgis.dgismobile"
+    const val ORGANIC = "app.organicmaps"
+    /** HOG (ADR 0067): Google Maps и Waze первыми; Яндекс и 2GIS - только если стоят, выбор по умолчанию за ними. */
+    val KNOWN = listOf(GOOGLE_MAPS, WAZE, YANDEX_NAVI, YANDEX_MAPS, DGIS, ORGANIC)
+
+    /**
+     * Плитки выбора навигатора (сетка 2x2): Google Maps и Waze всегда (не стоят - бледные), остальные из [KNOWN] -
+     * только установленные, до четырёх.
+     */
+    fun tiles(installed: Set<String>): List<String> =
+        (listOf(GOOGLE_MAPS, WAZE) + KNOWN.drop(2).filter { it in installed }).take(4)
 
     /** Машинная часть только с подпиской Яндекс Плюс (у Карт тот же NavigationCarAppService, что у Навигатора). */
     fun needsPlus(pkg: String?): Boolean = pkg == YANDEX_NAVI || pkg == YANDEX_MAPS
@@ -240,6 +250,15 @@ object FullscreenApp {
     }
 }
 
+/** Помощник голоса и музыка после Gemini (ADR 0067): без Яндекса - ни Алисы, ни Яндекс Музыки по умолчанию. */
+object AssistantPick {
+    /** Gemini, пока Яндекс с Алисой не установлен (и когда нет ни того ни другого). */
+    fun gemini(aliceInstalled: Boolean): Boolean = !aliceInstalled
+
+    /** Куда увести музыку после Gemini: выбранный плеер или ничего. */
+    fun geminiMusicTarget(musicPlayer: String?, localPlayer: String?): String? = musicPlayer ?: localPlayer
+}
+
 /**
  * Чип плееров на карточке музыки: два слота - свой плеер телефона (любая активная сессия) и последний онлайн-плеер
  * (Я.Музыка, YouTube Music, VK Музыка - что слушали последним, иначе первый установленный). Остальные медиаприложения -
@@ -250,7 +269,7 @@ object PlayerChip {
     const val YT_MUSIC = "com.google.android.apps.youtube.music"
     const val VK = "com.uma.musicvk"
     /** Онлайн-плееры второго слота; порядок - выбор по умолчанию, пока ничего не слушали. */
-    val ONLINE = listOf(YANDEX, YT_MUSIC, VK)
+    val ONLINE = listOf(YT_MUSIC, YANDEX, VK) // HOG: YouTube Music первым (ADR 0067); Яндекс и VK - только если стоят
 
     /** APP - любой другой плеер, закреплённый во втором слоте: подпись и иконка - самого приложения. */
     enum class Kind { PHONE, YANDEX, YT_MUSIC, VK, APP }

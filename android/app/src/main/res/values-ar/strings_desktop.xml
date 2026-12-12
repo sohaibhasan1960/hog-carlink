@@ -16,7 +16,7 @@
     <string name="pa_step_2">اضغط «إقران الجهاز برمز الإقران».</string>
     <string name="pa_step_3">اكتب الرمز في إشعار HOG CarLink.</string>
     <string name="pa_step_paired">اضغط «تفعيل». الهاتف مقترن بالفعل، لا حاجة إلى رمز.</string>
-    <string name="pa_hint">كرّر التفعيل بعد إعادة تشغيل الهاتف.</string>
+    <string name="pa_hint">كرّر التفعيل بعد إعادة تشغيل الهاتف. التفعيل يمنح HOG CarLink أيضًا قراءة إشعارات الهاتف، ولا تظهر على شاشة السيارة إلا إن فعّلتها في إعدادات المشغّل (مطفأة افتراضيًا).</string>
     <string name="pa_button">تفعيل</string>
     <string name="pa_button_again">تفعيل من جديد</string>
     <string name="pa_cancel">إلغاء</string>
@@ -76,4 +76,10 @@
     <string name="pa_err_internal">خطأ داخلي أثناء تجهيز الاتصال. احفظ السجل وأعد المحاولة.</string>
     <!-- HOG CarLink: строки апстрима 4.1.1 (перевод апстрима) -->
     <string name="pa_need_usb_debug">في Android 17 فعّل أيضًا «تصحيح أخطاء USB» في خيارات المطوّر (مع إبقاء تصحيح الأخطاء اللاسلكي مفعّلًا): بدونه قد تنطفئ شاشة السيارة مع شاشة الهاتف. ثم اضغط «تفعيل» مرة أخرى.</string>
+    <!-- HOG: отладка по сети открыта (10 R5, ADR 0068) -->
+    <string name="adb_tcp_title">تصحيح الأخطاء عبر الشبكة مفتوح (المنفذ 5555)</string>
+    <string name="adb_tcp_text">المشغّل الخاص على هذا الهاتف يُبقي ADB مفتوحًا على المنفذ 5555 حتى إعادة تشغيل الهاتف. لا يدخل حاسوب جديد إلا بموافقتك على شاشة الهاتف، فلا توافق على طلب لا تعرفه.</string>
+    <string name="adb_wifi_title">تصحيح الأخطاء اللاسلكي مفعّل</string>
+    <string name="adb_wifi_text">إن لم تعد تحتاج إليه بعد التركيب فأطفئه: خيارات المطوّرين، تصحيح الأخطاء اللاسلكي.</string>
+    <string name="adb_wifi_ok">فهمت</string>
 </resources>

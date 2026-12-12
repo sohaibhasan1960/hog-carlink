@@ -38,9 +38,11 @@ internal object NotificationsRepo {
     var expandedKey by mutableStateOf<String?>(null)
         private set
 
-    /** «Уведомления» в настройках. Читает и слушатель, которому лаунчер мог ещё не успеть стартовать: [configure]. */
-    @Volatile var enabled = true
+    /** «Уведомления» в настройках (по умолчанию выкл, ADR 0066). Читает и слушатель, которому лаунчер мог ещё не успеть стартовать: [configure]. */
+    @Volatile var enabled = false
         private set
+    /** «Текст уведомлений» на экране ГУ; выкл - только отправитель и приложение (ADR 0066). */
+    var showText by mutableStateOf(false)
     private var seq = 0
     /**
      * Сколько оверлеев уведомлений сейчас в композиции (экземпляры активности при пересоздании пересекаются, поэтому счётчик).
@@ -64,7 +66,7 @@ internal object NotificationsRepo {
     }
 
     /** Из слушателя, до того как лаунчер прочитал настройки. */
-    fun configure(ctx: Context) { setEnabled(LauncherPrefs(ctx).notifications) }
+    fun configure(ctx: Context) { LauncherPrefs(ctx).let { showText = it.notifText; setEnabled(it.notifications) } }
 
     /** Первичное заполнение (подключение слушателя): без язычка. Записи, которых больше нет у системы, уходят. */
     fun sync(fresh: List<NotifItem>) {

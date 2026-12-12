@@ -17,7 +17,7 @@
     <string name="pa_step_2">Tap “Pair device with pairing code”.</string>
     <string name="pa_step_3">Type the code into the HOG CarLink notification.</string>
     <string name="pa_step_paired">Tap “Activate”. The phone is already paired, no code needed.</string>
-    <string name="pa_hint">Repeat the activation after the phone reboots.</string>
+    <string name="pa_hint">Repeat the activation after the phone reboots. Activation also lets HOG CarLink read the phone notifications; the car screen shows them only if you turn them on in the launcher settings (off by default).</string>
     <string name="pa_button">Activate</string>
     <string name="pa_button_again">Activate again</string>
     <string name="pa_cancel">Cancel</string>
@@ -76,4 +76,10 @@
     <string name="pa_err_io">Communication with wireless debugging failed. Save the log and retry.</string>
     <string name="pa_err_internal">Internal error while preparing the connection. Save the log and retry.</string>
     <string name="pa_need_usb_debug">On Android 17 also turn on USB debugging in Developer options (keep Wireless debugging on): without it the car screen can go dark together with the phone. Then tap Activate again.</string>
+    <!-- HOG: отладка по сети открыта (10 R5, ADR 0068) -->
+    <string name="adb_tcp_title">Network debugging is open (port 5555)</string>
+    <string name="adb_tcp_text">The own launcher on this phone keeps ADB open on port 5555 until the phone restarts. A new computer gets in only if you allow it on the phone screen: do not accept a request you do not recognise.</string>
+    <string name="adb_wifi_title">Wireless debugging is on</string>
+    <string name="adb_wifi_text">If you no longer need it after setup, turn it off: Developer options, Wireless debugging.</string>
+    <string name="adb_wifi_ok">Got it</string>
 </resources>
