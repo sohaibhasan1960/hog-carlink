@@ -6,7 +6,8 @@ import java.time.ZoneId
 
 /** HOG CarLink: настройки намаза, азана, икамы и азкаров. */
 class PrayerPrefs(ctx: Context) {
-    private val sp = ctx.applicationContext.getSharedPreferences("prayer", Context.MODE_PRIVATE)
+    private val app = ctx.applicationContext
+    private val sp = app.getSharedPreferences("prayer", Context.MODE_PRIVATE)
 
     /** Главный выключатель: без него будильники не ставятся. */
     var enabled: Boolean
@@ -152,10 +153,16 @@ class PrayerPrefs(ctx: Context) {
         preAdhanMinutes = preAdhanMinutes,
     )
 
-    /** Времена на дату по сохранённому месту; null - места ещё нет. */
-    fun day(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): DayTimes? {
+    /** Времена на дату по сохранённому месту; null - места ещё нет. Источник - [resolved] (ADR 0048). */
+    fun day(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): DayTimes? = resolved(date)?.times
+
+    /** Времена и их источник: таблица министерства (Иордания) или расчёт на телефоне. */
+    fun resolved(date: LocalDate): PrayerTimes.Resolved? {
         if (!hasLocation) return null
-        return PrayerCalc.day(date, lat, lon, method, madhab, IntArray(6) { adjust(Prayer.values()[it]) })
+        val store = OfficialStore.get(app)
+        return PrayerTimes.resolve(date, lat, lon, country, method, madhab, IntArray(6) { adjust(Prayer.values()[it]) }) { r, d ->
+            store.get(r, d)?.day
+        }
     }
 
     companion object {

@@ -57,6 +57,13 @@ object PrayerIndicator {
         return null
     }
 
+    /**
+     * HOG (04 R6): отсчёт в названии вкладки «مواقيت» - только в окне напоминания перед азаном ([preAdhanMin] минут):
+     * смена названия перестраивает вкладки Android Auto, поэтому раз в минуту - только здесь, а не весь день.
+     */
+    fun countdownInTab(s: State, preAdhanMin: Int): Boolean =
+        preAdhanMin > 0 && s.phase != Phase.IQAMA && s.remainMs <= preAdhanMin * PrayerPlan.MIN
+
     /** «01:12:45» больше часа, иначе «12:45». */
     fun clock(ms: Long): String {
         val s = (ms.coerceAtLeast(0) + 999) / 1000

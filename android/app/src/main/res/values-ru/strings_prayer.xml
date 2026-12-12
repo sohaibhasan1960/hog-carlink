@@ -11,7 +11,7 @@
     <string name="pr_stop">Стоп</string>
     <string name="pr_ch_play">Азан и азкары</string>
     <string name="pr_ch_info">Напоминания о намазе</string>
-    <string name="pr_ch_adhan">Азан (вне машины)</string>
+    <string name="pr_ch_adhan">Уведомление азана</string>
     <string name="pr_fajr">Фаджр</string>
     <string name="pr_sunrise">Восход</string>
     <string name="pr_dhuhr">Зухр</string>
@@ -23,12 +23,12 @@
     <string name="pr_listen">Слушать</string>
     <string name="pr_locate">Определить место</string>
     <string name="pr_enable">Азан и напоминания</string>
-    <string name="pr_enable_sub">Азан, икама и азкары по местному времени. В машине - звук, вне машины - уведомление.</string>
+    <string name="pr_enable_sub">Азан, икама и азкары по местному времени, со звуком в машине. Вне машины оповещений нет, если не включено «Звук и вне машины».</string>
     <string name="pr_listen_now">Слушать сейчас</string>
     <string name="pr_test_adhan">Проверить азан</string>
     <string name="pr_read_text">Текст азкаров</string>
     <string name="pr_install_voice">Установить арабский голос</string>
-    <string name="pr_credits">Время рассчитывается на телефоне. Текст азкаров: «Крепость мусульманина» (набор Seen-Arabic, MIT); записи - hisnmuslim.com и mp3quran.net. Встроенные азаны: Wikimedia Commons (CC0; Aaqib Azeez, CC BY-SA 4.0).</string>
+    <string name="pr_credits">В Иордании время берётся из таблицы Министерства вакфов (awqaf.gov.jo), когда она доступна; иначе рассчитывается на телефоне. Текст азкаров: «Крепость мусульманина» (набор Seen-Arabic, MIT); записи - hisnmuslim.com и mp3quran.net. Встроенные азаны: Wikimedia Commons (CC0; Aaqib Azeez, CC BY-SA 4.0).</string>
     <string name="pr_no_place">Место не задано. Нажмите «Определить место».</string>
     <string name="pr_auto">автоматически</string>
     <string name="pr_next">Следующий: %1$s через %2$s</string>
@@ -37,7 +37,7 @@
     <string name="pr_locate_failed">Место не найдено. Включите геолокацию и повторите.</string>
     <string name="pr_sec_adhan">Азан</string>
     <string name="pr_sound_always">Звук и вне машины</string>
-    <string name="pr_sound_always_sub">Иначе вне машины - уведомление с системным звуком</string>
+    <string name="pr_sound_always_sub">Иначе вне машины ни азана, ни оповещения - бережём батарею</string>
     <string name="pr_adhan_sound">Звук азана</string>
     <string name="pr_adhan_builtin">Встроенная запись</string>
     <string name="pr_adhan_file">Выбрать файл на телефоне</string>
@@ -51,7 +51,7 @@
     <string name="pr_minutes_after_asr">через %1$d мин после Асра</string>
     <string name="pr_evening_time">Время вечерних азкаров</string>
     <string name="pr_autoplay">Начинать самим в машине</string>
-    <string name="pr_autoplay_sub">Вне машины - уведомление «Слушать»</string>
+    <string name="pr_autoplay_sub">Вне машины - уведомление «Слушать», только если включено «Звук и вне машины»</string>
     <string name="pr_full_repeat">Полные повторы</string>
     <string name="pr_full_repeat_sub">Читать азкары на 10 и 100 раз полностью (долго). Иначе один раз с числом</string>
     <string name="pr_dhikr_every">Короткое напоминание зикра</string>
@@ -117,4 +117,32 @@
     <string name="pr_min_before">За %1$d мин</string>
     <string name="pr_pre_adhan_of">Скоро азан: %1$s</string>
     <string name="pr_pre_adhan_in">Азан через %1$d мин</string>
+    <string name="pr_src_official">Источник: таблица Министерства вакфов Иордании</string>
+    <string name="pr_src_calc">Время рассчитано на телефоне</string>
+    <string name="pr_src_calc_jo">Рассчитано на телефоне, пока не загружена таблица Министерства вакфов</string>
+    <string name="pr_health_title">Исправность оповещений</string>
+    <string name="pr_health_set">Последний будильник: %1$s, %2$s</string>
+    <string name="pr_health_failed">Последний будильник не поставлен (%1$s)</string>
+    <string name="pr_health_outside_last">Сейчас вне машины: будильников нет</string>
+    <string name="pr_health_none">Будильник ещё не ставился</string>
+    <string name="pr_health_exact_ok">Точные будильники: разрешены</string>
+    <string name="pr_health_exact_no">Точные будильники: не разрешены. Нажмите, чтобы разрешить</string>
+    <string name="pr_health_notif_ok">Уведомления: разрешены</string>
+    <string name="pr_health_notif_no">Уведомления: запрещены. Нажмите, чтобы включить</string>
+    <string name="pr_health_outside_none">Вне машины: без оповещений</string>
+    <string name="pr_health_outside_sound">Вне машины: звук включён</string>
+    <string name="pr_health_muted">Громкость медиа на нуле: вне машины азан не будет слышен</string>
+    <string name="pr_adhan_muted">Громкость медиа на нуле - азан не будет слышен. Прибавьте громкость медиа.</string>
+    <string name="pr_pre_adhan_say">Скоро азан: %1$s, через %2$s.</string>
+    <plurals name="pr_minutes_say">
+        <item quantity="one">%d минуту</item>
+        <item quantity="few">%d минуты</item>
+        <item quantity="many">%d минут</item>
+        <item quantity="other">%d минуты</item>
+    </plurals>
+    <string name="pr_mosque">Мечеть рядом</string>
+    <string name="pr_mosque_sub">Открывает карты с поиском ближайшей мечети</string>
+    <string name="pr_mosque_query">мечеть</string>
+    <string name="pr_mosque_failed">Не удалось открыть карты отсюда. Скажите «Окей, Google, мечеть рядом»</string>
+    <string name="pr_adjust_calc_only">Ручные поправки действуют только для рассчитанного времени</string>
 </resources>

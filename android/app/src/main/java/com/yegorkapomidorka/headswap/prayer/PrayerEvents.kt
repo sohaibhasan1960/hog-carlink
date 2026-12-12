@@ -38,8 +38,18 @@ object PrayerEvents {
                 val adhanAt = prayer?.let { p -> prefs.day(java.time.LocalDate.now())?.get(p) }
                 val left = adhanAt?.let { PrayerPlan.preAdhanMinutesLeft(it, System.currentTimeMillis()) }
                 if (left == null) AppLog.i("намаз: напоминание перед азаном опоздало, пропускаю")
-                else post(ctx, PrayerPlayer.CH_INFO, ctx.getString(R.string.pr_pre_adhan_of, name(ctx, prayer)),
-                    ctx.getString(R.string.pr_pre_adhan_in, left), null)
+                else if (car && !PrayerPlayer.busy) {
+                    // HOG (04 R6): в машине уведомление телефона водитель не видит - короткая фраза голосом,
+                    // путём короткого зикра (поверх музыки с приглушением). Фраза не религиозная: намаз и минуты
+                    val say = ctx.getString(R.string.pr_pre_adhan_say, name(ctx, prayer),
+                        ctx.resources.getQuantityString(R.plurals.pr_minutes_say, left, left))
+                    PrayerPlayer.start(ctx, What.DHIKR, prayer, say)
+                } else {
+                    // вне машины или уже звучит другое (сура, азкары) - как раньше, тихое уведомление
+                    if (car) AppLog.i("намаз: напоминание перед азаном - звучит другое, только уведомление")
+                    post(ctx, PrayerPlayer.CH_INFO, ctx.getString(R.string.pr_pre_adhan_of, name(ctx, prayer)),
+                        ctx.getString(R.string.pr_pre_adhan_in, left), null)
+                }
             }
             Kind.DHIKR -> {
                 val i = prefs.dhikrIndex

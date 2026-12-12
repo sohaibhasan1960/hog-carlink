@@ -18,11 +18,14 @@ import com.yegorkapomidorka.headswap.prayer.Adhkar
 import com.yegorkapomidorka.headswap.prayer.CalcMethod
 import com.yegorkapomidorka.headswap.prayer.Madhab
 import com.yegorkapomidorka.headswap.prayer.Prayer
+import com.yegorkapomidorka.headswap.prayer.PrayerAlarmHealth
 import com.yegorkapomidorka.headswap.prayer.PrayerAlarms
+import com.yegorkapomidorka.headswap.prayer.AwqafSync
 import com.yegorkapomidorka.headswap.prayer.PrayerLocation
 import com.yegorkapomidorka.headswap.prayer.PrayerPlan
 import com.yegorkapomidorka.headswap.prayer.PrayerPlayer
 import com.yegorkapomidorka.headswap.prayer.PrayerPrefs
+import com.yegorkapomidorka.headswap.prayer.PrayerTimes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -39,6 +42,10 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
     private val timesBox: LinearLayout
     private val nextText: TextView
     private val placeText: TextView
+    /** HOG (ADR 0048): откуда времена - таблица министерства или расчёт на телефоне (с указанием источника). */
+    private val sourceText: TextView
+    /** HOG (04 R7): «صحة التنبيه» - последний будильник, разрешения, поведение вне машины. */
+    private val healthBox: LinearLayout
     private val voiceHint: View
     private val settingsBox: LinearLayout
     private var awaitingLocation = false
@@ -54,13 +61,19 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         placeText = c.text("", 14f, 400, c.clr(R.color.on2))
         nextText = c.text("", 18f, 600, c.clr(R.color.acc))
         timesBox = c.vbox(2)
+        sourceText = c.text("", 12f, 400, c.clr(R.color.on2))
         tbox.addView(placeText)
         tbox.addView(nextText)
         tbox.addView(timesBox, lp(MATCH, WRAP))
+        tbox.addView(sourceText, lp(MATCH, WRAP))
         tbox.addView(c.tonalButton(c.getString(R.string.pr_locate)).apply { setOnClickListener { locate() } }, lp(MATCH, c.dp(48)))
         tbox.addView(c.linkButton(c.getString(R.string.pr_city)).apply { setOnClickListener { askCity() } }, lp(MATCH, c.dp(44)))
         today.addView(tbox, lp(MATCH, WRAP))
         body.addView(today, lp(MATCH, WRAP))
+
+        // --- صحة التنبيه (04 R7) ---
+        healthBox = c.card().apply { pad(c, 16, 12, 16, 12) }
+        body.addView(healthBox, lp(MATCH, WRAP))
 
         body.addView(ToggleRow(c, c.getString(R.string.pr_enable), c.getString(R.string.pr_enable_sub), prefs.enabled) {
             prefs.enabled = it
@@ -99,6 +112,8 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
 
     override fun onShow() {
         refresh()
+        // HOG (ADR 0048): таблица министерства (не чаще раза в сутки) - пришли новые дни: обновить экран
+        AwqafSync.maybe(ctx) { PrayerAlarms.reschedule(ctx); host.runOnUiThread { refresh() } }
         // место сменилось (поездка) - обновить тихо, если разрешение уже есть
         if (prefs.enabled && PrayerLocation.granted(ctx)) PrayerLocation.refresh(ctx) { if (it) refresh() }
     }
@@ -119,13 +134,21 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         lastMinute = System.currentTimeMillis() / 60_000
         val c = ctx
         timesBox.removeAllViews()
+        refreshHealth()
         if (!prefs.hasLocation) {
             placeText.text = c.getString(R.string.pr_no_place)
             nextText.text = ""
+            sourceText.text = ""
             return
         }
         val zone = ZoneId.systemDefault()
-        val day = prefs.day(LocalDate.now(zone), zone) ?: return
+        val resolved = prefs.resolved(LocalDate.now(zone)) ?: return
+        val day = resolved.times
+        sourceText.text = c.getString(when {
+            resolved.source == PrayerTimes.Source.OFFICIAL -> R.string.pr_src_official
+            resolved.region != null -> R.string.pr_src_calc_jo
+            else -> R.string.pr_src_calc
+        })
         val tomorrow = prefs.day(LocalDate.now(zone).plusDays(1), zone) ?: return
         val method = methodName(prefs.method) + (if (prefs.methodOverride == null) " · " + c.getString(R.string.pr_auto) else "")
         placeText.text = listOf(prefs.place.ifBlank { "%.2f, %.2f".format(prefs.lat, prefs.lon) }, method).joinToString(" · ")
@@ -148,6 +171,62 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
     }
 
     private fun fmt(ms: Long, zone: ZoneId) = hm.format(Instant.ofEpochMilli(ms).atZone(zone))
+
+    /** HOG (04 R7): строки «صحة التنبيه»; предупреждения - цветом и нажатием (открыть нужное разрешение). */
+    private fun refreshHealth() {
+        val c = ctx
+        healthBox.removeAllViews()
+        healthBox.visibility = if (prefs.enabled) View.VISIBLE else View.GONE
+        if (!prefs.enabled) return
+        val am = c.getSystemService(android.app.AlarmManager::class.java)
+        val exact = if (android.os.Build.VERSION.SDK_INT >= 31) am?.canScheduleExactAlarms() else null
+        val notif = c.getSystemService(android.app.NotificationManager::class.java)?.areNotificationsEnabled() ?: true
+        val vol = c.getSystemService(android.media.AudioManager::class.java)?.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) ?: -1
+        val s = PrayerAlarmHealth.read(c, exact, notif, prefs.soundAlways, vol)
+        healthBox.addView(c.sectionTitle(c.getString(R.string.pr_health_title)))
+        for (item in PrayerAlarmHealth.items(s)) {
+            val text = when (item.key) {
+                PrayerAlarmHealth.Key.LAST_SET -> c.getString(R.string.pr_health_set, eventLabel(s), fmt(s.at, ZoneId.systemDefault()))
+                PrayerAlarmHealth.Key.LAST_FAILED -> c.getString(R.string.pr_health_failed, eventLabel(s))
+                PrayerAlarmHealth.Key.LAST_OUTSIDE -> c.getString(R.string.pr_health_outside_last)
+                PrayerAlarmHealth.Key.LAST_NONE -> c.getString(R.string.pr_health_none)
+                PrayerAlarmHealth.Key.EXACT_OK -> c.getString(R.string.pr_health_exact_ok)
+                PrayerAlarmHealth.Key.EXACT_NO -> c.getString(R.string.pr_health_exact_no)
+                PrayerAlarmHealth.Key.NOTIF_OK -> c.getString(R.string.pr_health_notif_ok)
+                PrayerAlarmHealth.Key.NOTIF_NO -> c.getString(R.string.pr_health_notif_no)
+                PrayerAlarmHealth.Key.OUTSIDE_NONE -> c.getString(R.string.pr_health_outside_none)
+                PrayerAlarmHealth.Key.OUTSIDE_SOUND -> c.getString(R.string.pr_health_outside_sound)
+                PrayerAlarmHealth.Key.MEDIA_MUTED -> c.getString(R.string.pr_health_muted)
+            }
+            val row = c.hbox(10).apply { gravity = Gravity.CENTER_VERTICAL; pad(c, 0, 4, 0, 4) }
+            row.addView(View(c).apply { background = c.oval(c.clr(if (item.ok) R.color.ok else R.color.warn)) }, lp(c.dp(8), c.dp(8)))
+            row.addView(c.text(text, 14f, if (item.ok) 400 else 600, c.clr(if (item.ok) R.color.on else R.color.warn)), lp(0, WRAP, 1f))
+            val open: Intent? = when (item.key) {
+                PrayerAlarmHealth.Key.EXACT_NO -> Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + c.packageName))
+                PrayerAlarmHealth.Key.NOTIF_NO -> Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName)
+                else -> null
+            }
+            if (open != null) {
+                row.minimumHeight = c.dp(48)
+                row.setOnClickListener { try { host.startActivity(open) } catch (e: Exception) { AppLog.i("намаз: настройки не открылись: ${e.javaClass.simpleName}") } }
+            }
+            healthBox.addView(row, lp(MATCH, WRAP))
+        }
+    }
+
+    private fun eventLabel(s: PrayerAlarmHealth.Status): String {
+        val c = ctx
+        val name = PrayerPlayer.prayerName(c, s.prayer ?: Prayer.DHUHR)
+        return when (s.kind) {
+            PrayerPlan.Kind.ADHAN -> c.getString(R.string.pr_adhan_of, name)
+            PrayerPlan.Kind.IQAMA -> c.getString(R.string.pr_iqama_of, name)
+            PrayerPlan.Kind.PRE_ADHAN -> c.getString(R.string.pr_pre_adhan_of, name)
+            PrayerPlan.Kind.MORNING -> c.getString(R.string.pr_morning)
+            PrayerPlan.Kind.EVENING -> c.getString(R.string.pr_evening)
+            PrayerPlan.Kind.DHIKR, null -> c.getString(R.string.pr_dhikr)
+        }
+    }
 
     // ---------------- место ----------------
 
@@ -275,6 +354,8 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
             })
         }
         adv.addView(c.text(c.getString(R.string.pr_adjust_note), 14f, 400, c.clr(R.color.on2)))
+        // HOG (ревью F1): таблица министерства поправок не получает
+        adv.addView(c.text(c.getString(R.string.pr_adjust_calc_only), 14f, 400, c.clr(R.color.on2)))
     }
 
     private var moreOpen = false

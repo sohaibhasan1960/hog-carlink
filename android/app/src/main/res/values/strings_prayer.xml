@@ -11,7 +11,7 @@
     <string name="pr_stop">Stop</string>
     <string name="pr_ch_play">Adhan and adhkar playing</string>
     <string name="pr_ch_info">Prayer reminders</string>
-    <string name="pr_ch_adhan">Adhan (outside the car)</string>
+    <string name="pr_ch_adhan">Adhan notification</string>
     <string name="pr_fajr">Fajr</string>
     <string name="pr_sunrise">Sunrise</string>
     <string name="pr_dhuhr">Dhuhr</string>
@@ -23,12 +23,12 @@
     <string name="pr_listen">Listen</string>
     <string name="pr_locate">Find my location</string>
     <string name="pr_enable">Adhan and reminders</string>
-    <string name="pr_enable_sub">Adhan, iqama and adhkar by local time. Sound plays in the car; outside it you get a notification.</string>
+    <string name="pr_enable_sub">Adhan, iqama and adhkar by local time, with sound in the car. Outside the car there is no alert unless “Play sound outside the car too” is on.</string>
     <string name="pr_listen_now">Listen now</string>
     <string name="pr_test_adhan">Test the adhan</string>
     <string name="pr_read_text">Read the adhkar text</string>
     <string name="pr_install_voice">Install the Arabic voice</string>
-    <string name="pr_credits">Times are calculated on the phone. Adhkar text: Hisn al-Muslim (Seen-Arabic dataset, MIT); recordings from hisnmuslim.com and mp3quran.net. Built-in adhans: Wikimedia Commons (CC0; Aaqib Azeez, CC BY-SA 4.0).</string>
+    <string name="pr_credits">In Jordan, times come from the timetable of the Ministry of Awqaf and Islamic Affairs (awqaf.gov.jo) when available; otherwise they are calculated on the phone. Adhkar text: Hisn al-Muslim (Seen-Arabic dataset, MIT); recordings from hisnmuslim.com and mp3quran.net. Built-in adhans: Wikimedia Commons (CC0; Aaqib Azeez, CC BY-SA 4.0).</string>
     <string name="pr_no_place">Location not set yet. Tap Find my location.</string>
     <string name="pr_auto">automatic</string>
     <string name="pr_next">Next: %1$s in %2$s</string>
@@ -37,7 +37,7 @@
     <string name="pr_locate_failed">Location not found. Turn on location and try again.</string>
     <string name="pr_sec_adhan">Adhan</string>
     <string name="pr_sound_always">Play sound outside the car too</string>
-    <string name="pr_sound_always_sub">Otherwise outside the car you get a notification with the system sound</string>
+    <string name="pr_sound_always_sub">Otherwise no adhan and no alert outside the car, to save battery</string>
     <string name="pr_adhan_sound">Adhan sound</string>
     <string name="pr_adhan_builtin">Built-in recording</string>
     <string name="pr_adhan_file">Choose a file on the phone</string>
@@ -51,7 +51,7 @@
     <string name="pr_minutes_after_asr">%1$d min after Asr</string>
     <string name="pr_evening_time">Evening adhkar time</string>
     <string name="pr_autoplay">Start by themselves in the car</string>
-    <string name="pr_autoplay_sub">Outside the car: a notification with Listen</string>
+    <string name="pr_autoplay_sub">Outside the car: a notification with Listen, only when “Play sound outside the car too” is on</string>
     <string name="pr_full_repeat">Full repetitions</string>
     <string name="pr_full_repeat_sub">Read 10x and 100x adhkar in full (long). Otherwise once with the count</string>
     <string name="pr_dhikr_every">Short remembrance reminder</string>
@@ -117,4 +117,30 @@
     <string name="pr_min_before">%1$d min before</string>
     <string name="pr_pre_adhan_of">%1$s adhan soon</string>
     <string name="pr_pre_adhan_in">The adhan is in %1$d min</string>
+    <string name="pr_src_official">Source: Ministry of Awqaf and Islamic Affairs timetable</string>
+    <string name="pr_src_calc">Times calculated on the phone</string>
+    <string name="pr_src_calc_jo">Calculated on the phone until the Awqaf timetable is downloaded</string>
+    <string name="pr_health_title">Alert health</string>
+    <string name="pr_health_set">Last alarm set: %1$s, %2$s</string>
+    <string name="pr_health_failed">The last alarm was not set (%1$s)</string>
+    <string name="pr_health_outside_last">Outside the car now: no alarms set</string>
+    <string name="pr_health_none">No alarm set yet</string>
+    <string name="pr_health_exact_ok">Exact alarms permission: granted</string>
+    <string name="pr_health_exact_no">Exact alarms permission: not granted. Tap to grant</string>
+    <string name="pr_health_notif_ok">Notifications: allowed</string>
+    <string name="pr_health_notif_no">Notifications: blocked. Tap to allow</string>
+    <string name="pr_health_outside_none">Outside the car: no alert</string>
+    <string name="pr_health_outside_sound">Outside the car: sound on</string>
+    <string name="pr_health_muted">Media volume is at zero: the adhan will not be heard outside the car</string>
+    <string name="pr_adhan_muted">Media volume is at zero, so the adhan will not be heard. Turn the media volume up.</string>
+    <string name="pr_pre_adhan_say">%1$s adhan is near, in %2$s.</string>
+    <plurals name="pr_minutes_say">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="pr_mosque">Mosque nearby</string>
+    <string name="pr_mosque_sub">Opens maps and searches for a nearby mosque</string>
+    <string name="pr_mosque_query">mosque</string>
+    <string name="pr_mosque_failed">Could not open maps from here. Say “Hey Google, mosque nearby”</string>
+    <string name="pr_adjust_calc_only">Manual adjustments apply to calculated times only</string>
 </resources>

@@ -138,6 +138,8 @@ class AdhkarMediaService : MediaBrowserService() {
                         out.add(item(PrayerPlayer.What.TEST_ADHAN.name + ":" + p.name, "${PrayerPlayer.prayerName(this, p)}  $t", sub, playable = true))
                     }
                 }
+                // HOG (04 R12): мечеть рядом - карты с поиском (последним: времена важнее)
+                out.add(item(PrayerMosque.MEDIA_ID, getString(R.string.pr_mosque), getString(R.string.pr_mosque_sub), playable = true))
             }
         }
         if (parentId.startsWith(JUZ)) parentId.removePrefix(JUZ).toIntOrNull()?.let { j ->
@@ -221,6 +223,7 @@ object PrayerSession {
                         .setState(android.media.session.PlaybackState.STATE_ERROR, 0, 0f).setErrorMessage(msg).build())
                     return
                 }
+                if (mediaId == PrayerMosque.MEDIA_ID) return PrayerMosque.open(app, s)   // HOG (04 R12), вкладка «مواقيت»
                 if (mediaId.startsWith("HIFZ:")) {
                     PrayerPlayer.hifz(app, mediaId.substringAfter(':').toIntOrNull() ?: HifzPrefs(app).page)
                     return

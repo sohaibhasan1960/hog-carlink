@@ -166,6 +166,30 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
   в `.gitattributes` `-text`. Текст Корана, `hafs.tsv`, `layout.txt`, шрифт, азкары, азаны, икаму не править. ADR 0053.
   Источники и внешние сайты показывает «О приложении» (`About.contentSources`, `AboutScreen`).
 
+### Намаз, азан, азкары (`$P/prayer/`, экран `ui/PrayerScreen.kt`, вкладка «مواقيت» в AA)
+
+- **Времена** (ADR 0048): `PrayerPrefs.day()` → `PrayerTimes.resolve`. В Иордании (страна JO, метод JORDAN, шафиитский
+  Аср) — таблица Министерства вакфов для региона (`AwqafRegions`), сохранённая в `files/prayer_official.json`
+  (`OfficialStore`). Иначе — `PrayerCalc` (метод 23; в Аммане восход −7, Магриб +2). Загрузка `AwqafSync.maybe`
+  попутно из `PrayerAlarms.reschedule` и экрана намаза: не чаще раза в сутки, разбор `AwqafTable`, сверка
+  `PrayerReconcile` (> ±5 мин по одному из пяти намазов, восход > 15 мин или порядок — день отброшен;
+  каждая страница — свой регион). Ручные поправки — только к расчёту. Хрупко: разметка страницы министерства.
+- **Будильники** (ADR 0049): `PrayerAlarms.reschedule` — одно ближайшее событие `setAlarmClock` + точный будильник
+  зикра, только «в машине» (`inCar`: сессия, BT машины, отметка ≤ 3 ч) или с «звук и вне машины». Итог — `PrayerAlarmHealth`
+  (карточка «صحة التنبيه»). `PrayerReceiver` (экспортирован) пересчитывает на загрузку, смену времени/пояса,
+  обновление и выдачу разрешения на точные будильники; `PrayerAlarmReceiver` (не экспортирован) — срабатывание → `PrayerEvents.fire`.
+- **Звук** (ADR 0050, 0051): `PrayerPlayer` (foreground mediaPlayback). Азан — медиа, `GAIN_TRANSIENT`; зикр, икама,
+  напоминание перед азаном — канал навигации с приглушением. Любая потеря фокуса азана/икамы обрывает звук без повтора;
+  строки `WL prayer sound-start|sound-end|focus-loss` (`PrayerAudioProbe`) — для решения по цифрам.
+- **Машина:** `AdhkarMediaService` (MediaBrowserService) + общая сессия `PrayerSession`. Вкладка «مواقيت»: название
+  меняется только со сменой намаза, а в окне напоминания перед азаном — раз в минуту с отсчётом; пункт «مسجد قريب»
+  (`PrayerMosque`, карты с поиском; запуск из AA не проверен в машине).
+- **Инварианты:** тексты азкаров, икамы и файлы азана не меняются ни на букву (`res/raw/adhkar_ar.json`, `Adhkar.kt`,
+  `adhan_*.ogg/mp3`); записи азкаров — только HTTPS (`AdhkarAudio.secure`); после `AUDIOFOCUS_LOSS` азан сам не повторяется.
+- **Симптом → куда смотреть:** «азан не прозвучал» — карточка «صحة التنبيه», строки `намаз: будильник` / `вне машины`,
+  `WL prayer sound-start granted=false` / `focus-loss`; «время не как в мечети» — `WL prayer awqaf-fetch|awqaf-diff`,
+  строка источника под временами.
+
 ## Логи
 
 - `AppLog`: logcat `Headswap` + файл `headswap-<дата>.log` в external files. `AppLog.msg` пишет `RX|TX <КАНАЛ> 0x… ИМЯ len=…`.

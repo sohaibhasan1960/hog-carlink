@@ -226,7 +226,8 @@ class PrayerPlayer : Service() {
         What.IQAMA -> getString(R.string.pr_iqama_of, prayerName(this, p ?: Prayer.DHUHR))
         What.MORNING -> getString(R.string.pr_morning)
         What.EVENING -> getString(R.string.pr_evening)
-        What.DHIKR -> getString(R.string.pr_dhikr)
+        // HOG (04 R6): напоминание перед азаном идёт путём короткого зикра, но называется своим именем
+        What.DHIKR -> if (p != null) getString(R.string.pr_pre_adhan_of, prayerName(this, p)) else getString(R.string.pr_dhikr)
         What.QURAN -> quranTitle(quranSurah)
         What.BOOK -> book?.let { AudioBook.displayName(it.name) } ?: getString(R.string.ab_title)
         What.HIFZ -> getString(R.string.hf_title)
@@ -954,6 +955,14 @@ class PrayerPlayer : Service() {
             return
         }
         val prefs = PrayerPrefs(this)
+        // HOG (04 R11): вне машины азан идёт каналом медиа; громкость медиа на нуле - азана не услышат. Предупредить
+        val am = getSystemService(AudioManager::class.java)
+        val inCar = PrayerAlarms.inCar(this)
+        if (PrayerAlarmHealth.mutedOutside(inCar, prefs.soundAlways, am?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: -1)) {
+            AppLog.i("намаз: вне машины громкость медиа 0 - азан не будет слышен")
+            notify(title, getString(R.string.pr_adhan_muted), ongoing = false)
+        }
+        val what = current
         val mp = MediaPlayer()
         player = mp
         try {
@@ -971,8 +980,18 @@ class PrayerPlayer : Service() {
             } else {
                 rawSource(mp)
             }
-            mp.setOnCompletionListener { finish("азан доиграл") }
-            mp.setOnErrorListener { _, w, x -> AppLog.i("намаз: ошибка плеера $w/$x"); finish("ошибка плеера"); true }
+            mp.setOnCompletionListener {
+                PrayerAudioProbe.end(what, "done", System.currentTimeMillis() - focusAt)
+                PrayerAudioProbe.trip("done", what)
+                finish("азан доиграл")
+            }
+            mp.setOnErrorListener { _, w, x ->
+                AppLog.i("намаз: ошибка плеера $w/$x")
+                PrayerAudioProbe.end(what, "error", System.currentTimeMillis() - focusAt)
+                PrayerAudioProbe.trip("cut", what)
+                finish("ошибка плеера")
+                true
+            }
             // HOG: асинхронно - свой файл азана может быть content:// другого приложения (облако), синхронный prepare()
             // держал главную нить в момент намаза, риск ANR (ревью 2026-12-03, п.91)
             mp.setOnPreparedListener {
@@ -1055,8 +1074,12 @@ class PrayerPlayer : Service() {
                 if (gen == humanGen) finish("ошибка записи зикра")
                 true
             }
-            mp.prepare()
-            mp.start()
+            // HOG (04 §7.1): асинхронно, как азан - главная нить не ждёт разбора файла
+            mp.setOnPreparedListener {
+                if (player !== it || gen != humanGen) return@setOnPreparedListener
+                it.start()
+            }
+            mp.prepareAsync()
         } catch (e: Exception) {
             AppLog.e("зикр: запись не открылась", e)
             file.delete()
@@ -1139,9 +1162,13 @@ class PrayerPlayer : Service() {
                 humanNext(gen)
                 true
             }
-            mp.prepare()
-            mp.start()
-            adhkarStarted(title + progress, item.text)
+            // HOG (04 §7.1): асинхронно - главная нить не ждёт разбора файла; старт и экран машины - по готовности
+            mp.setOnPreparedListener {
+                if (player !== it || gen != humanGen) return@setOnPreparedListener
+                it.start()
+                adhkarStarted(title + progress, item.text)
+            }
+            mp.prepareAsync()
         } catch (e: Exception) {
             AppLog.e("азкары: запись не играет", e)
             file.delete()
@@ -1286,7 +1313,8 @@ class PrayerPlayer : Service() {
             }
 
             override fun onDone(id: String) {
-                if (id == LAST) main.post { finish("чтение закончено") }
+                // HOG (ADR 0040): икама дочитана - в сводку поездки
+                if (id == LAST) main.post { PrayerAudioProbe.trip("done", current); finish("чтение закончено") }
             }
 
             @Deprecated("Deprecated in Java")
@@ -1351,6 +1379,12 @@ class PrayerPlayer : Service() {
                 // потеря (другой плеер по просьбе водителя) или временная (звонок) - замолкаем
                 // Коран при звонке - пауза и продолжение после него
                 main.post {
+                    // HOG (04 R2, измерение): каждая потеря фокуса - строка WL prayer focus-loss; поведение ниже не меняется
+                    if (PrayerAudioProbe.isLoss(change)) {
+                        PrayerAudioProbe.focusLoss(change, current, System.currentTimeMillis() - focusAt, PrayerAlarms.inCar(this))
+                        // сводка поездки (ADR 0040): азан и икама при LOSS/LOSS_TRANSIENT обрываются (ниже - finish)
+                        PrayerAudioProbe.tripLoss(change)?.let { PrayerAudioProbe.trip("cut", current, it) }
+                    }
                     // HOG: подсказка навигации (CAN_DUCK). Для речи (CONTENT_TYPE_SPEECH) Android сам не приглушает, а
                     // отдаёт решение приложению - раньше чтение шло на полной громкости поверх «поверните направо»
                     // (ревью 2026-12-03, п.38). Приглушаем и возвращаем громкость на GAIN.
@@ -1373,8 +1407,16 @@ class PrayerPlayer : Service() {
             }
             .build()
         focus = req
-        return am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        val granted = am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        focusAt = System.currentTimeMillis()
+        // HOG (04 R2/R5, измерение): канал и фокус каждого звука - сверка с «AA audio START ch…» в том же логе
+        PrayerAudioProbe.start(current, usage, gain, granted, PrayerAlarms.inCar(this))
+        PrayerAudioProbe.trip(if (granted) "start" else "blocked", current)
+        return granted
     }
+
+    /** Когда получен фокус текущего звука: сколько он звучал к потере фокуса (04 R2). */
+    private var focusAt = 0L
 
     /** HOG: временная потеря фокуса во время азкаров записью - пауза с возвратом на GAIN (фокус остаётся за нами). */
     private fun pauseAdhkarByFocus() {

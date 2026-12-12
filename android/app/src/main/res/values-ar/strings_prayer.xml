@@ -11,7 +11,7 @@
     <string name="pr_stop">إيقاف</string>
     <string name="pr_ch_play">تشغيل الأذان والأذكار</string>
     <string name="pr_ch_info">تذكيرات الصلاة</string>
-    <string name="pr_ch_adhan">الأذان (خارج السيارة)</string>
+    <string name="pr_ch_adhan">إشعار الأذان</string>
     <string name="pr_fajr">الفجر</string>
     <string name="pr_sunrise">الشروق</string>
     <string name="pr_dhuhr">الظهر</string>
@@ -23,12 +23,12 @@
     <string name="pr_listen">استماع</string>
     <string name="pr_locate">تحديد موقعي</string>
     <string name="pr_enable">الأذان والتذكيرات</string>
-    <string name="pr_enable_sub">الأذان والإقامة والأذكار حسب التوقيت المحلي. الصوت في السيارة، وخارجها يصلك إشعار.</string>
+    <string name="pr_enable_sub">الأذان والإقامة والأذكار حسب التوقيت المحلي، بالصوت في السيارة. خارج السيارة لا يصل تنبيه إلا إذا فعّلت «تشغيل الصوت خارج السيارة أيضًا».</string>
     <string name="pr_listen_now">استمع الآن</string>
     <string name="pr_test_adhan">تجربة الأذان</string>
     <string name="pr_read_text">قراءة نص الأذكار</string>
     <string name="pr_install_voice">تثبيت الصوت العربي</string>
-    <string name="pr_credits">تُحسب المواقيت على الهاتف. نص الأذكار: حصن المسلم (قاعدة Seen-Arabic، ترخيص MIT)؛ التسجيلات من hisnmuslim.com وmp3quran.net. الأذان المدمج: Wikimedia Commons (ملكية عامة CC0؛ وأذان عاقب عزيز بترخيص CC BY-SA 4.0).</string>
+    <string name="pr_credits">المواقيت في الأردن من جدول وزارة الأوقاف والشؤون والمقدسات الإسلامية (awqaf.gov.jo) عند توفّره، وإلا تُحسب على الهاتف. نص الأذكار: حصن المسلم (قاعدة Seen-Arabic، ترخيص MIT)؛ التسجيلات من hisnmuslim.com وmp3quran.net. الأذان المدمج: Wikimedia Commons (ملكية عامة CC0؛ وأذان عاقب عزيز بترخيص CC BY-SA 4.0).</string>
     <string name="pr_no_place">لم يُحدَّد الموقع بعد. اضغط «تحديد موقعي».</string>
     <string name="pr_auto">تلقائي</string>
     <string name="pr_next">التالية: %1$s بعد %2$s</string>
@@ -37,7 +37,7 @@
     <string name="pr_locate_failed">تعذّر تحديد الموقع. فعّل الموقع وحاول مرة أخرى.</string>
     <string name="pr_sec_adhan">الأذان</string>
     <string name="pr_sound_always">تشغيل الصوت خارج السيارة أيضًا</string>
-    <string name="pr_sound_always_sub">وإلا يصلك خارج السيارة إشعار بصوت النظام</string>
+    <string name="pr_sound_always_sub">وإلا فلا أذان ولا تنبيه خارج السيارة، توفيرًا للبطارية</string>
     <string name="pr_adhan_sound">صوت الأذان</string>
     <string name="pr_adhan_builtin">التسجيل المدمج</string>
     <string name="pr_adhan_file">اختيار ملف من الهاتف</string>
@@ -51,7 +51,7 @@
     <string name="pr_minutes_after_asr">بعد العصر بـ %1$d دقيقة</string>
     <string name="pr_evening_time">وقت أذكار المساء</string>
     <string name="pr_autoplay">تبدأ تلقائيًا في السيارة</string>
-    <string name="pr_autoplay_sub">خارج السيارة: إشعار مع زر «استماع»</string>
+    <string name="pr_autoplay_sub">خارج السيارة: إشعار مع زر «استماع» فقط إذا كان «تشغيل الصوت خارج السيارة أيضًا» مفعّلًا</string>
     <string name="pr_full_repeat">التكرار الكامل</string>
     <string name="pr_full_repeat_sub">قراءة الأذكار المكررة 10 و100 مرة كاملة (طويل). وإلا مرة واحدة مع ذكر العدد</string>
     <string name="pr_dhikr_every">تذكير بذكر قصير</string>
@@ -117,4 +117,34 @@
     <string name="pr_min_before">قبل %1$d دقيقة</string>
     <string name="pr_pre_adhan_of">اقترب أذان %1$s</string>
     <string name="pr_pre_adhan_in">الأذان بعد %1$d دقيقة</string>
+    <string name="pr_src_official">المصدر: جدول وزارة الأوقاف والشؤون والمقدسات الإسلامية</string>
+    <string name="pr_src_calc">المواقيت محسوبة على الهاتف</string>
+    <string name="pr_src_calc_jo">محسوبة على الهاتف إلى أن يُنزَّل جدول وزارة الأوقاف</string>
+    <string name="pr_health_title">صحة التنبيه</string>
+    <string name="pr_health_set">آخر منبه مضبوط: %1$s، %2$s</string>
+    <string name="pr_health_failed">لم يُضبط المنبه الأخير (%1$s)</string>
+    <string name="pr_health_outside_last">خارج السيارة الآن: لا منبهات مضبوطة</string>
+    <string name="pr_health_none">لم يُضبط أي منبه بعد</string>
+    <string name="pr_health_exact_ok">إذن المنبهات الدقيقة: ممنوح</string>
+    <string name="pr_health_exact_no">إذن المنبهات الدقيقة: غير ممنوح. اضغط لمنحه</string>
+    <string name="pr_health_notif_ok">الإشعارات: مسموحة</string>
+    <string name="pr_health_notif_no">الإشعارات: ممنوعة. اضغط لتفعيلها</string>
+    <string name="pr_health_outside_none">خارج السيارة: لا تنبيه</string>
+    <string name="pr_health_outside_sound">خارج السيارة: الصوت مفعّل</string>
+    <string name="pr_health_muted">صوت الوسائط على الصفر: لن يُسمع الأذان خارج السيارة</string>
+    <string name="pr_adhan_muted">صوت الوسائط على الصفر، فلن يُسمع الأذان. ارفع صوت الوسائط.</string>
+    <string name="pr_pre_adhan_say">اقترب أذان %1$s، بعد %2$s.</string>
+    <plurals name="pr_minutes_say">
+        <item quantity="zero">أقل من دقيقة</item>
+        <item quantity="one">دقيقة واحدة</item>
+        <item quantity="two">دقيقتين</item>
+        <item quantity="few">%d دقائق</item>
+        <item quantity="many">%d دقيقة</item>
+        <item quantity="other">%d دقيقة</item>
+    </plurals>
+    <string name="pr_mosque">مسجد قريب</string>
+    <string name="pr_mosque_sub">يفتح الخرائط ويبحث عن مسجد قريب</string>
+    <string name="pr_mosque_query">مسجد</string>
+    <string name="pr_mosque_failed">تعذّر فتح الخرائط من هنا. قل: «Ok Google، مسجد قريب»</string>
+    <string name="pr_adjust_calc_only">التعديل اليدوي يسري على الأوقات المحسوبة فقط</string>
 </resources>

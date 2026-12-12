@@ -24,23 +24,35 @@ object AdhkarAudio {
 
     fun cached(ctx: Context, url: String): File? = File(dir(ctx), fileName(url)).takeIf { it.isFile && it.length() > 0 }
 
+    /**
+     * HOG (05b §4.7): записи только по HTTPS. Адрес с http:// (старые данные или API hisnmuslim) поднимаем до https://;
+     * не открылся по HTTPS - записи нет, дальше синтез речи (открытым текстом не скачиваем, его и так запрещает система).
+     */
+    fun secure(url: String): String = if (url.startsWith("http://", ignoreCase = true)) "https://" + url.substring(7) else url
+
+    /**
+     * HOG: свой User-Agent без модели телефона и отпечатка сборки (по умолчанию Dalvik шлёт модель устройства).
+     */
+    fun userAgent(version: String = com.yegorkapomidorka.headswap.BuildConfig.VERSION_NAME): String = "HOG-CarLink/$version"
+
     /** Файл записи: из кэша или скачать; null - нет сети. */
     fun fetch(ctx: Context, url: String): File? {
         cached(ctx, url)?.let { return it }
         val dst = File(dir(ctx), fileName(url))
         val tmp = File(dst.path + ".part")
         return try {
-            var u = URL(url)
+            var u = URL(secure(url))
             var c: HttpURLConnection
             var hops = 0
             while (true) {
                 c = u.openConnection() as HttpURLConnection
+                c.setRequestProperty("User-Agent", userAgent())
                 c.connectTimeout = TIMEOUT_MS
                 c.readTimeout = TIMEOUT_MS
                 c.instanceFollowRedirects = true
                 val code = c.responseCode
                 if (code in 300..399 && hops++ < 3) {
-                    u = URL(u, c.getHeaderField("Location"))
+                    u = URL(secure(URL(u, c.getHeaderField("Location")).toString()))
                     c.disconnect()
                     continue
                 }

@@ -47,8 +47,12 @@ object PrayerIndicatorText {
         }
         val tip = if (s.friday) ctx.getString(R.string.pr_ind_tip_friday, name, t(s.adhanAt))
             else ctx.getString(R.string.pr_ind_tip, name, t(s.adhanAt), t(s.iqamaAt))
-        val tab = if (s.phase == PrayerIndicator.Phase.IQAMA) ctx.getString(R.string.pr_ind_tab_iqama, name, t(s.iqamaAt))
-            else "$name ${t(s.adhanAt)}"
+        val tab = when {
+            s.phase == PrayerIndicator.Phase.IQAMA -> ctx.getString(R.string.pr_ind_tab_iqama, name, t(s.iqamaAt))
+            // HOG (04 R6): перед азаном - с отсчётом по минутам
+            PrayerIndicator.countdownInTab(s, prefs.preAdhanMinutes) -> short
+            else -> "$name ${t(s.adhanAt)}"
+        }
         return Shown(s, name, title, short, tip, tab)
     }
 }

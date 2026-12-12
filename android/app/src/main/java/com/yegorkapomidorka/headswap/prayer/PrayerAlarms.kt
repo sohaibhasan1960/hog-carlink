@@ -36,10 +36,13 @@ object PrayerAlarms {
         am.cancel(main)
         am.cancel(dhikr)
         if (!prefs.enabled || !prefs.hasLocation) return
+        // HOG (ADR 0048): таблица министерства для Иордании - попутно, не чаще раза в сутки; новые дни - пересчёт
+        AwqafSync.maybe(app) { reschedule(app) }
         // HOG (батарея): вне машины будильники не ставим - телефон не просыпается ради уведомлений. Сессия моста
         // или машина рядом по Bluetooth ставят их снова (BridgeService). Исключение - «азан везде» (soundAlways).
         if (!inCar(app) && !prefs.soundAlways) {
             AppLog.i("намаз: вне машины - будильники не ставлю")
+            PrayerAlarmHealth.record(app, PrayerAlarmHealth.Last.OUTSIDE)
             return
         }
         val now = System.currentTimeMillis()
@@ -53,8 +56,11 @@ object PrayerAlarms {
             try {
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(e.at, show), pending(app, REQ_MAIN, e))
                 AppLog.i("намаз: будильник ${e.kind} ${e.prayer ?: ""} ${fmt.format(Date(e.at))}")
+                PrayerAlarmHealth.record(app, PrayerAlarmHealth.Last.SET, e.kind, e.prayer, e.at)
             } catch (x: SecurityException) {
                 AppLog.i("намаз: будильник не поставлен: ${x.message}")
+                // HOG (04 R7): неудача видна на экране намаза, а не только в логе
+                PrayerAlarmHealth.record(app, PrayerAlarmHealth.Last.FAILED, e.kind, e.prayer)
             }
         }
         PrayerPlan.nextDhikr(now, today, tomorrow, cfg)?.let { e ->
@@ -98,12 +104,28 @@ object PrayerAlarms {
     private const val K_CAR_AT = "car_at"
 }
 
-/** События системы (перезагрузка, смена времени/пояса, обновление приложения): пересчёт будильников. Экспортирован ради них. */
+/**
+ * События системы (перезагрузка, смена времени/пояса, обновление приложения, снова выданное разрешение на точные
+ * будильники - 04 R8): пересчёт будильников. Экспортирован ради них; чужие действия не принимаем.
+ */
 class PrayerReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action !in ACTIONS) return
         AppLog.init(ctx)
         AppLog.i("намаз: ${intent.action} - пересчёт будильников")
         PrayerAlarms.reschedule(ctx)
+    }
+
+    companion object {
+        /** Должны совпадать с intent-filter в AndroidManifest.xml (тест PrayerReceiverManifestTest). */
+        val ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            // AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED (API 31; строкой - minSdk 29)
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
+        )
     }
 }
 
