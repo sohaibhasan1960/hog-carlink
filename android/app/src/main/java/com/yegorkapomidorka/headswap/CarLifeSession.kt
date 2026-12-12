@@ -24,6 +24,8 @@ import com.yegorkapomidorka.headswap.aa.NaviTurnInfo
 import com.yegorkapomidorka.headswap.aa.ThermalLevel
 import com.yegorkapomidorka.headswap.aa.ThermalSource
 import com.yegorkapomidorka.headswap.aa.ThermalThrottle
+import com.yegorkapomidorka.headswap.aa.ThrottleCause
+import com.yegorkapomidorka.headswap.aa.CriticalTracker
 import com.yegorkapomidorka.headswap.aa.TranscodeOutput
 import com.yegorkapomidorka.headswap.aa.VideoGeometry
 import com.yegorkapomidorka.headswap.aa.VideoMode
@@ -103,11 +105,28 @@ class CarLifeSession(
     // only when the direct Surface encoder is requested, never from an early source flag.
     private val bitratePolicy: BitratePolicy get() = if (encodingSurface) surfaceBitratePolicy else legacyBitratePolicy
     @Volatile private var vwIdrCutMs = NEVER_MS
-    private val thermalThrottle = ThermalThrottle()
+    // HOG CarLink 02 R8: эпизод разгрузки - строка сводки поездки по контракту ADR 0040 (`WL trip throttle`)
+    private val thermalThrottle = ThermalThrottle(onEpisode = { e ->
+        WLog.ev("trip", "throttle", "cause" to e.cause.key, "level" to e.level.name, "ms" to e.ms)
+    })
     private var thermalStatus = 0                       // только нить cl-sched
     private var thermalHeadroom = Float.NaN
     private var headroomAtMs = NEVER_MS
     private var tempLogAtMs = NEVER_MS
+    /** HOG CarLink 02 R7: температура батареи - вход разгрузки, опрос вместе с headroom (раз в 10 с). Нить cl-sched. */
+    private var batteryC = Float.NaN
+    private var maxBatteryC = Float.NaN
+    private var maxThermalStatus = 0
+    private var maxHeadroom = Float.NaN
+    /** 02 R8: момент выключения перекодирования по CRITICAL (эпизод `level=CRITICAL` закрывается с сессией). */
+    private val critical = CriticalTracker { ms ->
+        WLog.ev("trip", "throttle", "cause" to ThrottleCause.THERMAL.key, "level" to "CRITICAL", "ms" to ms)
+    }
+    /** Перекодирование выключено нагревом (thermalPassthrough вернул true) - до конца сессии; нить cl-sched. */
+    private var thermalOff = false
+    private var tempLines = 1                           // PSS - не в первой строке: первый tick сессии и так нагружен
+    /** HOG CarLink 01 R9 (только замер): самая длинная пауза приёма от ГУ за сессию; нить cl-sched, шаг 1 с. */
+    private val rxSilence = RxSilenceMeter(RX_SILENCE_WATCH_MS)
     private var thermalPassthroughLogged = false
     private var inCall = false                          // только нить cl-sched
     private var callSinceMs = NEVER_MS
@@ -338,6 +357,7 @@ class CarLifeSession(
                 "lastKbps" to bitratePolicy.current / 1000)
         }
         WLog.ev(WLog.LINK, "session-end", "transport" to transport.caps.kind, "aliveS" to (SystemClock.elapsedRealtime() - t0) / 1000, "why" to reason)
+        closeThermalEpisodes()
         logSummary(reason)
         calls.stop()
         CarLifeState.status = "закрыто: $reason"
@@ -1585,6 +1605,8 @@ class CarLifeSession(
         if (closed.get()) return
         val now = SystemClock.elapsedRealtime()
         checkThermal(now)
+        checkRxSilence(now)
+        com.yegorkapomidorka.headswap.aa.VideoFaultControl.poll(now)   // 02 R9: только debug/smoke, в release пусто
         if (transport.rxBytes == 0L && now - t0 > SILENCE_MS && (now - t0) % 10_000 < 1000) {
             AppLog.i("ГУ не прислало ни одного байта за ${(now - t0) / 1000} с (ждём HU_PROTOCOL_VERSION)")
             CarLifeState.status = "ГУ молчит, байт от него нет"
@@ -1598,6 +1620,22 @@ class CarLifeSession(
     }
 
     /**
+     * HOG CarLink 01 R9, «сначала замер»: пауза приёма от ГУ (rxBytes не растёт). Сессию не закрываем: в журнал самая
+     * длинная пауза и паузы дольше [RX_SILENCE_WATCH_MS] (столько ждал бы будущий сторож), решение - по цифрам поездок.
+     * До первого байта не считаем: там своя строка «ГУ молчит».
+     */
+    private fun checkRxSilence(now: Long) {
+        when (val e = rxSilence.sample(now, transport.rxBytes)) {
+            is RxSilenceMeter.Event.Start -> {
+                AppLog.i("ГУ: ${e.gapMs / 1000} с без байт от ГУ (сторож тишины только пишет, сессию не закрывает)")
+                WLog.ev(WLog.LINK, "rx-silence", "state" to "on", "gapMs" to e.gapMs)
+            }
+            is RxSilenceMeter.Event.End -> WLog.ev(WLog.LINK, "rx-silence", "state" to "off", "gapMs" to e.gapMs)
+            null -> {}
+        }
+    }
+
+    /**
      * Раз в секунду: статус нагрева (прогноз headroom - раз в 10 с, чаще PowerManager отдаёт NaN) -> ThermalThrottle.
      * Сменилась ступень - потолок fps и битрейта перекодирования на лету. В passthrough разгружать нечего, только лог.
      */
@@ -1607,13 +1645,24 @@ class CarLifeSession(
             if (headroomAtMs == NEVER_MS || now - headroomAtMs >= HEADROOM_POLL_MS) {
                 headroomAtMs = now
                 thermalHeadroom = thermal.headroom()
+                batteryC = thermal.batteryTempC()
+                if (!batteryC.isNaN() && (maxBatteryC.isNaN() || batteryC > maxBatteryC)) maxBatteryC = batteryC
+                if (!thermalHeadroom.isNaN() && (maxHeadroom.isNaN() || thermalHeadroom > maxHeadroom)) maxHeadroom = thermalHeadroom
             }
+            if (status > maxThermalStatus) maxThermalStatus = status
             // HOG CarLink: раз в минуту - температура батареи и нагрев в журнал (замер перекодирования, п.50 этап 0)
             if (tempLogAtMs == NEVER_MS || now - tempLogAtMs >= TEMP_LOG_MS) {
                 tempLogAtMs = now
                 val t = thermal.batteryTempC()
+                // 02 R10: диапазон и сила Wi-Fi (без имени сети); 02 §8: память (PSS раз в 5 минут - чтение smaps не бесплатно)
+                val wifi = thermal.wifiLink()
+                val mem = thermal.memory(withPss = tempLines++ % PSS_EVERY_LINES == 0)
                 WLog.ev(WLog.VIDEO, "thermal", "batteryC" to (if (t.isNaN()) "-" else String.format(java.util.Locale.US, "%.1f", t)),
-                    "status" to thermalName(status), "headroom" to headroomText(), "transcode" to bridge.transcodeEnabled)
+                    "status" to thermalName(status), "headroom" to headroomText(), "transcode" to bridge.transcodeEnabled,
+                    "level" to thermalThrottle.level.name, "cause" to (thermalThrottle.cause?.key ?: "-"),
+                    "wifiBand" to (wifi?.band ?: "-"), "wifiMhz" to (wifi?.mhz ?: "-"), "rssi" to (wifi?.rssi ?: "-"),
+                    "pssMb" to (mem?.takeIf { it.pssKb > 0 }?.let { it.pssKb / 1024 } ?: "-"), "availMb" to (mem?.availMb ?: "-"),
+                    "lowMem" to (mem?.let { if (it.low) 1 else 0 } ?: "-"), "trim" to (mem?.trimLevel ?: "-"))
             }
             if (status != thermalStatus) {
                 AppLog.i("нагрев: статус телефона ${thermalName(thermalStatus)} -> ${thermalName(status)} (headroom ${headroomText()})")
@@ -1642,8 +1691,12 @@ class CarLifeSession(
             if (ThermalThrottle.mustPassthrough(status) && bridge.thermalPassthrough("статус ${thermalName(status)}")) {
                 AppLog.i("нагрев: статус ${thermalName(status)} - перекодирование выключено до конца поездки", true)
                 WLog.ev(WLog.VIDEO, "thermal-passthrough", "status" to thermalName(status))
+                thermalOff = true
             }
-            val level = thermalThrottle.update(now, status, thermalHeadroom, call, over) ?: return
+            // 02 R8 (ADR 0055): эпизод CRITICAL - пока статус CRITICAL; мс только пока он ограничивает (перекодирование
+            // выключено нагревом). В passthrough (по умолчанию, летом) - эпизод с 0 мс, только счёт
+            critical.update(now, ThermalThrottle.mustPassthrough(status), thermalOff)
+            val level = thermalThrottle.update(now, status, thermalHeadroom, call, over, batteryC, bridge.transcodeEnabled) ?: return
             applyThermal(level)
         } catch (e: Exception) {
             AppLog.e("нагрев", e)
@@ -1676,6 +1729,21 @@ class CarLifeSession(
             "capKbps" to if (cap == Int.MAX_VALUE) 0 else bitratePolicy.thermalCapBps / 1000)
     }
 
+    /**
+     * Конец сессии: открытые эпизоды разгрузки и CRITICAL (если статус ещё CRITICAL) - в сводку поездки
+     * (ADR 0040), пауза приёма - отдельной строкой WL (01 R9, в контракте сводки поля нет). Новые tick после closed
+     * не начинаются; идущий может пересечься - [ThermalThrottle.update] и closeEpisode синхронизированы.
+     */
+    private fun closeThermalEpisodes() {
+        try {
+            thermalThrottle.closeEpisode()
+            critical.close(SystemClock.elapsedRealtime())
+            WLog.ev(WLog.LINK, "rx-gap", "maxMs" to rxSilence.maxGapMs, "over" to rxSilence.overCount, "watchMs" to RX_SILENCE_WATCH_MS)
+        } catch (e: Exception) {
+            AppLog.e("нагрев: итог эпизодов", e)
+        }
+    }
+
     private fun headroomText(): String = if (thermalHeadroom.isNaN()) "н/д" else "%.2f".format(thermalHeadroom)
 
     private fun thermalName(status: Int): String = THERMAL_NAMES.getOrElse(status) { "$status" }
@@ -1690,6 +1758,13 @@ class CarLifeSession(
         sb.append("  тач: $touchMode, событий=$touchCount\n")
         sb.append("  видео: кадров=$vFrames ключевых=$vKeys heartbeat=$vBeats сброшено=$vDropped\n")
         sb.append("  нагрев: статус ${thermalName(thermalStatus)}, макс. ступень ${thermalThrottle.maxLevel.name}, разгрузка ${thermalThrottle.throttledMs / 1000} с\n")
+        // HOG CarLink 02 R8: та же разгрузка по причинам (в скобках - из неё при перекодировании, когда она действовала)
+        sb.append("  разгрузка по причинам: " + ThrottleCause.values().joinToString(", ") {
+            "${it.key} ${thermalThrottle.throttledMs(it) / 1000} с (${thermalThrottle.appliedMs(it) / 1000} с)"
+        } + "; CRITICAL: ${critical.count} раз; " +
+            "макс.: батарея ${if (maxBatteryC.isNaN()) "н/д" else String.format(java.util.Locale.US, "%.1f", maxBatteryC)} °C, " +
+            "статус ${thermalName(maxThermalStatus)}, headroom ${if (maxHeadroom.isNaN()) "н/д" else String.format(java.util.Locale.US, "%.2f", maxHeadroom)}\n")
+        sb.append("  приём от ГУ: самая длинная пауза ${rxSilence.maxGapMs / 1000} с, пауз от ${RX_SILENCE_WATCH_MS / 1000} с: ${rxSilence.overCount}\n")
         sb.append("  HU_INFO: ${huInfo ?: "не приходил"}\n")
         sb.append("  принятые типы: ")
         for ((t, c) in rxByType) sb.append("${Msg.hex(t)} ${Msg.name(t)} x$c; ")
@@ -1751,6 +1826,10 @@ class CarLifeSession(
         /** getThermalHeadroom чаще раза в секунду отдаёт NaN, прогноз на 10 с - хватает раза в 10 с. */
         private const val HEADROOM_POLL_MS = 10_000L
         private const val TEMP_LOG_MS = 60_000L
+        /** PSS процесса - в каждую пятую минутную строку (Debug.getPss читает smaps, на нити cl-sched дорого каждую минуту). */
+        private const val PSS_EVERY_LINES = 5
+        /** 01 R9: пауза приёма, которую будущий сторож тишины считал бы зависшей сессией (отчёт 01: «закрыть после 20 с»). */
+        const val RX_SILENCE_WATCH_MS = 20_000L
 
         /** PowerManager.THERMAL_STATUS_* по порядку. */
         private val THERMAL_NAMES = listOf("NONE", "LIGHT", "MODERATE", "SEVERE", "CRITICAL", "EMERGENCY", "SHUTDOWN")

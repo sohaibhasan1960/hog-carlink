@@ -84,6 +84,10 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
   ~500 мс) — кадры выбрасываются до следующего IDR.
 - Где решается «проброс или перекодирование» — в четырёх местах: `AaPrefs.transcode`, `VideoGeometry.effective()`,
   `BridgeService.startSession` (режим не кропается — принудительно перекодирование), рантайм-флаги ГУ (Pioneer, Mobis).
+- *Разгрузка* (`CarLifeSession.checkThermal` раз в секунду → `ThermalThrottle`): входы — статус PowerManager, прогноз
+  headroom, батарея 40/42 °C, звонок (HOT), потери декодера (WARM); выход — потолок fps (гейт GL-реле и operating rate
+  энкодера на лету, ADR 0056) и битрейта, только при перекодировании; CRITICAL — перекодирование выключено до конца
+  сессии. У каждой ступени причина `thermal`/`call`/`load`, хвост остывания — за причиной, что подняла (ADR 0055).
 
 **6. Звук.** AA MEDIA(6) → CarLife MEDIA(3), AA SPEECH(4) → CarLife TTS(4), SYSTEM(5) не пересылается.
 Музыка 48 кГц стерео (ресэмпл `MusicResampler` для 44,1/32/24/22), TTS 16 кГц моно. Порядок как у Baidu:
@@ -143,7 +147,9 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 ## Логи
 
 - `AppLog`: logcat `Headswap` + файл `headswap-<дата>.log` в external files. `AppLog.msg` пишет `RX|TX <КАНАЛ> 0x… ИМЯ len=…`.
-  `WLog`: строки `WL <фаза> <событие> k=v`. `CrashLog`: краши и причины прошлых смертей процесса (`low_memory`).
+  `WLog`: строки `WL <фаза> <событие> k=v`. Нагрев: `WL video thermal` раз в минуту (батарея, статус, ступень и причина,
+  Wi-Fi `wifiBand/wifiMhz/rssi` без имени сети, память `pssMb/availMb/lowMem/trim`), эпизоды `WL trip throttle` (ADR 0040, 0055).
+  Приём от ГУ: `WL link rx-silence state=on|off` (пауза ≥ 20 с, только запись), `WL link rx-gap maxMs=` в конце сессии. `CrashLog`: краши и причины прошлых смертей процесса (`low_memory`).
 - Отчёт пользователя — zip из `LogShare` (`device.txt`, до 5 логов по 4 МиБ с конца, `wireless.log`). Где брать полные логи — память `headswap-logs`.
 - Ориентиры в логе: `== USB_ACCESSORY_ATTACHED`, `сессия: старт`, `== РЕЗЮМЕ СЕССИИ (N с, причина: …)`, `== HU_INFO:`,
   `== STATISTIC_INFO:`, `== ГУ ПРОСИТ РАЗРЕШЕНИЕ`, `VIDEO_ENCODER_PAUSE`, `шлю пустой VIDEO_HEARTBEAT`, `BRIDGE IDR -> CarLife`,
@@ -191,6 +197,8 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 | Чёрный экран после камеры заднего хода | свой IDR (`IdrSplice`); ADR 0005 |
 | Поля, растянуто, не тот размер | `VideoMode`, `SpsCrop`, VIDEO_ENCODER_INIT в логе |
 | AA не подключается, `нет VERSION_RESPONSE` | сервер 5277 заглох: ADR 0003; база кейсов (память `hu/`) |
+| Видео 15/20 fps, «перегрев» | `WL video thermal` (`cause=`), резюме «разгрузка по причинам», `WL trip throttle`; `ThermalThrottle`, ADR 0055 |
+| Проверка восстановления видео без машины | smoke: `aa/VideoFaults` (`files/video_faults.txt`), `pc-headunit/release_check.ps1` (профиль `id6`, `-Transcode`) |
 | Обрывы по воздуху | `MultiSocketTransport`, `P2pJoin`, `CarNetwork`, строки `WL`; VPN рвёт сокеты |
 | Машина появилась, а приложение не встало / ожидание оборвалось | `WL trigger readiness` (батарея, bucket, CDM), `fgs-fail`; отбой — `auto-off-armed`/`auto-off-defer*` (`AutoOffPolicy`, ADR 0044); замок — `wait-wake-skip why=daily`; у центров — «Режим установки», проверка пробуждения (ADR 0047) |
 | Онбординг: не те шаги / «всё готово» не появляется | `OnboardingPath.body` (режим, `ConnKind`, API, установка), `Readiness.isDone` (`TRY` — только по `AaServerCheck`, пропущенное — `hog_setup/skipped_*`); в журнале `онбординг: шаг … вход/выход`; ADR 0045 |

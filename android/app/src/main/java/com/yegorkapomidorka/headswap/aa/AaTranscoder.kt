@@ -34,7 +34,7 @@ class AaTranscoder(
     private val bitrate: Int,
     private val out: TranscodeOutput,
     private val log: (String) -> Unit = { AppLog.i(it, false) },
-    /** Эксперименты: "vbr", "repeat=NNN" (мкс), "norealtime", "nolowlat", "nobase", "nofeedthread". */
+    /** Эксперименты: "vbr", "repeat=NNN" (мкс), "norealtime", "nooprate", "nobase", "nofeedthread". */
     private val tuning: String = "",
     /** Размер кадра AA на входе (подсказка декодеру) и вырезаемая из него часть; по умолчанию вход = выход, без кропа. */
     private val srcWidth: Int = width,
@@ -56,6 +56,14 @@ class AaTranscoder(
     @Volatile private var curBitrate = bitrate
     private var bitrateMode = -1                       // режим, с которым сконфигурирован энкодер (-1 = не задан/неизвестен)
     @Volatile private var bitrateFailed = false
+    @Volatile private var operatingRateFailed = false
+    /**
+     * 02 R4: operating rate при configure - по потолку ([capabilityFps]), не по начальной цели: если кодек молча не примет
+     * setParameters, энкодер, созданный на HOT (звонок), не останется «медленным» после остывания. Цель ниже - сразу
+     * после start() через [setOperatingRate].
+     */
+    private val operatingFps = maxOf(fps, capabilityFps)
+    internal val operatingFpsForTest: Int get() = operatingFps
     private var encThread: Thread? = null
     @Volatile private var running = false
     private var encoderNote = ""
@@ -72,7 +80,7 @@ class AaTranscoder(
 
     // нить кормления: вся работа с декодером уезжает с нити AA сюда
     private val threaded = !directSurface && !tuning.contains("nofeedthread")
-    private val queue = FeedQueue()
+    private val queue = FeedQueue(injectDrop = { idr -> VideoFaults.dropFrame(idr) })   // 02 R9: только стенд
     private var feedThread: Thread? = null
 
     /** Итог обработки кадра под lock; колбэки [out] зовёт вызывающий код уже после выхода из lock. */
@@ -188,6 +196,7 @@ class AaTranscoder(
             queue.clear()
             feedThread = Thread({ feedLoop() }, "aa-trans-feed").also { it.start() }
         }
+        if (target < operatingFps) setOperatingRate(target)
         log("транскодер: энкодер $encoderName ${width}x$height (вход ${if (directSurface) "Surface DeX, одно кодирование" else "AA"} ${srcWidth}x$srcHeight${if (crop.isNone) "" else ", кроп $crop"}) ${fps}fps ${bitrate / 1000}kbps ($encoderNote)")
     }
 
@@ -209,6 +218,24 @@ class AaTranscoder(
         val r = relay
         if (r != null) r.setTargetFps(fps) else log("транскодер: без GL-реле частоту не ограничить, целевой fps $fps только в статистике")
         log("транскодер: целевой fps $old -> $fps")
+        if (fps != old) setOperatingRate(fps)
+    }
+
+    /**
+     * HOG CarLink 02 R4 (ADR 0056): KEY_OPERATING_RATE на лету вслед за гейтом, без пересоздания энкодера (HOT чаще всего
+     * от звонка: пересоздание = IDR и пауза как раз на слабом канале). Принял ли кодек - по логу и замеру в поездке:
+     * setParameters неизвестный ключ обычно молча пропускает. Исключение - один раз в лог, дальше не пробуем.
+     */
+    private fun setOperatingRate(fps: Int) {
+        if (operatingRateFailed || !operatingRateEnabled(tuning) || directSurface) return
+        val c = encoder ?: return
+        try {
+            c.setParameters(Bundle().apply { putInt(MediaFormat.KEY_OPERATING_RATE, fps) })
+            log("транскодер: operating-rate -> $fps (setParameters)")
+        } catch (e: Exception) {
+            operatingRateFailed = true
+            log("транскодер: setParameters(operating-rate=$fps) не прошёл, дальше только гейт: ${e.javaClass.simpleName}: ${e.message}")
+        }
     }
 
     override val currentBitrate: Int get() = curBitrate
@@ -249,8 +276,7 @@ class AaTranscoder(
             f.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
             if (level == BAIDU_WITH_LEVEL) f.setInteger(MediaFormat.KEY_LEVEL, MediaCodecInfo.CodecProfileLevel.AVCLevel3)
             f.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
-            f.setInteger(MediaFormat.KEY_PRIORITY, 0)
-            if (Build.VERSION.SDK_INT >= 30) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+            for ((k, v) in realtimeKeys(level, tuning, operatingFps)) f.setInteger(k, v)
             return f
         }
         if (level <= 1 && !tuning.contains("nobase")) {
@@ -263,12 +289,8 @@ class AaTranscoder(
             )
             f.setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
         }
-        if (level == 0) {
-            if (!tuning.contains("norealtime")) f.setInteger(MediaFormat.KEY_PRIORITY, 0)   // realtime
-            if (Build.VERSION.SDK_INT >= 30 && !tuning.contains("nolowlat")) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
-            // HOG CarLink: c2.qti.avc.encoder по умолчанию держит 4 кадра (latency=4 в формате вывода, ~130 мс на 30 fps); просим 1
-            if (!tuning.contains("nolat")) f.setInteger(MediaFormat.KEY_LATENCY, 1)
-        }
+        // realtime-приоритет, operating rate, latency=1 (02 R4, R11) - чистая функция [realtimeKeys]
+        for ((k, v) in realtimeKeys(level, tuning, operatingFps)) f.setInteger(k, v)
         return f
     }
 
@@ -381,6 +403,7 @@ class AaTranscoder(
 
     /** Нить кормления: берёт из очереди кадры и команды, всё с декодером делает здесь. */
     private fun feedLoop() {
+        videoThreadPriority()
         try {
             while (true) {
                 val item = queue.take(500) ?: if (running) continue else break
@@ -388,7 +411,10 @@ class AaTranscoder(
                 if (!running) continue               // остановка: декодер уже не трогаем, выходим по Stop или таймауту
                 try {
                     when (item) {
-                        is FeedItem.Frame -> report(processFrame(item))
+                        is FeedItem.Frame -> {
+                            VideoFaults.delayDecoder()       // 02 R9: медленный декодер на стенде, вне lock; в бою 0
+                            report(processFrame(item))
+                        }
                         is FeedItem.Config -> processConfig(item.annexB)
                         FeedItem.Reset -> processReset()
                         FeedItem.Stop -> {}
@@ -465,6 +491,7 @@ class AaTranscoder(
     }
 
     private fun decodeLoop(d: Dec) {
+        videoThreadPriority()
         val info = MediaCodec.BufferInfo()
         try {
             while (d.alive && running) {
@@ -525,6 +552,7 @@ class AaTranscoder(
     // ---------------- выход энкодера ----------------
 
     private fun encodeLoop(c: MediaCodec) {
+        videoThreadPriority()
         val info = MediaCodec.BufferInfo()
         try {
             while (running) {
@@ -659,5 +687,34 @@ class AaTranscoder(
 
         /** Реле перерисовывает последний кадр, если новых нет столько мс (как repeat-previous-frame-after у Baidu). */
         const val REDRAW_IDLE_MS = 100L
+
+        /** "nooprate" в tuning - без KEY_OPERATING_RATE (как до 02 R4). */
+        fun operatingRateEnabled(tuning: String): Boolean = !tuning.contains("nooprate")
+
+        /**
+         * Ключи реального времени формата энкодера по ступени лесенки configure (чистая функция, JVM-тест):
+         * - KEY_PRIORITY=0 (realtime) и KEY_OPERATING_RATE = [fps] (вызывающий даёт потолок fps, 02 R4; цель ниже потолка
+         *   и её смены ведёт [setOperatingRate]) - для Baidu-формата и ступени 0;
+         * - KEY_LATENCY=1 - ступень 0: c2.qti.avc.encoder по умолчанию держит 4 кадра (latency=4, ~130 мс на 30 fps);
+         * - KEY_LOW_LATENCY на энкодер больше не ставится (02 R11, V3): по документации MediaFormat ключ только для декодера.
+         *   Декодеры (createDecoder, RefDecoder, AaProjectionDecoder) его сохраняют.
+         */
+        internal fun realtimeKeys(level: Int, tuning: String, fps: Int): Map<String, Int> {
+            val m = LinkedHashMap<String, Int>()
+            val baiduFormat = level == BAIDU_WITH_LEVEL || level == BAIDU_NO_LEVEL
+            if (!baiduFormat && level != 0) return m
+            if (baiduFormat || !tuning.contains("norealtime")) m[MediaFormat.KEY_PRIORITY] = 0
+            if (operatingRateEnabled(tuning) && fps > 0) m[MediaFormat.KEY_OPERATING_RATE] = fps
+            if (!baiduFormat && !tuning.contains("nolat")) m[MediaFormat.KEY_LATENCY] = 1
+            return m
+        }
+
+        /** 02 R11 (V5): нити видео - THREAD_PRIORITY_DISPLAY (-4), как у системного вывода кадров. Ошибка - не мешает видео. */
+        internal fun videoThreadPriority() {
+            try {
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
+            } catch (_: Throwable) {
+            }
+        }
     }
 }

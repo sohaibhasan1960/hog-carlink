@@ -78,6 +78,11 @@ VIDEO_DATA = 0x00020001
 VIDEO_HEARTBEAT = 0x00020002
 TOUCH_ACTION = 0x00068001
 TOUCH_CAR_HARD_KEY_CODE = 0x00068008
+# данные машины (Protocol.kt): MD просит список, ГУ отвечает {moduleID, flag, frequency}, MD включает модули по одному
+CAR_DATA_SUBSCRIBE = 0x00010031
+CAR_DATA_SUBSCRIBE_RSP = 0x00018032
+CAR_DATA_START = 0x00010033
+CAR_VELOCITY = 0x0001800F
 # action у TOUCH_ACTION как у MotionEvent (AaBridge.onCarlifeTouch); коды кнопок - HUJ/CommonParams
 TOUCH_DOWN, TOUCH_UP, TOUCH_MOVE = 0, 1, 2
 HARD_KEY_HOME, HARD_KEY_BACK = 0x01, 0x0E
@@ -104,6 +109,7 @@ NAMES = {
     HU_AUTHEN_RESULT: "HU_AUTHEN_RESULT", HU_UNKNOWN_1804C: "HU_1804C",
     HU_FEATURE_CONFIG_RESPONSE: "HU_FEATURE_CONFIG_RESPONSE", TOUCH_ACTION: "TOUCH_ACTION",
     TOUCH_CAR_HARD_KEY_CODE: "TOUCH_CAR_HARD_KEY_CODE",
+    CAR_DATA_SUBSCRIBE_RSP: "CAR_DATA_SUBSCRIBE_RSP", CAR_DATA_START: "CAR_DATA_START", CAR_VELOCITY: "CAR_VELOCITY",
 }
 
 
@@ -412,7 +418,43 @@ def build_protocol_version() -> bytes:
 HU_PROFILES = {
     "honda": {"channel": "21580005", "manufacturer": "SEMIDRIVE", "model": "x9 for arm64", "size": (1920, 720)},
     "mazda": {"channel": "20622116", "manufacturer": "Desay SV Automotive", "model": "G6S", "size": (1728, 648)},
+    # VW ID.6 CROZZ (AaBridge: ID6_CHANNEL, VW_BT_5075_MANUFACTURER): просит 800x480, START сразу после INIT (как в
+    # пачке ниже), мост отвечает 1280x688 (VideoMode.ID6_HD). Модули данных машины - см. ID6_CAR_DATA.
+    "id6": {"channel": "20082128", "manufacturer": "VW BT 5075", "model": "VW BT 5075", "size": (800, 480)},
 }
+
+# HOG 06 R7(б): ГУ ID.6 в CAR_DATA_SUBSCRIBE_RSP объявляет два модуля с частотой 500 (обзор 06, логи поездок).
+# moduleID и flag здесь ЗАГЛУШКИ, не проверены по логу машины: настоящие значения - строка лога телефона
+# «данные машины: ГУ предлагает moduleID/flag/частота = [...]»; подставлять их через --car-data.
+ID6_CAR_DATA = [(1, 0, 500), (2, 0, 500)]
+PROFILE_CAR_DATA = {"id6": ID6_CAR_DATA}
+
+
+def parse_car_data(text: str | None, hu: str) -> list[tuple[int, int, int]]:
+    """--car-data "M/F/Q,M/F/Q" | "none"; без флага - модули профиля (у honda/mazda нет: RSP не шлём, как раньше)."""
+    if text is None:
+        return list(PROFILE_CAR_DATA.get(hu, []))
+    if text.strip().lower() in ("", "none"):
+        return []
+    mods = []
+    for part in text.split(","):
+        m, f, q = (int(x) for x in part.strip().split("/"))
+        mods.append((m, f, q))
+    return mods
+
+
+def build_car_data_entry(module: int, flag: int, freq: int) -> bytes:
+    return pb_int(1, module) + pb_int(2, flag) + pb_int(3, freq)
+
+
+def build_car_data_rsp(mods: list[tuple[int, int, int]]) -> bytes:
+    """CAR_DATA_SUBSCRIBE_RSP: поле 1 - число модулей, поле 2 (повтор) - {moduleID, flag, frequency} (CarLifeSession.onCarDataOffer)."""
+    body = pb_int(1, len(mods)) + b"".join(pb_bytes(2, build_car_data_entry(*m)) for m in mods)
+    return cmd_inner(CAR_DATA_SUBSCRIBE_RSP, body)
+
+
+def build_car_velocity(kmh: int) -> bytes:
+    return cmd_inner(CAR_VELOCITY, pb_int(1, kmh))
 
 
 def build_statistic_info(channel: str = "21580005") -> bytes:
@@ -494,8 +536,12 @@ class Options:
                  probe_8999=False, probe_port=PROBE_PORT,
                  video_kbps=0, dip_kbps=0, dip_at=20.0, dip_for=5.0,
                  pause_cycles=0, pause_every=10.0, pause_for=3.0,
-                 size: tuple[int, int] = DEFAULT_SIZE, hu: str = "honda"):
+                 size: tuple[int, int] = DEFAULT_SIZE, hu: str = "honda",
+                 car_data: list[tuple[int, int, int]] | None = None, car_speed: int | None = None):
         self.host, self.port, self.duration = host, port, duration
+        # данные машины: что ГУ отвечает на CAR_DATA_SUBSCRIBE ([] - не отвечать) и скорость после CAR_DATA_START (None - молчать, как ID.6)
+        self.car_data = list(car_data or [])
+        self.car_speed = car_speed
         self.hu = hu                                        # профиль ГУ: HU_PROFILES (канал, производитель, кнопки)
         self.size = size                                    # какой экран ГУ объявляем в VIDEO_ENCODER_INIT
         # циклы паузы: pause_every с от первого кадра (потом от каждого START) шлём PAUSE, через pause_for с - START
@@ -594,6 +640,11 @@ class HeadUnit:
         self.pause_next_at: float | None = None
         self.pause_cur: dict | None = None          # текущий цикл; после START в нём же копятся замеры
         self.pause_results: list[dict] = []         # циклы, у которых послан START
+        self.max_gap = 0.0                          # самая длинная пауза между непустыми кадрами, с
+        self.last_picture_at: float | None = None
+        self.car_data_offered = False
+        self.car_data_starts: list[bytes] = []      # тела CAR_DATA_START от моста, по порядку
+        self.speed_thread: threading.Thread | None = None
 
     def log(self, msg: str):
         line = f"{time.strftime('%H:%M:%S')}.{int(time.time() * 1000) % 1000:03d} {msg}"
@@ -660,7 +711,11 @@ class HeadUnit:
             self.log(f"MD -> {CH_NAMES.get(chan, chan)} {name} 0x{mtype:08X} len={len(body)}{extra}")
         if chan != CH_CMD:
             return
-        if mtype == MD_INFO:
+        if mtype == CAR_DATA_SUBSCRIBE:
+            self.on_car_data_subscribe()
+        elif mtype == CAR_DATA_START:
+            self.on_car_data_start(body)
+        elif mtype == MD_INFO:
             self.on_md_info(body)
         elif mtype == MD_AUTHEN_RESPONSE:
             self.on_auth_response(body)
@@ -673,6 +728,39 @@ class HeadUnit:
                 self.log(f"video size from INIT_DONE: {w}x{h} ({note})")
                 if self.size_sink:
                     self.size_sink(w, h)
+
+    def on_car_data_subscribe(self):
+        if not self.o.car_data or self.car_data_offered:
+            return
+        self.car_data_offered = True
+        mods = " ".join(f"{m}/{f}/{q}" for m, f, q in self.o.car_data)
+        self.send_cmd(CAR_DATA_SUBSCRIBE_RSP, build_car_data_rsp(self.o.car_data), f"modules {mods}")
+
+    def on_car_data_start(self, body: bytes):
+        self.car_data_starts.append(body)
+        if self.o.car_speed is not None and self.speed_thread is None:
+            period = max(0.05, (self.o.car_data[0][2] if self.o.car_data else 500) / 1000)
+            self.speed_thread = threading.Thread(target=self.speed_loop, args=(period,), daemon=True)
+            self.speed_thread.start()
+
+    def speed_loop(self, period: float):
+        while not self.stop.wait(period):
+            try:
+                self.send(CH_CMD, build_car_velocity(self.o.car_speed), "")
+            except OSError:
+                return
+
+    def car_data_check(self) -> tuple[bool, str]:
+        """06 R7(б): мост включает каждый объявленный модуль отдельным CAR_DATA_START с тем же телом (ADR 0010)."""
+        if not self.o.car_data:
+            return True, "car data: not offered"
+        if not self.car_data_offered:
+            return False, "car data: bridge sent no CAR_DATA_SUBSCRIBE"
+        want = [build_car_data_entry(*m) for m in self.o.car_data]
+        if self.car_data_starts == want:
+            return True, f"car data: OK, CAR_DATA_START x{len(want)}, one per module, echoed as offered"
+        return False, (f"car data: MISMATCH, offered {len(want)} modules, got CAR_DATA_START x{len(self.car_data_starts)}: "
+                       + " | ".join(b.hex() for b in self.car_data_starts))
 
     def on_md_info(self, body: bytes):
         f = pb_parse(body)
@@ -720,6 +808,10 @@ class HeadUnit:
         if self.first_frame_at is None:
             self.first_frame_at = now
             self.log(f"first video frame, {len(body)} B, head {body[:16].hex(' ')}")
+        if body:                                            # пустой VIDEO_DATA - keepalive, в паузу картинки не считается
+            if self.last_picture_at is not None and now - self.last_picture_at > self.max_gap:
+                self.max_gap = now - self.last_picture_at   # самая длинная пауза картинки (02 R9: восстановление после сбоя)
+            self.last_picture_at = now
         self.last_frame_at = now
         self.frames += 1
         self.vbytes += len(body)
@@ -1221,7 +1313,7 @@ class HeadUnit:
         for (chan, mtype), n in sorted(self.counts.items()):
             tag = f"0x{mtype:08X} {msg_name(mtype)}" if mtype >= 0 else "short"
             self.log(f"  {CH_NAMES.get(chan, chan)} {tag} x{n}")
-        self.log(f"video: {self.frames} frames, {self.vbytes} B, avg {avg:.1f} fps")
+        self.log(f"video: {self.frames} frames, {self.vbytes} B, avg {avg:.1f} fps, max gap {self.max_gap:.2f} s")
         connected = len(self.socks) + (1 if self.extra else 0) if self.tcp6 else 1 if self.conn else 0
         self.log(f"transport: {self.o.transport}, connected sockets: {connected}")
         if self.o.discover:
@@ -1236,7 +1328,9 @@ class HeadUnit:
                 self.log(f"kill: {self.o.kill_chan} at {self.kill_at - self.t0:.1f} s, "
                          f"bridge did NOT close others within {self.KILL_WAIT:g} s")
         pause = self.pause_summary() if self.o.pause_cycles else None
-        return {"duration": dur, "auth": self.auth_status, "pause": pause, "counts": dict(self.counts), "frames": self.frames,
+        car_ok, car_line = self.car_data_check()
+        self.log(car_line)
+        return {"max_gap": self.max_gap, "car_data_ok": car_ok, "car_data_starts": len(self.car_data_starts), "vid_size": tuple(self.vid_size),"duration": dur, "auth": self.auth_status, "pause": pause, "counts": dict(self.counts), "frames": self.frames,
                 "video_bytes": self.vbytes, "avg_fps": avg, "stop_reason": self.stop_reason,
                 "transport": self.o.transport, "connected": connected,
                 "kill_chan": self.o.kill_chan if self.killed else None,
@@ -1301,6 +1395,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--size", default=None, metavar="WxH",
                    help="screen size the HU asks for in VIDEO_ENCODER_INIT (default by --hu: 1920x720, mazda 1728x648); the bridge answers with its own "
                         "choice in INIT_DONE, the log shows both")
+    p.add_argument("--car-data", default=None, metavar="M/F/Q,...",
+                   help="answer CAR_DATA_SUBSCRIBE with these {moduleID/flag/frequency}; 'none' = do not answer "
+                        "(default: the profile's list, id6 = two placeholder modules at 500)")
+    p.add_argument("--car-speed", type=int, default=None, metavar="KMH",
+                   help="after CAR_DATA_START send CAR_VELOCITY every module period (default: silent, like the ID.6)")
     p.add_argument("--no-auth", action="store_true", help="do not send HU_AUTHEN_REQUEST")
     p.add_argument("--touch-test", action="store_true",
                    help="15 s after the first video frame send a tap (DOWN+UP) at the centre")
@@ -1310,6 +1409,10 @@ def parse_args(argv=None) -> argparse.Namespace:
         a.size = parse_size(a.size) if a.size else HU_PROFILES[a.hu]["size"]
     except ValueError as e:
         p.error(f"--size: {e}")
+    try:
+        a.car_data = parse_car_data(a.car_data, a.hu)
+    except ValueError:
+        p.error("--car-data: expected M/F/Q[,M/F/Q...] or none")
     if a.view_scale is not None and not a.view:
         p.error("--view-scale needs --view")
     if a.view_scale is not None and not 0.1 <= a.view_scale <= 4:
@@ -1408,7 +1511,7 @@ def main(argv=None) -> int:
                           discover_timeout=a.discover_timeout, probe_8999=a.probe_8999,
                           video_kbps=a.video_kbps, dip_kbps=a.dip_kbps, dip_at=a.dip_at, dip_for=a.dip_for,
                           pause_cycles=a.pause_cycles, pause_every=a.pause_every, pause_for=a.pause_for,
-                          size=a.size, hu=a.hu))
+                          size=a.size, hu=a.hu, car_data=a.car_data, car_speed=a.car_speed))
     if a.view:
         if not a.mute:
             hu.speakers = Speakers(hu.log)

@@ -50,6 +50,10 @@ class RefDecoder(private val sink: RefPictureSink, private val log: (String) -> 
 
     override fun feed(annexB: ByteArray, seq: Long) {
         if (!running) return
+        if (VideoFaults.dropEvery > 0 && VideoFaults.dropFrame(5 in AnnexB.nalTypes(annexB))) {
+            lose("сбой стенда: drop")
+            return
+        }
         if (!queue.offer(Item.Frame(annexB, seq))) lose("очередь полна (декодер не успевает)")
     }
 
@@ -111,6 +115,7 @@ class RefDecoder(private val sink: RefPictureSink, private val log: (String) -> 
             needIdr = false
         }
         val c = codec ?: return
+        VideoFaults.delayDecoder()           // 02 R9: медленный декодер на стенде; в бою 0
         // Декодер иногда замирает на десятки-сотни мс (realme h588). Сброс до IDR от AA - это до минуты без своего IDR,
         // поэтому ждём буфер, разгружая выход; кадры AA тем временем копятся в очереди
         val t0 = System.nanoTime()

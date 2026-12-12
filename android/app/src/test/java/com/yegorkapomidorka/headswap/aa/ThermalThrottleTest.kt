@@ -191,4 +191,107 @@ class ThermalThrottleTest {
         assertEquals(true, ThermalThrottle.mustPassthrough(4))
         assertEquals(true, ThermalThrottle.mustPassthrough(6))
     }
+    // ---------------- 02 R7: батарея ----------------
+
+    @Test
+    fun batteryGuardWarmAt40HotAt42WithOneDegreeHysteresis() {
+        var b = ThermalLevel.NORMAL
+        fun at(c: Float): ThermalLevel { b = ThermalThrottle.batteryLevelFor(c, b); return b }
+        assertEquals(ThermalLevel.NORMAL, at(39.9f))
+        assertEquals(ThermalLevel.WARM, at(40.0f))
+        assertEquals(ThermalLevel.WARM, at(39.0f))     // гистерезис: WARM держится до < 39
+        assertEquals(ThermalLevel.NORMAL, at(38.9f))
+        assertEquals(ThermalLevel.WARM, at(41.9f))
+        assertEquals(ThermalLevel.HOT, at(42.0f))
+        assertEquals(ThermalLevel.HOT, at(41.0f))      // HOT держится до < 41
+        assertEquals(ThermalLevel.WARM, at(40.9f))
+        assertEquals(ThermalLevel.NORMAL, at(Float.NaN))
+    }
+
+    @Test
+    fun batteryTemperatureThrottlesAsThermal() {
+        val t = ThermalThrottle(relaxMs = 1000)
+        assertNull(t.update(0, 0, nan, batteryC = 38f))           // 12-11: 38 °C - без разгрузки
+        assertEquals(ThermalLevel.WARM, t.update(1000, 0, nan, batteryC = 40.2f))
+        assertEquals(ThrottleCause.THERMAL, t.cause)
+        assertEquals(ThermalLevel.HOT, t.update(2000, 0, nan, batteryC = 42.1f))
+        assertNull(t.update(3000, 0, nan, batteryC = 41.5f))       // ниже 42, но выше 41: HOT
+        assertEquals(ThermalLevel.HOT, t.batteryLevel)
+    }
+
+    // ---------------- 02 R8: причина разгрузки ----------------
+
+    private class Episodes {
+        val list = ArrayList<ThrottleEpisode>()
+        val sink: (ThrottleEpisode) -> Unit = { list.add(it) }
+    }
+
+    /** Поездка 12-11: два звонка (198 с и 26 с), нагрев ниже порогов. Вся разгрузка, хвосты остывания тоже, - call. */
+    @Test
+    fun trip1211CallsAreCallNotThermal() {
+        val e = Episodes()
+        val t = ThermalThrottle(onEpisode = e.sink)
+        var now = 0L
+        fun run(sec: Int, call: Boolean) = repeat(sec) {
+            t.update(now, 1, 0.83f, inCall = call, batteryC = 38f)
+            now += 1000
+        }
+        run(60, false)
+        run(198, true)
+        run(300, false)
+        run(26, true)
+        run(300, false)
+        assertEquals(ThermalLevel.NORMAL, t.level)
+        assertEquals(0, t.throttledMs(ThrottleCause.THERMAL))
+        assertEquals(0, t.throttledMs(ThrottleCause.LOAD))
+        // звонок + хвост 60 с HOT->WARM + 60 с WARM->NORMAL на каждый: 318 + 146 = 464 с (лог: «разгрузка 465 с»)
+        assertEquals(464_000, t.throttledMs(ThrottleCause.CALL))
+        assertEquals(t.throttledMs, t.throttledMs(ThrottleCause.CALL))
+        assertEquals(listOf(ThrottleCause.CALL, ThrottleCause.CALL), e.list.map { it.cause })
+        assertEquals(listOf(318_000L, 146_000L), e.list.map { it.ms })
+        assertEquals(ThermalLevel.HOT, e.list[0].level)
+    }
+
+    @Test
+    fun heatDuringCallGoesToThermal() {
+        val e = Episodes()
+        val t = ThermalThrottle(relaxMs = 10_000, onEpisode = e.sink)
+        t.update(0, 0, nan, inCall = true)
+        assertEquals(ThrottleCause.CALL, t.cause)
+        t.update(5_000, ThermalThrottle.STATUS_SEVERE, nan, inCall = true)   // жара держит HOT сама: thermal
+        assertEquals(ThrottleCause.THERMAL, t.cause)
+        assertEquals(1, e.list.size)
+        assertEquals(ThrottleEpisode(ThrottleCause.CALL, ThermalLevel.HOT, 5_000), e.list[0])
+        t.update(8_000, ThermalThrottle.STATUS_SEVERE, nan)
+        assertEquals(3_000, t.throttledMs(ThrottleCause.THERMAL))
+    }
+
+    @Test
+    fun overloadIsLoadAndPassthroughTimeIsNotApplied() {
+        val e = Episodes()
+        val t = ThermalThrottle(relaxMs = 1_000, onEpisode = e.sink)
+        t.update(0, 0, nan, overloaded = true, applied = false)
+        assertEquals(ThrottleCause.LOAD, t.cause)
+        t.update(4_000, 0, nan, overloaded = true, applied = true)       // 4 с в passthrough: не применялось
+        t.update(6_000, 0, nan, overloaded = false, applied = true)      // 2 с применено; дальше хвост
+        t.update(7_000, 0, nan, applied = true)
+        assertEquals(ThermalLevel.NORMAL, t.level)
+        assertEquals(7_000, t.throttledMs(ThrottleCause.LOAD))
+        assertEquals(3_000, t.appliedMs(ThrottleCause.LOAD))
+        assertEquals(listOf(ThrottleEpisode(ThrottleCause.LOAD, ThermalLevel.WARM, 3_000)), e.list)
+    }
+
+    @Test
+    fun episodeWithoutAppliedTimeIsNotReportedAndOpenEpisodeClosesAtSessionEnd() {
+        val e = Episodes()
+        val t = ThermalThrottle(onEpisode = e.sink)
+        t.update(0, 0, nan, inCall = true, applied = false)
+        t.update(5_000, 0, nan, inCall = true, applied = false)
+        t.closeEpisode()
+        assertTrue(e.list.isEmpty())
+        t.update(6_000, 0, nan, inCall = true, applied = true)
+        t.update(9_000, 0, nan, inCall = true, applied = true)
+        t.closeEpisode()
+        assertEquals(listOf(ThrottleEpisode(ThrottleCause.CALL, ThermalLevel.HOT, 3_000)), e.list)
+    }
 }

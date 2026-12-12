@@ -22,14 +22,17 @@ param(
     [switch]$Build,
     [ValidateSet('desktop', 'aa', 'keep')][string]$Mode = 'desktop',
     [int]$Duration = 3600,
-    [string]$Size = '',  # default: 1280x720, -Hu mazda 1728x648
+    [string]$Size = '',  # default: 1280x720, -Hu mazda 1728x648, -Hu id6 800x480
     # HU profile (carlife_hu.py --hu): mazda = Desay G6S of Mazda CX-5, Commander knob buttons under the window,
     # mouse wheel = knob turn, arrows = tilts, Enter = OK
-    [ValidateSet('honda', 'mazda')][string]$Hu = 'honda',
+    # id6 = VW ID.6 CROZZ: asks 800x480, the bridge answers ID6_HD 1280x688; car data modules (release_check.ps1)
+    [ValidateSet('honda', 'mazda', 'id6')][string]$Hu = 'honda',
     [string[]]$HuArgs = @(),
     [string]$Out = '',
     [switch]$NoView,
-    [switch]$Audio      # activation with --audio: desktop sound capture over the CarLife MEDIA channel (ADR 0025)
+    [switch]$Audio,     # activation with --audio: desktop sound capture over the CarLife MEDIA channel (ADR 0025)
+    # video path pref (AaPrefs.transcode): on = transcoding, off = passthrough, keep = as set on the phone
+    [ValidateSet('keep', 'on', 'off')][string]$Transcode = 'keep'
 )
 # Continue: in Windows PowerShell 5.1 any stderr line of a native command (adb progress) is an error record;
 # failures are checked by exit code below.
@@ -89,12 +92,18 @@ if ($tokenXml -notmatch 'name="token">([0-9a-f]+)<') {
 }
 $token = $Matches[1]
 
-if ($Mode -ne 'keep') {
-    Step "bridgeMode=$Mode"
+if ($Mode -ne 'keep' -or $Transcode -ne 'keep') {
+    Step "bridgeMode=$Mode transcode=$Transcode"
     $xml = (& adb shell run-as $Pkg cat shared_prefs/aa.xml 2>$null) -join "`n"
     if ($xml -notmatch '<map') { $xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>`n<map>`n</map>" }
-    $xml = [regex]::Replace($xml, '\s*<string name="bridgeMode">[^<]*</string>', '')
-    $xml = $xml.Replace('</map>', "    <string name=`"bridgeMode`">$Mode</string>`n</map>")
+    if ($Mode -ne 'keep') {
+        $xml = [regex]::Replace($xml, '\s*<string name="bridgeMode">[^<]*</string>', '')
+        $xml = $xml.Replace('</map>', "    <string name=`"bridgeMode`">$Mode</string>`n</map>")
+    }
+    if ($Transcode -ne 'keep') {
+        $xml = [regex]::Replace($xml, '\s*<boolean name="transcode" value="[^"]*" />', '')
+        $xml = $xml.Replace('</map>', "    <boolean name=`"transcode`" value=`"$(if ($Transcode -eq 'on') { 'true' } else { 'false' })`" />`n</map>")
+    }
     $tmp = Join-Path $Out 'aa.xml'
     [IO.File]::WriteAllText($tmp, $xml.Replace("`r", '') + "`n")
     AdbOk push $tmp /data/local/tmp/hs_aa.xml 2>$null | Out-Null
@@ -111,7 +120,7 @@ if (($act -join "`n") -notmatch 'HEADSWAP_READY') { $act | Select-Object -Last 1
 Step "emulator for $Duration s, out: $Out"
 AdbOk reverse tcp:7240 tcp:7240 | Out-Null
 $env:PYTHONIOENCODING = 'utf-8'
-if (-not $Size) { $Size = if ($Hu -eq 'mazda') { '1728x648' } else { '1280x720' } }
+if (-not $Size) { $Size = if ($Hu -eq 'mazda') { '1728x648' } elseif ($Hu -eq 'id6') { '800x480' } else { '1280x720' } }
 $pyArgs = @('carlife_hu.py', '--duration', $Duration, '--out', "`"$Out`"", '--size', $Size, '--hu', $Hu)
 if (-not $NoView) { $pyArgs += '--view' }   # live window: mouse = touches, BACK/HOME keys (carlife_view.py)
 $pyArgs += $HuArgs

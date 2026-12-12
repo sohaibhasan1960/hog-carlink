@@ -17,7 +17,11 @@ enum class Offer { ACCEPTED, DROPPED_FULL, DROPPED_GATED }
  * (команды остаются на местах), снимает закрытие и проходит всегда. Команды ([post]) не отказывают.
  * Один потребитель ([take]), несколько производителей.
  */
-class FeedQueue(private val maxFrames: Int = DEFAULT_MAX_FRAMES) {
+class FeedQueue(
+    private val maxFrames: Int = DEFAULT_MAX_FRAMES,
+    /** 02 R9: стенд - потерять кадр как при переполнении (аргумент - IDR ли он). В бою [VideoFaults] выключен. */
+    private val injectDrop: (Boolean) -> Boolean = { false },
+) {
     private val items = ArrayDeque<FeedItem>()
     private var frames = 0
     private var gated = false
@@ -38,6 +42,10 @@ class FeedQueue(private val maxFrames: Int = DEFAULT_MAX_FRAMES) {
 
     fun offerFrame(f: FeedItem.Frame): Offer = synchronized(mon) {
         if (gated && !f.idr) return Offer.DROPPED_GATED
+        if (injectDrop(f.idr)) {
+            gated = true
+            return Offer.DROPPED_FULL
+        }
         if (f.idr) {
             if (frames > 0) {
                 items.removeAll { it is FeedItem.Frame }

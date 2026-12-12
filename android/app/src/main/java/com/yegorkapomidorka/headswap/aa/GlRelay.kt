@@ -43,7 +43,8 @@ class GlRelay(
     limitHighFps: Boolean = false,
 ) {
     private val gate = FrameGate(targetFps, limitHighFps)
-    private val thread = HandlerThread("aa-gl-relay")
+    // HOG CarLink 02 R11 (V5): GL-нить видео с приоритетом DISPLAY, как нити кодеков транскодера
+    private val thread = HandlerThread("aa-gl-relay", android.os.Process.THREAD_PRIORITY_DISPLAY)
     private lateinit var handler: Handler
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
