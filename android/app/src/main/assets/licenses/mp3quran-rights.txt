@@ -1,0 +1,18 @@
+mp3quran.net: recitations and ayah timings (Timing API v4)
+
+Where the permission is published:
+  https://www.mp3quran.net/ar/privacy , section «الحقوق» (Rights).
+  The section opens with «جميع الحقوق متاحة للجميع» and allows any visitor or developer
+  to use material and links from the site. Read on 2026-12-12 (page HTML sha256 at that
+  time: 5d76f4e5149f6bf6fcb1aab533a7bb87931dccc8efbb686050fc6fb5fbbc2d1a).
+
+What the section does not say:
+  It is not a named licence. It does not name the audio recordings, caching on a device,
+  playback speed or clipping, and does not show that the site holds the reciters' rights.
+  The API pages (https://mp3quran.net/ar/api) carry no terms.
+
+How HOG CarLink uses it:
+  Surah files are streamed and kept on the phone for listening and hifz. The stored file
+  is never changed: repetition, ayah boundaries and shortened silences happen only while
+  playing. Requests go straight from the phone to mp3quran.net (the phone's IP address is
+  visible to it). Recitations belong to their reciters.

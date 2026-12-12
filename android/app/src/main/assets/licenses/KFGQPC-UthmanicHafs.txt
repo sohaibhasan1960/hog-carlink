@@ -4,7 +4,10 @@ Source: https://github.com/quran/quran.com-frontend-next
         public/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.ttf
 
 Bundled UNMODIFIED. The licence forbids altering the font software, so it must
-never be patched — see tools/ for how the mushaf assets are generated instead.
+never be patched. The mushaf text and layout (assets/mushaf/) come from
+sherifshabans/mushaf-text; the generator tools/build_mushaf_lines.py named in
+layout.txt was never committed (git history checked 2026-12-12), so those files
+are pinned by sha256 in SOURCES.json instead.
 
 ELECTRONIC END-USER LICENSE AGREEMENT
 

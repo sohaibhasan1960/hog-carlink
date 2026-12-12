@@ -36,6 +36,26 @@ class AboutScreen(host: MainActivity) : Screen(host) {
         }
         body.addView(licenses, lp(MATCH, WRAP))
 
+        // HOG (05 R11): откуда текст Корана, страницы, шрифт и звук; нажатие - условия источника
+        body.addView(c.sectionTitle(c.getString(R.string.about_sources)))
+        val sources = c.card()
+        for ((i, src) in About.contentSources.withIndex()) {
+            if (i > 0) sources.addView(c.divider())
+            sources.addView(row(src.name, "${c.getString(src.whatRes)} · ${src.status}", R.drawable.ic_chevron) {
+                showLicense(OpenSource(src.name, null, c.getString(src.whatRes), src.status, src.url, src.asset))
+            })
+        }
+        body.addView(sources, lp(MATCH, WRAP))
+
+        // HOG (05 R16, 04 R14): какие сайты видят запросы телефона (IP), без идентификатора устройства
+        body.addView(c.sectionTitle(c.getString(R.string.about_hosts_title)))
+        body.addView(c.card().apply {
+            addView(c.text(c.getString(R.string.about_hosts_body), 14f, 400, c.clr(R.color.on2)).apply {
+                pad(c, 16, 12, 16, 12)
+                lineHeight = c.dp(21)
+            })
+        }, lp(MATCH, WRAP))
+
         // HOG: кнопка поддержки автора Headswap - здесь, рядом с авторами (раньше внизу настроек)
         body.addView(donateButton(), android.widget.LinearLayout.LayoutParams(WRAP, c.dp(56)).apply {
             topMargin = c.dp(16)

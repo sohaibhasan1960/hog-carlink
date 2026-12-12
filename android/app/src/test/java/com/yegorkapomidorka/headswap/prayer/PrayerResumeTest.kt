@@ -63,4 +63,27 @@ class PrayerResumeTest {
         org.junit.Assert.assertEquals(10_000L, PrayerResume.streamRetryMs(1))
         org.junit.Assert.assertNull(PrayerResume.streamRetryMs(2))
     }
+
+    // 05 R1: «Играть» после полной остановки - последний долгий звук, иначе азкары (null)
+    @Test fun playAfterStopResumesLastLongAudio() {
+        org.junit.Assert.assertEquals(PrayerPlayer.What.HIFZ, PrayerResume.onPlayAfterStop("HIFZ", 0, false))
+        org.junit.Assert.assertEquals(PrayerPlayer.What.QURAN, PrayerResume.onPlayAfterStop("QURAN", 18, false))
+        org.junit.Assert.assertEquals(PrayerPlayer.What.BOOK, PrayerResume.onPlayAfterStop("BOOK", 18, true))
+    }
+
+    @Test fun playAfterStopFallsBackToAdhkar() {
+        org.junit.Assert.assertNull(PrayerResume.onPlayAfterStop("", 18, true))
+        org.junit.Assert.assertNull(PrayerResume.onPlayAfterStop("QURAN", 0, false))      // суры не было
+        org.junit.Assert.assertNull(PrayerResume.onPlayAfterStop("BOOK", 18, false))      // книгу удалили
+    }
+
+    // 05 R3: автопродолжение при подключении выключено по умолчанию
+    @Test fun autoResumeIsOffByDefault() = org.junit.Assert.assertFalse(QuranPrefs.AUTO_RESUME_DEFAULT)
+
+    // 05 R5: корень AA - не больше 4 вкладок и не больше подсказки
+    @Test fun rootTabsLimit() {
+        org.junit.Assert.assertEquals(4, RootTree.limit(0))
+        org.junit.Assert.assertEquals(4, RootTree.limit(10))
+        org.junit.Assert.assertEquals(3, RootTree.limit(3))
+    }
 }

@@ -54,30 +54,47 @@ class AdhkarMediaService : MediaBrowserService() {
         super.onDestroy()
     }
 
+    /** HOG (05 R5): сколько вкладок в корне разрешил Android Auto (rootHints); без подсказки - 4. */
+    private var rootLimit = ROOT_TABS
+
     /** Подсказка Android Auto: списки, а не сетка - длинные арабские названия сур и глав в сетке обрезаются. */
-    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot =
-        BrowserRoot(ROOT, Bundle().apply {
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
+        val limit = rootHints?.getInt(ROOT_CHILDREN_LIMIT, 0) ?: 0
+        val flags = rootHints?.getInt(ROOT_CHILDREN_FLAGS, -1) ?: -1
+        rootLimit = RootTree.limit(limit)
+        // HOG (05 R6, замер): кто и с какими подсказками открывает дерево - до любой правки «تعذّر تحميل اختياراتك»
+        com.yegorkapomidorka.headswap.AppLog.i("AA дерево: onGetRoot $clientPackageName limit=$limit flags=$flags -> вкладок $rootLimit", true)
+        return BrowserRoot(ROOT, Bundle().apply {
             putBoolean(CONTENT_STYLE_SUPPORTED, true)
             putInt(CONTENT_STYLE_BROWSABLE_HINT, CONTENT_STYLE_LIST)
             putInt(CONTENT_STYLE_PLAYABLE_HINT, CONTENT_STYLE_LIST)
         })
+    }
 
     override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowser.MediaItem>>) {
+        val t0 = android.os.SystemClock.elapsedRealtime()
         val out = ArrayList<MediaBrowser.MediaItem>()
         when (parentId) {
             ROOT -> {
+                // HOG (05 R5): в корне только вкладки для просмотра и не больше 4 (content-hierarchy): азкары утра и
+                // вечера и аудиотека - внутри «الأذكار»
+                val tabs = ArrayList<MediaBrowser.MediaItem>()
+                tabs.add(item(ADHKAR, getString(R.string.aa_tab_adhkar), null, playable = false))
+                tabs.add(item(QURAN, getString(R.string.qr_title), QuranPrefs(this).reciter.nameAr, playable = false))
+                val hp = HifzPrefs(this).page
+                tabs.add(item(HIFZ, getString(R.string.hf_title), getString(R.string.hf_page_title, hp, hifzNames(hp)), playable = false))
+                // HOG: как в Hocom - следующий намаз / отсчёт икамы прямо в названии вкладки
+                val ind = PrayerIndicatorText.now(this)
+                tabs.add(item(TIMES, ind?.tab ?: getString(R.string.pr_car_times), PrayerPrefs(this).place.ifBlank { null }, playable = false))
+                out.addAll(tabs.take(rootLimit))
+            }
+            ADHKAR -> {
                 out.add(item(PrayerPlayer.What.MORNING.name, getString(R.string.pr_morning), null, playable = true))
                 out.add(item(PrayerPlayer.What.EVENING.name, getString(R.string.pr_evening), null, playable = true))
-                out.add(item(QURAN, getString(R.string.qr_title), QuranPrefs(this).reciter.nameAr, playable = false))
-                val hp = HifzPrefs(this).page
-                out.add(item(HIFZ, getString(R.string.hf_title), getString(R.string.hf_page_title, hp, hifzNames(hp)), playable = false))
                 val books = AudioBook.Library(this).books()
                 // одна книга - сразу её главы, несколько - список книг
                 if (books.size == 1) out.add(item(BOOK + books[0].id, AudioBook.displayName(books[0].name), getString(R.string.ab_chapters, books[0].chapters.size), playable = false))
                 else if (books.isNotEmpty()) out.add(item(LIBRARY, getString(R.string.ab_title), getString(R.string.ab_books, books.size), playable = false))
-                // HOG: как в Hocom - следующий намаз / отсчёт икамы прямо в названии вкладки
-                val ind = PrayerIndicatorText.now(this)
-                out.add(item(TIMES, ind?.tab ?: getString(R.string.pr_car_times), PrayerPrefs(this).place.ifBlank { null }, playable = false))
             }
             QURAN -> {
                 val q = QuranPrefs(this)
@@ -142,6 +159,9 @@ class AdhkarMediaService : MediaBrowserService() {
             }
         }
         result.sendResult(out)
+        // HOG (05 R6, замер): что и как быстро отдано; «مواقيت» обновляется раз в минуту - её только если медленно
+        val ms = android.os.SystemClock.elapsedRealtime() - t0
+        if (parentId != TIMES || ms > 200) com.yegorkapomidorka.headswap.AppLog.i("AA дерево: onLoadChildren $parentId -> ${out.size} за $ms мс", true)
     }
 
     private fun hifzNames(page: Int) = QuranPages.surahs(page).joinToString("، ") { Quran.name(it) }
@@ -157,6 +177,11 @@ class AdhkarMediaService : MediaBrowserService() {
         private const val CONTENT_STYLE_PLAYABLE_HINT = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
         private const val CONTENT_STYLE_LIST = 1
         private const val ROOT = "root"
+        private const val ADHKAR = "adhkar"
+        /** Ключи подсказок корня androidx.media.utils.MediaConstants.BROWSER_ROOT_HINTS_KEY_ROOT_CHILDREN_*. */
+        private const val ROOT_CHILDREN_LIMIT = "androidx.media.MediaBrowserCompat.Extras.KEY_ROOT_CHILDREN_LIMIT"
+        private const val ROOT_CHILDREN_FLAGS = "androidx.media.MediaBrowserCompat.Extras.KEY_ROOT_CHILDREN_SUPPORTED_FLAGS"
+        const val ROOT_TABS = 4
         private const val TIMES = "times"
         private const val QURAN = "quran"
         private const val LIBRARY = "library"
@@ -165,6 +190,11 @@ class AdhkarMediaService : MediaBrowserService() {
         private const val BOOK = "book:"
         private const val JUZ = "juz:"
     }
+}
+
+/** HOG (05 R5): правило корня дерева - не больше 4 вкладок и не больше, чем разрешил Android Auto (0 - без подсказки). */
+object RootTree {
+    fun limit(hint: Int): Int = if (hint <= 0) AdhkarMediaService.ROOT_TABS else minOf(hint, AdhkarMediaService.ROOT_TABS)
 }
 
 /** Одна медиа-сессия на процесс: её видит Android Auto (AdhkarMediaService) и ею управляет PrayerPlayer. */
@@ -212,9 +242,21 @@ object PrayerSession {
             override fun onPlay() {
                 // сура на паузе - продолжить её
                 if (PrayerPlayer.controllable) return PrayerPlayer.control(app, PrayerPlayer.ACTION_Q_RESUME)
-                // «Играть» без выбора: азкары по времени суток
-                val morning = java.time.LocalTime.now().hour < 12
-                PrayerPlayer.start(app, if (morning) PrayerPlayer.What.MORNING else PrayerPlayer.What.EVENING)
+                // HOG (05 R1): после полной остановки - последний долгий звук с места (план, сура, книга); только звук,
+                // мусхаф сам на экран не выходит. Ничего не было - азкары по времени суток
+                val q = QuranPrefs(app)
+                val book = q.lastBook.takeIf { it.isNotEmpty() }?.let { AudioBook.Library(app).book(it) }
+                val what = PrayerResume.onPlayAfterStop(q.lastLong, q.lastSurah, book != null)
+                com.yegorkapomidorka.headswap.AppLog.i("onPlay после остановки: ${what ?: "азкары"} (последний ${q.lastLong.ifEmpty { "-" }})", true)
+                when (what) {
+                    PrayerPlayer.What.HIFZ -> PrayerPlayer.hifz(app, HifzPrefs(app).page, showOnCar = false)
+                    PrayerPlayer.What.QURAN -> PrayerPlayer.quran(app, q.lastSurah, q.lastPosMs, showOnCar = false)
+                    PrayerPlayer.What.BOOK -> PrayerPlayer.book(app, book!!.id, -1)
+                    else -> {
+                        val morning = java.time.LocalTime.now().hour < 12
+                        PrayerPlayer.start(app, if (morning) PrayerPlayer.What.MORNING else PrayerPlayer.What.EVENING)
+                    }
+                }
             }
 
             /** Голосом в машине: «включи азкары вечера в HOG CarLink». */

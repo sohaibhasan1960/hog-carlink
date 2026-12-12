@@ -28,6 +28,50 @@ object HifzMath {
     }
 
     /**
+     * HOG: элемент плеера плана. Играет [uri] (целиком или отрезок [clipStartMs]..[clipEndMs], null - до конца файла) и
+     * покрывает элементы очереди подряд с [first]; [offsets] - где внутри элемента начинается каждый из них, мс от начала
+     * отрезка. Одна модель для всех путей: файл аята, WAV страницы из старого кэша, отрезок суры mp3quran.
+     */
+    class Seg(val uri: String, val clipStartMs: Long?, val clipEndMs: Long?, val first: Int, val offsets: LongArray) {
+        val last: Int get() = first + offsets.size - 1
+    }
+
+    /** Индекс в очереди того, что звучит: элемент плеера [mediaIndex], позиция в нём [posMs]. */
+    fun indexAt(segs: List<Seg>, mediaIndex: Int, posMs: Long): Int {
+        if (segs.isEmpty()) return 0
+        val s = segs[mediaIndex.coerceIn(0, segs.size - 1)]
+        return s.first + verseAt(s.offsets, posMs)
+    }
+
+    /** Где начинается элемент очереди [index]: (элемент плеера, позиция в нём, мс). */
+    fun locate(segs: List<Seg>, index: Int): Pair<Int, Long> {
+        val m = segs.indexOfFirst { index in it.first..it.last }
+        if (m < 0) return 0 to 0L
+        return m to segs[m].offsets[index - segs[m].first]
+    }
+
+    /**
+     * HOG (05 R2): с чего продолжить план - первый элемент очереди с сохранённой страницей, повтором и аятом
+     * (повтор аята подряд - с первого из них). Не нашёлся (другая страница, меньше повторов в настройках) - с начала.
+     */
+    /** С какого элемента начать: сохранённое место только при [resume] (не при ручном листании), иначе с начала. */
+    fun startIndex(queue: List<QuranPages.Item>, resume: Boolean, page: Int, rep: Int, ayah: Int): Int =
+        if (resume) resumeIndex(queue, page, rep, ayah) else 0
+
+    fun resumeIndex(queue: List<QuranPages.Item>, page: Int, rep: Int, ayah: Int): Int {
+        if (page <= 0 || rep <= 0) return 0
+        val i = queue.indexOfFirst { it.page == page && it.rep == rep && it.ayah == ayah }
+        return if (i < 0) 0 else i
+    }
+
+    /**
+     * HOG (05 R12): страницы повторения перед новой страницей плана - [count] предыдущих по одному разу (повтор 0 =
+     * повторение). Без повторения в «без конца» (страница крутится по кругу) и на первой странице.
+     */
+    fun reviewPages(page: Int, count: Int, repeat: Int): List<Int> =
+        if (count <= 0 || repeat == 0) emptyList() else ((page - count).coerceAtLeast(1) until page).toList()
+
+    /**
      * Для каждого элемента очереди - номер отрезка (аята) в WAV его страницы. Очередь идёт по порядку
      * QuranPages.files; новая страница или новый повтор страницы - с нуля; повтор аята подряд
      * (одинаковые элементы) - тот же отрезок.

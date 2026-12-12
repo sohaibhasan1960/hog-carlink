@@ -1,0 +1,8 @@
+hisnmuslim.com: Hisn al-Muslim adhkar recordings
+
+No terms of use or licence are published on https://www.hisnmuslim.com or in its public
+API files (checked 2026-12-12).
+
+HOG CarLink streams the recordings for morning and evening adhkar and keeps them on the
+phone. Requests go straight from the phone to hisnmuslim.com (the phone's IP address is
+visible to it). Recordings belong to their performers.

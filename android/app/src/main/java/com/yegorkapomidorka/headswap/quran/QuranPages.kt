@@ -199,6 +199,9 @@ object QuranPages {
         return out
     }
 
+    /** HOG (05 R12): страницы повторения перед новой страницей плана - каждая по разу, повтор 0 (не повтор плана). */
+    fun reviewQueue(pages: List<Int>): List<Item> = pages.filter { it in 1..PAGES }.flatMap { items(it, 0) }
+
     /** Индекс первого элемента того же повтора той же страницы («назад» - в начало повтора). */
     fun blockStart(queue: List<Item>, index: Int): Int {
         if (queue.isEmpty()) return 0

@@ -56,14 +56,14 @@
     <string name="hf_play">Слушать: страница %d</string>
     <string name="hf_prev">Предыдущая страница</string>
     <string name="hf_next">Следующая страница</string>
-    <string name="hf_progress">Пройдено страниц: %d</string>
-    <string name="hf_note">Страницы по мусхафу Медины (604). Звук по аятам с everyayah.com, после первого прослушивания хранится на телефоне: повторы и следующий раз без интернета. После сессии план переходит на следующую страницу. В машине «вперёд» и «назад» меняют страницу.</string>
+    <string name="hf_progress">Прослушано страниц плана: %d</string>
+    <string name="hf_note">Страницы по мусхафу Медины (604). Звук по аятам с everyayah.com. С экспериментальной настройкой «Заучивание из файла суры» - для шести чтецов с mp3quran.net (файл суры и время каждого аята). После первого прослушивания хранится на телефоне: повторы и следующий раз без интернета. Запись не меняется: повторы и сокращение пауз - только при воспроизведении. Если остановиться посреди страницы, план продолжится с того же повтора и аята. После сессии план переходит на следующую страницу. В машине «вперёд» и «назад» меняют страницу.</string>
     <string name="hf_page_title">Страница %1$d · %2$s</string>
     <string name="hf_rep">Повтор %1$d из %2$d</string>
     <string name="hf_rep_inf">Повтор %1$d</string>
     <string name="hf_ayah">Аят %d</string>
     <string name="hf_basmala">Басмала</string>
-    <string name="hf_done">Страницы %1$d–%2$d пройдены. В следующий раз: страница %3$d</string>
+    <string name="hf_done">Прослушаны страницы %1$d–%2$d. В следующий раз: страница %3$d</string>
     <string name="hf_khatm">Вы завершили Коран по плану, ма ша Аллах. План начнётся снова со страницы 1 для повторения.</string>
     <string name="hf_car_listen">Слушать: страница %1$d · %2$s</string>
     <string name="hf_car_sub">Повтор: %s</string>
@@ -110,5 +110,26 @@
     <string name="hf_open_mushaf">Открыть мусхаф: страница %d</string>
     <string name="hf_plan_sum">Повтор %1$s · страниц за раз: %2$d. Повтор и прослушивание - в самом мусхафе.</string>
     <string name="qr_auto_resume">Продолжать при подключении</string>
-    <string name="qr_auto_resume_sub">Коран продолжится с места остановки, как только подключится машина</string>
+    <string name="qr_auto_resume_sub">Коран продолжится с места остановки, как только подключится машина. Когда выключено, кнопка воспроизведения в машине продолжит с того же места</string>
+    <!-- HOG 05 R12: повторение внутри плана заучивания -->
+    <string name="hf_review">Повторение перед новой страницей</string>
+    <string name="hf_review_off">Без повторения</string>
+    <string name="hf_review_n">Предыдущих страниц: %d</string>
+    <string name="hf_review_now">Повторение</string>
+    <!-- HOG 05 R11 и R16: «О приложении» - источники содержимого и внешние сайты -->
+    <string name="about_sources">Источники религиозного содержимого</string>
+    <string name="about_src_text">Текст Корана</string>
+    <string name="about_src_pages">Границы страниц и джузов</string>
+    <string name="about_src_mushaf">Текст мусхафа Медины и разметка строк</string>
+    <string name="about_src_font">Шрифт мусхафа</string>
+    <string name="about_src_mp3quran">Чтение сур и время аятов</string>
+    <string name="about_src_everyayah">Чтение по аятам для заучивания</string>
+    <string name="about_src_hisnmuslim">Записи азкаров «Хисн аль-Муслим»</string>
+    <string name="about_hosts_title">Обращения к внешним сайтам</string>
+    <string name="about_hosts_body">Приложение обращается напрямую с телефона, без промежуточного сервера: чтение и время аятов - mp3quran.net, чтение по аятам для заучивания - everyayah.com, записи азкаров - hisnmuslim.com, расписание намазов - сайт министерства вакфов (awqaf.gov.jo). Каждый из этих сайтов видит IP-адрес телефона и что запрошено (например, номер суры или аята). Запросы чтения и времени аятов передают только название приложения, без идентификатора устройства или аккаунта.</string>
+    <!-- HOG 05 R5: вкладка корня Android Auto -->
+    <string name="aa_tab_adhkar">Азкары</string>
+    <!-- HOG: файл суры по времени аятов, экспериментально и выключено до шариатской проверки -->
+    <string name="hf_timed">Заучивание из файла суры (эксперимент)</string>
+    <string name="hf_timed_sub">Для шести чтецов с mp3quran.net: файл суры режется по границам аятов при воспроизведении. Резы ещё не проверены на слух; выключено - звук по аятам с everyayah.com</string>
 </resources>

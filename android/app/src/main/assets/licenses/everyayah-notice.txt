@@ -1,0 +1,9 @@
+everyayah.com: ayah-by-ayah recitations
+
+No terms of use or licence are published on https://everyayah.com or on
+https://everyayah.com/recitations_ayat.html (checked 2026-12-12).
+
+HOG CarLink uses it only for hifz reciters whose mp3quran ayah timings are not verified,
+including the default «الحصري (المصحف المعلّم)». Files are streamed and kept on the phone.
+New files are no longer merged or trimmed. Requests go straight from the phone to
+everyayah.com (the phone's IP address is visible to it). Recitations belong to their reciters.

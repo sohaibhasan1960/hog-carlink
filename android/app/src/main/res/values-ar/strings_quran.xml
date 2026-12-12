@@ -56,14 +56,14 @@
     <string name="hf_play">استمع: الصفحة %d</string>
     <string name="hf_prev">الصفحة السابقة</string>
     <string name="hf_next">الصفحة التالية</string>
-    <string name="hf_progress">صفحات مكتملة: %d</string>
-    <string name="hf_note">الصفحات حسب مصحف المدينة (604 صفحات). التلاوة آية آية من everyayah.com، وتُحفظ على الهاتف بعد أول استماع، فلا يستهلك التكرار ولا الاستماع التالي الإنترنت. عند انتهاء الجلسة تنتقل الخطة إلى الصفحة التالية. في السيارة: زرّا التالي والسابق يغيّران الصفحة.</string>
+    <string name="hf_progress">صفحات الخطة المستمَع إليها: %d</string>
+    <string name="hf_note">الصفحات حسب مصحف المدينة (604 صفحات). التلاوة آية آية من everyayah.com. ومع الإعداد التجريبي «تلاوة الحفظ من ملف السورة» تأتي لستة قرّاء من mp3quran.net (ملف السورة مع توقيت كل آية). تبقى على الهاتف بعد أول استماع، فلا يستهلك التكرار ولا الاستماع التالي الإنترنت. لا يُعدَّل التسجيل: التكرار واختصار السكتات أثناء التشغيل فقط. إن توقفتَ في منتصف الصفحة، تُكمل الخطة من التكرار والآية نفسيهما. عند انتهاء الجلسة تنتقل الخطة إلى الصفحة التالية. في السيارة: زرّا التالي والسابق يغيّران الصفحة.</string>
     <string name="hf_page_title">الصفحة %1$d · %2$s</string>
     <string name="hf_rep">التكرار %1$d من %2$d</string>
     <string name="hf_rep_inf">التكرار %1$d</string>
     <string name="hf_ayah">الآية %d</string>
     <string name="hf_basmala">البسملة</string>
-    <string name="hf_done">اكتملت الصفحات %1$d–%2$d. في المرة القادمة: الصفحة %3$d</string>
+    <string name="hf_done">استُمع إلى الصفحات %1$d–%2$d. في المرة القادمة: الصفحة %3$d</string>
     <string name="hf_khatm">ختمتَ القرآن في خطتك، ما شاء الله. تبدأ الخطة من جديد من الصفحة 1 للمراجعة.</string>
     <string name="hf_car_listen">استمع: الصفحة %1$d · %2$s</string>
     <string name="hf_car_sub">التكرار: %s</string>
@@ -110,5 +110,26 @@
     <string name="hf_open_mushaf">افتح المصحف: الصفحة %d</string>
     <string name="hf_plan_sum">التكرار %1$s · %2$d صفحة في كل جلسة. اضبط التكرار واستمع من المصحف نفسه.</string>
     <string name="qr_auto_resume">التشغيل التلقائي عند الاتصال</string>
-    <string name="qr_auto_resume_sub">يُكمل القرآن من آخر موضع توقفتَ عنده بمجرد اتصال السيارة</string>
+    <string name="qr_auto_resume_sub">يُكمل القرآن من آخر موضع توقفتَ عنده بمجرد اتصال السيارة. وهو مطفأ، يكفي زر التشغيل في السيارة ليُكمل من الموضع نفسه</string>
+    <!-- HOG 05 R12: مراجعة داخل خطة الحفظ -->
+    <string name="hf_review">مراجعة قبل الصفحة الجديدة</string>
+    <string name="hf_review_off">بلا مراجعة</string>
+    <string name="hf_review_n">صفحات سابقة: %d</string>
+    <string name="hf_review_now">مراجعة</string>
+    <!-- HOG 05 R11 وR16: «حول» — مصادر المحتوى والمواقع الخارجية -->
+    <string name="about_sources">مصادر المحتوى الديني</string>
+    <string name="about_src_text">نص القرآن</string>
+    <string name="about_src_pages">حدود الصفحات والأجزاء</string>
+    <string name="about_src_mushaf">نص مصحف المدينة وتخطيط أسطره</string>
+    <string name="about_src_font">خط المصحف</string>
+    <string name="about_src_mp3quran">تلاوة السور وتوقيت الآيات</string>
+    <string name="about_src_everyayah">تلاوة الحفظ آية آية</string>
+    <string name="about_src_hisnmuslim">تسجيلات أذكار حصن المسلم</string>
+    <string name="about_hosts_title">الاتصال بمواقع خارجية</string>
+    <string name="about_hosts_body">يطلب التطبيق من الهاتف مباشرةً، ودون خادم وسيط: التلاوة وتوقيت الآيات من mp3quran.net، وتلاوة الحفظ آية آية من everyayah.com، وتسجيلات الأذكار من hisnmuslim.com، وجدول مواقيت الصلاة من موقع وزارة الأوقاف (awqaf.gov.jo). يرى كل موقع منها عنوان IP لهاتفك وما يُطلب منه (رقم السورة أو الآية مثلاً). طلبات التلاوة وتوقيت الآيات تحمل اسم التطبيق وحده، بلا معرّف للجهاز أو الحساب.</string>
+    <!-- HOG 05 R5: تبويب في جذر Android Auto -->
+    <string name="aa_tab_adhkar">الأذكار</string>
+    <!-- HOG: ملف السورة مع توقيت الآيات، تجريبي ومطفأ افتراضياً حتى التحقق الشرعي -->
+    <string name="hf_timed">تلاوة الحفظ من ملف السورة (تجريبي)</string>
+    <string name="hf_timed_sub">لستة قرّاء من mp3quran.net: ملف السورة يُقطع عند حدود الآيات وقت التشغيل. لم يُراجَع القطع بعدُ بالسماع، وإن كان مطفأً فالتلاوة آية آية من everyayah.com</string>
 </resources>

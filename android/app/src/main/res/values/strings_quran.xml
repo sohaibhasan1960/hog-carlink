@@ -56,14 +56,14 @@
     <string name="hf_play">Listen: page %d</string>
     <string name="hf_prev">Previous page</string>
     <string name="hf_next">Next page</string>
-    <string name="hf_progress">Pages completed: %d</string>
-    <string name="hf_note">Pages follow the Madani mushaf (604 pages). Audio is streamed verse by verse from everyayah.com and kept on the phone, so repeats and the next listen need no data. When a session ends the plan moves on to the next page. In the car: next and previous change the page.</string>
+    <string name="hf_progress">Plan pages listened to: %d</string>
+    <string name="hf_note">Pages follow the Madani mushaf (604 pages). Audio comes verse by verse from everyayah.com. With the experimental setting "Hifz from the surah file" it comes from mp3quran.net for six reciters (the surah file with the time of each verse). It stays on the phone after the first listen, so repeats and the next listen need no data. The recording is never changed: repeats and shorter pauses happen only while playing. If you stop mid-page, the plan resumes from the same repeat and verse. When a session ends the plan moves on to the next page. In the car: next and previous change the page.</string>
     <string name="hf_page_title">Page %1$d · %2$s</string>
     <string name="hf_rep">Repeat %1$d of %2$d</string>
     <string name="hf_rep_inf">Repeat %1$d</string>
     <string name="hf_ayah">Verse %d</string>
     <string name="hf_basmala">Basmala</string>
-    <string name="hf_done">Pages %1$d–%2$d done. Next time: page %3$d</string>
+    <string name="hf_done">Listened to pages %1$d–%2$d. Next time: page %3$d</string>
     <string name="hf_khatm">You have completed the Quran in your plan, ma sha Allah. The plan starts again from page 1 for revision.</string>
     <string name="hf_car_listen">Listen: page %1$d · %2$s</string>
     <string name="hf_car_sub">Repeat: %s</string>
@@ -110,5 +110,26 @@
     <string name="hf_open_mushaf">Open the mushaf: page %d</string>
     <string name="hf_plan_sum">Repeat %1$s · %2$d page(s) per session. Set the repeat and listen from the mushaf itself.</string>
     <string name="qr_auto_resume">Resume on car connect</string>
-    <string name="qr_auto_resume_sub">Plays the Quran from where you stopped as soon as the car connects</string>
+    <string name="qr_auto_resume_sub">Plays the Quran from where you stopped as soon as the car connects. When off, the play button in the car resumes from the same place</string>
+    <!-- HOG 05 R12: review inside the hifz plan -->
+    <string name="hf_review">Review before the new page</string>
+    <string name="hf_review_off">No review</string>
+    <string name="hf_review_n">Previous pages: %d</string>
+    <string name="hf_review_now">Review</string>
+    <!-- HOG 05 R11 and R16: About — content sources and external sites -->
+    <string name="about_sources">Religious content sources</string>
+    <string name="about_src_text">Quran text</string>
+    <string name="about_src_pages">Page and juz boundaries</string>
+    <string name="about_src_mushaf">Madinah mushaf text and line layout</string>
+    <string name="about_src_font">Mushaf font</string>
+    <string name="about_src_mp3quran">Surah recitations and verse timings</string>
+    <string name="about_src_everyayah">Verse-by-verse hifz recitations</string>
+    <string name="about_src_hisnmuslim">Hisn al-Muslim adhkar recordings</string>
+    <string name="about_hosts_title">Connections to outside sites</string>
+    <string name="about_hosts_body">The app requests straight from the phone, with no server in between: recitations and verse timings from mp3quran.net, verse-by-verse hifz audio from everyayah.com, adhkar recordings from hisnmuslim.com, and the prayer timetable from the Ministry of Awqaf site (awqaf.gov.jo). Each of these sites sees your phone\'s IP address and what is asked for (a surah or verse number, for example). Recitation and verse-timing requests carry only the app name, with no device or account identifier.</string>
+    <!-- HOG 05 R5: Android Auto root tab -->
+    <string name="aa_tab_adhkar">Adhkar</string>
+    <!-- HOG: surah file with verse timings, experimental and off by default until the religious check -->
+    <string name="hf_timed">Hifz from the surah file (experimental)</string>
+    <string name="hf_timed_sub">For six reciters from mp3quran.net: the surah file is cut at verse boundaries while playing. The cuts have not been checked by ear yet; when off, audio comes verse by verse from everyayah.com</string>
 </resources>

@@ -37,15 +37,33 @@ class QuranPrefs(ctx: Context) {
         get() = sp.getBoolean("mushafSplit", true)
         set(v) = sp.edit().putBoolean("mushafSplit", v).apply()
 
-    /** HOG: при подключении к машине продолжить Коран с места остановки (сура или страница плана заучивания). */
+    /**
+     * HOG: при подключении к машине продолжить Коран с места остановки (сура или страница плана заучивания).
+     * С hog.57 по умолчанию выключено (05 R3, решение владельца 2026-12-12): звук в первые секунды сессии AA
+     * перебивался в 3 из 5 подключений, и это против MA-1. Продолжает кнопка «Играть» на руле (05 R1); включившие
+     * переключатель сами - остаются со своим выбором.
+     */
     var autoResume: Boolean
-        get() = sp.getBoolean("autoResume", true)
+        get() = sp.getBoolean("autoResume", AUTO_RESUME_DEFAULT)
         set(v) = sp.edit().putBoolean("autoResume", v).apply()
 
     /** Что звучало последним: «QURAN» (сура) или «HIFZ» (план заучивания) - откуда продолжать. */
     var lastKind: String
         get() = sp.getString("lastKind", "QURAN") ?: "QURAN"
         set(v) = sp.edit().putString("lastKind", v).apply()
+
+    /**
+     * HOG (05 R1): последний долгий звук для кнопки «Играть» после полной остановки: «HIFZ», «QURAN», «BOOK» или пусто.
+     * Отдельно от [lastKind]: его читает автопродолжение при подключении, и книга не должна менять его выбор.
+     */
+    var lastLong: String
+        get() = sp.getString("lastLong", null) ?: lastKind
+        set(v) = sp.edit().putString("lastLong", v).apply()
+
+    /** Последняя аудиокнига (id) - для [lastLong] = «BOOK». */
+    var lastBook: String
+        get() = sp.getString("lastBook", "") ?: ""
+        set(v) = sp.edit().putString("lastBook", v).apply()
 
     /** После суры - следующая. */
     var continuous: Boolean
@@ -56,4 +74,9 @@ class QuranPrefs(ctx: Context) {
     var speed: Float
         get() = Quran.snapSpeed(sp.getFloat("speed", 1f))
         set(v) = sp.edit().putFloat("speed", Quran.snapSpeed(v)).apply()
+
+    companion object {
+        /** 05 R3: автопродолжение при подключении по умолчанию выключено. */
+        const val AUTO_RESUME_DEFAULT = false
+    }
 }

@@ -50,6 +50,18 @@ object PrayerResume {
     /** Страница плана после ворда: следующая, а после хатма - снова первая (повторение). */
     fun nextPlanPage(lastPage: Int): Int = if (khatm(lastPage)) 1 else lastPage + 1
 
+    /**
+     * HOG (05 R1): что играет кнопка «Играть» (руль, экран машины) после полной остановки, когда наша сессия - источник
+     * AA: последний долгий звук - план заучивания, сура с места или книга; если ничего не было - азкары по времени
+     * суток (null). Сура без номера и книга, которой больше нет, не считаются.
+     */
+    fun onPlayAfterStop(lastLong: String, lastSurah: Int, bookExists: Boolean): PrayerPlayer.What? = when (lastLong) {
+        "HIFZ" -> PrayerPlayer.What.HIFZ
+        "QURAN" -> if (lastSurah in 1..com.yegorkapomidorka.headswap.quran.Quran.SURAHS) PrayerPlayer.What.QURAN else null
+        "BOOK" -> if (bookExists) PrayerPlayer.What.BOOK else null
+        else -> null
+    }
+
     /** HOG: пауза перед повтором потока суры после ошибки; null - повторы исчерпаны (ревью п.36). */
     private val STREAM_RETRY_MS = longArrayOf(3_000L, 10_000L)
     fun streamRetryMs(done: Int): Long? = STREAM_RETRY_MS.getOrNull(done)

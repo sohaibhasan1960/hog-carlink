@@ -102,9 +102,15 @@ class QuranScreen(host: MainActivity) : Screen(host) {
             buildHifz()
         }, lp(MATCH, WRAP))
         hifzBox.addView(valueRow(c.getString(R.string.hf_voice), voiceName(hifz.voice)) { pickVoice() }, lp(MATCH, WRAP))
+        // HOG (05 R12): повторение предыдущих страниц перед новой, по одному разу; по умолчанию выключено
+        hifzBox.addView(valueRow(c.getString(R.string.hf_review), reviewLabel(hifz.reviewPages)) { pickReview() }, lp(MATCH, WRAP))
         // HOG: продолжать Коран сам при подключении к машине
         hifzBox.addView(ToggleRow(c, c.getString(R.string.qr_auto_resume), c.getString(R.string.qr_auto_resume_sub), QuranPrefs(c).autoResume) {
             QuranPrefs(c).autoResume = it
+        }.view, lp(MATCH, WRAP))
+        // HOG (ревью G4): обрезка файла суры по времени аятов - экспериментально, по умолчанию выключено
+        hifzBox.addView(ToggleRow(c, c.getString(R.string.hf_timed), c.getString(R.string.hf_timed_sub), hifz.surahTimed) {
+            hifz.surahTimed = it
         }.view, lp(MATCH, WRAP))
         hifzBox.addView(ToggleRow(c, c.getString(R.string.hf_trim), c.getString(R.string.hf_trim_sub), hifz.trimPauses) {
             hifz.trimPauses = it
@@ -171,6 +177,18 @@ class QuranScreen(host: MainActivity) : Screen(host) {
 
 
 
+
+    private fun reviewLabel(n: Int) = if (n == 0) ctx.getString(R.string.hf_review_off) else ctx.getString(R.string.hf_review_n, n)
+
+    private fun pickReview() {
+        val all = HifzPrefs.REVIEW_PAGES
+        AlertDialog.Builder(host).setTitle(R.string.hf_review)
+            .setSingleChoiceItems(all.map { reviewLabel(it) }.toTypedArray(), all.indexOf(hifz.reviewPages)) { d, i ->
+                hifz.reviewPages = all[i]
+                d.dismiss()
+                buildHifz()
+            }.show()
+    }
 
     private fun pickVoice() {
         val all = QuranPages.Voice.values()

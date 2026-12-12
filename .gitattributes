@@ -7,3 +7,12 @@
 *.ttf binary
 *.annexb binary
 *.yuv binary
+# HOG: защищённое содержимое (Коран, мусхаф, шрифт, азкары, азаны) - байты как в git, без перевода концов строк.
+# Отпечатки - android/app/src/main/assets/licenses/SOURCES.json, проверка - ProtectedContentFingerprintTest.
+android/app/src/main/res/raw/quran_uthmani.txt -text
+android/app/src/main/assets/mushaf/hafs.tsv -text
+android/app/src/main/assets/mushaf/layout.txt -text
+android/app/src/main/res/raw/adhkar_ar.json -text
+android/app/src/main/res/raw/adhan_default.ogg -text
+android/app/src/main/res/raw/adhan_fast.mp3 -text
+android/app/src/main/res/font/uthmanic_hafs.ttf -text

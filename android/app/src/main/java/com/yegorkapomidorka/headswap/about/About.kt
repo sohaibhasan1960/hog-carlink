@@ -19,6 +19,13 @@ data class OpenSource(
     val title: String get() = if (version == null) name else "$name $version"
 }
 
+/**
+ * HOG (05 R11): источник религиозного содержимого для «О приложении»: что взято ([whatRes]), откуда, состояние
+ * разрешения (как в реестре assets/licenses/SOURCES.json) и файл с текстом лицензии или заметкой об условиях.
+ * Отдельно от [OpenSource]: у mp3quran, everyayah и hisnmuslim нет названной лицензии, придумывать её нельзя.
+ */
+data class ContentSource(val name: String, val whatRes: Int, val status: String, val url: String, val asset: String)
+
 /** Авторы и сторонние лицензии: один источник для экрана ГУ (лаунчер) и экрана телефона. */
 object About {
     val authors = listOf(
@@ -55,6 +62,20 @@ object About {
         OpenSource("Golos Text", null, "The Golos Text Project Authors", "SIL OFL 1.1", "https://github.com/googlefonts/golos-text", "OFL-GolosText.txt"),
         OpenSource("JetBrains Mono", null, "The JetBrains Mono Project Authors", "SIL OFL 1.1", "https://github.com/JetBrains/JetBrainsMono",
             "OFL-JetBrainsMono.txt"),
+    )
+
+    /**
+     * HOG (05 R11, 06 R11): откуда текст, страницы, шрифт и звук. Состояние - как в SOURCES.json: «CC BY 3.0» и т.п. -
+     * лицензия названа; «إذن عام» - общее разрешение без названной лицензии; «بلا شروط منشورة» - условий нет.
+     */
+    val contentSources = listOf(
+        ContentSource("Tanzil Project", R.string.about_src_text, "CC BY 3.0", "https://tanzil.net", "CC-BY-3.0-Tanzil.txt"),
+        ContentSource("Tanzil quran-data", R.string.about_src_pages, "CC BY 3.0", "https://tanzil.net/docs/", "CC-BY-3.0-Tanzil.txt"),
+        ContentSource("mushaf-text (sherifshabans)", R.string.about_src_mushaf, "MIT", "https://github.com/sherifshabans/mushaf-text", "MIT-mushaf-text.txt"),
+        ContentSource("KFGQPC HAFS Uthmanic Script 0.18", R.string.about_src_font, "KFGQPC", "https://qurancomplex.gov.sa", "KFGQPC-UthmanicHafs.txt"),
+        ContentSource("mp3quran.net", R.string.about_src_mp3quran, "إذن عام", "https://www.mp3quran.net", "mp3quran-rights.txt"),
+        ContentSource("everyayah.com", R.string.about_src_everyayah, "بلا شروط منشورة", "https://everyayah.com", "everyayah-notice.txt"),
+        ContentSource("hisnmuslim.com", R.string.about_src_hisnmuslim, "بلا شروط منشورة", "https://www.hisnmuslim.com", "hisnmuslim-notice.txt"),
     )
 
     /** Полный текст лицензии из assets/licenses; не прочитался - пустая строка (экран покажет только ссылку на проект). */

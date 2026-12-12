@@ -144,6 +144,28 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 Машины — enum `CarPreset`: выбор разом пишет transcode/videoMode/DPI/fps/musicRate. **Enum хранятся в prefs по имени —
 не переименовывать.**
 
+## Исламские функции
+
+### Коран, заучивание и медиа-сессия AA
+
+- **Пакеты:** `$P/prayer/` (звук: `PrayerPlayer` — один foreground-сервис на азан, азкары, суры, план и книгу;
+  `AdhkarMediaService` + `PrayerSession` — одна медиа-сессия и дерево для AA) и `$P/quran/` (текст, страницы, мусхаф).
+- **Сура:** `Quran.Reciter` (33 чтеца mp3quran) → `MediaPlayer` потоком, User-Agent «HOG CarLink»; место — `QuranPrefs`.
+- **План заучивания:** очередь `QuranPages.queue` (страница × повтор × аят) → элементы плеера `HifzMath.Seg` из одного
+  из трёх путей в `PrayerPlayer.playHifz`: (1) WAV страницы, уже собранный на телефоне до hog.57 (только чтение,
+  `HifzPageAudio.cached`); (2) отрезки файла суры mp3quran по времени аятов (`HifzTimed`, `AyahTimings`, только голоса
+  `HifzTimed.VOICES`, только проверенное время и только при включённой экспериментальной `HifzPrefs.surahTimed`, по умолчанию выключена); (3) файлы аятов everyayah. Файл источника не меняется: повтор,
+  границы аятов и сокращение тишины — в плеере (`ClippingConfiguration`, `HifzAudio`). ADR 0052.
+- **Кэш:** суры mp3quran — `filesDir/hifz-surah` (500 МБ), время — `filesDir/hifz-timings`, аяты everyayah —
+  `cacheDir/hifz-audio` (300 МБ), старые WAV — `cacheDir/hifz-pages/v2` (не пишется и не удаляется).
+- **Место плана:** `HifzPrefs.page` + `saveResume(страница, повтор, аят)`; повторение предыдущих страниц —
+  `HifzPrefs.reviewPages` (повтор 0 в очереди, в прогресс не идёт). В сводку поездки — `WL trip hifz ev=page-done` (ADR 0040).
+- **AA:** корень ≤ 4 вкладок (`الأذكار`, `القرآن`, `الحفظ`, `مواقيت`), `onPlay` после остановки — `PrayerResume.onPlayAfterStop`,
+  автопродолжение при подключении по умолчанию выключено (`QuranPrefs.AUTO_RESUME_DEFAULT`, читает `BridgeService`). ADR 0054.
+- **Защищённое содержимое:** реестр `assets/licenses/SOURCES.json`, отпечатки — `ProtectedContentFingerprintTest`,
+  в `.gitattributes` `-text`. Текст Корана, `hafs.tsv`, `layout.txt`, шрифт, азкары, азаны, икаму не править. ADR 0053.
+  Источники и внешние сайты показывает «О приложении» (`About.contentSources`, `AboutScreen`).
+
 ## Логи
 
 - `AppLog`: logcat `Headswap` + файл `headswap-<дата>.log` в external files. `AppLog.msg` пишет `RX|TX <КАНАЛ> 0x… ИМЯ len=…`.
@@ -214,6 +236,8 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 | Я.Карты/Навигатор просят Плюс, или навигатор окном без подсказок | настройка «Подсказки на приборке» (prefs `nav_hints:<pkg>`, по умолчанию выкл у всех) → `CarAppHost.allowFor` в `EmbedHost.carTargetFor`; теневая AA - `NavigatorPick.shadowWanted`; ADR 0028 |
 | Android 17: экран ГУ гаснет с телефоном, в логе `группа=0`, `VDM хост завершился` | отладка по USB (`adb_enabled=0`), `VdmHostLink`/`VdmHostRestart`, строки `VDM` и `VDMHOST`; ADR 0033 |
 | Навигатор в хосте: голая карта, нет кнопок/списка | шаблон не разобран (`CarUi.Unknown`): `carapp/CarUiMapper.map`, `cmd car_dump` |
+| План заучивания с начала страницы / не тот голос / «по аятам» вместо суры | `PrayerPlayer.playHifz` (строка лога `حفظ: страница … , <источник>`), `HifzPrefs.resume*`, `HifzPrefs.surahTimed`, `HifzTimed.VOICES`/`valid`, `AyahTimings` (строки `время аятов`); ADR 0052 |
+| AA: «Играть» включает не то / корень без вкладок | `PrayerSession.onPlay` (строка `onPlay после остановки`), `AdhkarMediaService.onGetRoot` (`AA дерево:`); ADR 0054 |
 | Тач мимо / рывками | `VideoGeometry.mapTouch`, `TouchDecimator`, `TouchPacer` |
 
 Конкретные машины и прошлые разборы — база кейсов ГУ в памяти Claude (`memory/hu/INDEX.md`, вне репо: там данные

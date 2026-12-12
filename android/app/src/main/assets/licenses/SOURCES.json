@@ -1,0 +1,122 @@
+{
+  "_about": "HOG CarLink source register for protected content (sourced-content §3). sha256 = SHA-256 of the file bytes as stored in git (these paths are -text in .gitattributes, so git bytes = working-tree bytes). Checked by ProtectedContentFingerprintTest. sourceApproval = owner approval; reviewerSignoff = Sharia reviewer signature (separate fields; null = not yet). Created 2026-12-12.",
+  "sources": [
+    {
+      "id": "tanzil-uthmani",
+      "content": "Quran text (Uthmani), 6236 ayat, read-only display",
+      "files": [{ "path": "src/main/res/raw/quran_uthmani.txt", "sha256": "7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326", "text": true }],
+      "source": "Tanzil Project", "url": "https://tanzil.net", "version": "Tanzil Quran Text (Uthmani) 1.1",
+      "licence": "CC BY 3.0, verbatim only (copyright block at the end of the file)", "licenceAsset": "CC-BY-3.0-Tanzil.txt",
+      "licenceStatus": "ثابتة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "The basmala is split for display in code (Quran.splitBasmala); the file itself is never changed."
+    },
+    {
+      "id": "tanzil-quran-data",
+      "content": "Page, juz and ayah-count boundaries (QuranPages START/JUZ tables)",
+      "files": [],
+      "source": "Tanzil Project quran-data.js", "url": "https://tanzil.net/res/text/metadata/quran-data.js", "version": "1.0",
+      "licence": "CC BY 3.0", "licenceAsset": "CC-BY-3.0-Tanzil.txt",
+      "licenceStatus": "مستخرجة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Numbers encoded in quran/QuranPages.kt (comment lines 4-5); covered by QuranPagesTest, not by a file hash."
+    },
+    {
+      "id": "mushaf-text",
+      "content": "Madinah mushaf 15-line text and line layout",
+      "files": [
+        { "path": "src/main/assets/mushaf/hafs.tsv", "sha256": "dbc1bac03c2ee544a735fb7e3770a4771a771a608a2d59d7a9a36427a8b13aad", "text": true },
+        { "path": "src/main/assets/mushaf/layout.txt", "sha256": "a508641bb9cf53ef0a79e5f4dbe1e95a68b75e8e3885da37520385ded5ddeddd", "text": true }
+      ],
+      "source": "sherifshabans/mushaf-text", "url": "https://github.com/sherifshabans/mushaf-text", "version": "commit 9dce5d622a4c3505baebeefba807671bfb5de117",
+      "licence": "MIT for the code; the Hafs text is in King Fahd Complex encoding via quran.com", "licenceAsset": "MIT-mushaf-text.txt",
+      "licenceStatus": "ملتبسة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Earlier study quoted a different hafs.tsv hash: it was computed on a CRLF copy (review batch 2 §4.1). layout.txt line 1 names tools/build_mushaf_lines.py, which was never committed (git history checked 2026-12-12); the file is pinned by this hash instead. Text not yet matched byte for byte against an upstream publisher."
+    },
+    {
+      "id": "kfgqpc-hafs-font",
+      "content": "KFGQPC HAFS Uthmanic Script font",
+      "files": [{ "path": "src/main/res/font/uthmanic_hafs.ttf", "sha256": "a0636e68e375af9552470d67773936f54d536e6586ce2608311b2fe7f9cbec3a", "text": false }],
+      "source": "King Fahd Glorious Quran Printing Complex (via quran.com-frontend-next)", "url": "https://github.com/quran/quran.com-frontend-next", "version": "0.18",
+      "licence": "KFGQPC EULA: use, copy, distribute free of cost; no sale or modification", "licenceAsset": "KFGQPC-UthmanicHafs.txt",
+      "licenceStatus": "ثابتة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Bundled unmodified."
+    },
+    {
+      "id": "adhkar-db",
+      "content": "Morning and evening adhkar text",
+      "files": [{ "path": "src/main/res/raw/adhkar_ar.json", "sha256": "e137a49aef2471ff7f0e38a065b99ec91d2ca90857b2328a0ddf62b16646a0ac", "text": true }],
+      "source": "Seen-Arabic/Morning-And-Evening-Adhkar-DB", "url": "https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB", "version": null,
+      "licence": "MIT", "licenceAsset": "MIT-AdhkarDB.txt",
+      "licenceStatus": "ثابتة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Matching against a confirmed reference is blocked (04 R4 b: no open source). Entry details to be completed by G3."
+    },
+    {
+      "id": "adhan-default",
+      "content": "Adhan recording (default)",
+      "files": [{ "path": "src/main/res/raw/adhan_default.ogg", "sha256": "35fe06b08fe80505c550c33fed8a783fa9901ddc81ac884958b4be048f5b2a79", "text": false }],
+      "source": "Wikimedia Commons, Beautiful_adhan.ogg (Adam-synagda)", "url": "https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg", "version": null,
+      "licence": "CC0 1.0", "licenceAsset": "CC0-Adhan.txt",
+      "licenceStatus": "ثابتة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "File-to-source mapping from git history: adhan_default.ogg came with the CC0 credit (2d2d877b); adhan_fast.mp3 with the Aaqib Azeez credit (5d3387e1)."
+    },
+    {
+      "id": "adhan-fast",
+      "content": "Adhan recording (short)",
+      "files": [{ "path": "src/main/res/raw/adhan_fast.mp3", "sha256": "0faa59e2028bbb2f60a670b53ec89ffcf628f3c195b43fb41d9bdbc99000c1b3", "text": false }],
+      "source": "Wikimedia Commons, The Adhan - Aaqib Azeez (Atcovi)", "url": "https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3", "version": null,
+      "licence": "CC BY-SA 4.0", "licenceAsset": "CC-BY-SA-4.0-Adhan.txt",
+      "licenceStatus": "ثابتة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Added in 5d3387e1 together with its About credit."
+    },
+    {
+      "id": "iqama-text",
+      "content": "Iqama words, as they are in code",
+      "files": [],
+      "code": { "symbol": "com.yegorkapomidorka.headswap.prayer.Adhkar.IQAMA", "sha256": "67bd126fac00c33f11b017117312b4b00e13b656787566ec5ec361e5bd7bf841", "encoding": "UTF-8" },
+      "source": null, "url": null, "version": null,
+      "licence": null, "licenceAsset": null,
+      "licenceStatus": "ملتبسة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Source not recorded; matching and moving to a content file are blocked (04 R4 b). The form of the iqama is for the Sharia reviewer."
+    },
+    {
+      "id": "mp3quran-recitation",
+      "content": "Surah recitations (streamed and cached on the phone) and ayah timings (Timing API v4) for listening and hifz",
+      "files": [],
+      "source": "mp3quran.net", "url": "https://www.mp3quran.net", "version": "API v4 catalogue_version 18 (2026-12-12)",
+      "licence": "General permission in the «الحقوق» section of https://www.mp3quran.net/ar/privacy (opens with «جميع الحقوق متاحة للجميع»), accessed 2026-12-12. Not a named licence; does not mention audio, caching, speed or clipping.",
+      "licenceAsset": "mp3quran-rights.txt",
+      "licenceStatus": "مستخرجة",
+      "sourceApproval": { "by": "owner", "date": "2026-12-12", "what": "mp3quran with Timing API v4 as the recitation source; no correspondence" },
+      "reviewerSignoff": null,
+      "notes": "Stored files are never modified: repetition, ayah clipping and silence skipping happen at playback time. Ayah-boundary accuracy measured per reciter (ADR 0052)."
+    },
+    {
+      "id": "everyayah-hifz",
+      "content": "Ayah-by-ayah recitations for hifz (fallback for reciters without verified mp3quran timings, and the default «المعلّم» voice)",
+      "files": [],
+      "source": "everyayah.com", "url": "https://everyayah.com", "version": null,
+      "licence": "No published terms (home page and recitations_ayat.html checked by the review, 2026-12-12)", "licenceAsset": "everyayah-notice.txt",
+      "licenceStatus": "ملتبسة",
+      "sourceApproval": { "by": "owner", "date": "2026-12-12", "what": "kept as fallback until mp3quran coverage and accuracy are verified" },
+      "reviewerSignoff": null,
+      "notes": "Biggest licence risk. New downloads are no longer merged or trimmed into WAV; WAV pages already on users' phones are still played (deleting them is held for the owner)."
+    },
+    {
+      "id": "hisnmuslim-audio",
+      "content": "Hisn al-Muslim adhkar recordings (streamed)",
+      "files": [],
+      "source": "hisnmuslim.com", "url": "https://www.hisnmuslim.com", "version": null,
+      "licence": "No published terms", "licenceAsset": "hisnmuslim-notice.txt",
+      "licenceStatus": "ملتبسة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Kept (plan row 97). Owned by G3 (AdhkarAudio.kt)."
+    }
+  ]
+}
