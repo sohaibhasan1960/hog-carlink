@@ -27,7 +27,11 @@ class SupportScreen(host: MainActivity) : Screen(host) {
     private val main = Handler(Looper.getMainLooper())
     private val ownerBox: LinearLayout
     private val mineBox: LinearLayout
-    private val status = ctx.text("", 14f, 500, ctx.clr(R.color.on2)).apply { visibility = View.GONE }
+    // HOG G6 (08 R11): итог отправки читает TalkBack, не переводя фокус
+    private val status = ctx.text("", 14f, 500, ctx.clr(R.color.on2)).apply {
+        visibility = View.GONE
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
     private lateinit var name: EditText
     private lateinit var phone: EditText
     private lateinit var problem: EditText
@@ -59,10 +63,16 @@ class SupportScreen(host: MainActivity) : Screen(host) {
         val form0 = c.getSharedPreferences(FORM_PREFS, android.content.Context.MODE_PRIVATE)
         name.setText(form0.getString(K_FORM_NAME, null)?.ifBlank { null } ?: cloud.googleName)
         phone.setText(form0.getString(K_FORM_PHONE, "") ?: "")
+        // HOG G6 (08 R11): постоянная подпись над полем (подсказка в поле исчезает при вводе), связана с полем
+        formBox.addView(fieldLabel(R.string.sup_name, name), lp(MATCH, WRAP))
         formBox.addView(name, lp(MATCH, c.dp(52)))
+        formBox.addView(fieldLabel(R.string.sup_phone, phone), lp(MATCH, WRAP))
         formBox.addView(phone, lp(MATCH, c.dp(52)))
+        formBox.addView(fieldLabel(R.string.sup_problem, problem), lp(MATCH, WRAP))
         formBox.addView(problem, lp(MATCH, c.dp(120)))
         formBox.addView(c.text(c.getString(R.string.sup_consent), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(19) })
+        // HOG G6 (07 R4): тот же текст, что уйдёт по «Отправить», до отправки
+        formBox.addView(c.tonalButton(c.getString(R.string.sup_preview)).apply { setOnClickListener { preview() } }, lp(MATCH, WRAP))
         formBox.addView(status, lp(MATCH, WRAP))
         formBox.addView(c.primaryButton(c.getString(R.string.sup_send), heightDp = 56, sp = 17f).apply { setOnClickListener { send() } })
         form.addView(formBox, lp(MATCH, WRAP))
@@ -175,6 +185,11 @@ class SupportScreen(host: MainActivity) : Screen(host) {
         googleBox.addView(result, lp(MATCH, WRAP))
     }
 
+    private fun fieldLabel(res: Int, field: EditText): View = ctx.text(ctx.getString(res), 13f, 500, ctx.clr(R.color.on2)).apply {
+        if (field.id == View.NO_ID) field.id = View.generateViewId()
+        labelFor = field.id
+    }
+
     private fun field(hint: String, multi: Boolean): EditText = EditText(ctx).apply {
         this.hint = hint
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -220,12 +235,9 @@ class SupportScreen(host: MainActivity) : Screen(host) {
         }
         bg {
             val ok = try {
-                // HOG: с концом лога - иначе по запросу не понять, что случилось (была только сводка настроек)
-                AppLog.flushNow()
-                val log = AppLog.file?.takeIf { it.isFile }
-                val report = LogShare.deviceInfo(c) + (if (log == null) "" else
-                    "\n\n=== ${log.name} (конец)\n" + com.yegorkapomidorka.headswap.support.AutoReport.meaningfulTail(log, 95_000))
-                cloud.send(n, p, car, ver, text, report)
+                // HOG: с концом лога - иначе по запросу не понять, что случилось (была только сводка настроек);
+                // G6 (07 R3): сводка тоже через redact, тот же сборщик, что у «Показать, что уйдёт»
+                cloud.send(n, p, car, ver, text, requestReport())
                 true
             } catch (e: Exception) {
                 AppLog.i("поддержка: запрос не отправлен: ${e.javaClass.simpleName}: ${e.message}", true)
@@ -242,6 +254,52 @@ class SupportScreen(host: MainActivity) : Screen(host) {
                 } else {
                     show(c.getString(R.string.sup_failed), R.color.warn)
                 }
+            }
+        }
+    }
+
+    /** Блокирующе: сводка и конец лога, как уходят в запросе. */
+    private fun requestReport(): String {
+        AppLog.flushNow()
+        return AutoReport.requestReport(ctx, AppLog.file?.takeIf { it.isFile })
+    }
+
+    /**
+     * HOG G6 (07 R4): «Показать, что уйдёт» - поля формы и отчёт ровно в том виде, в каком их получит владелец
+     * (SupportCloud.send: имя, телефон, машина, версия, текст, отчёт). Ничего не отправляет.
+     */
+    private fun preview() {
+        val c = ctx
+        val n = name.text.toString().trim()
+        val p = phone.text.toString().trim()
+        val text = problem.text.toString().trim()
+        val car = com.yegorkapomidorka.headswap.aa.AaPrefs(c).lastHuLabel
+        val ver = try {
+            c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        show(c.getString(R.string.share_preparing), R.color.on2)
+        bg {
+            val report = try {
+                requestReport()
+            } catch (e: Exception) {
+                "? ${e.javaClass.simpleName}"
+            }
+            // обрезки - как в SupportCloud.send
+            val all = c.getString(R.string.sup_preview_fields, n.take(80).ifBlank { "—" }, p.take(30).ifBlank { "—" },
+                car.take(120).ifBlank { "—" }, ver.take(40), text.take(2000).ifBlank { "—" }) + "\n\n" + report.take(SupportCloud.MAX_REPORT)
+            main.post {
+                show("", R.color.on2)
+                val tv = c.text(all, 12f, 400).apply {
+                    setTextIsSelectable(true)
+                    pad(c, 20, 8, 20, 8)
+                }
+                AlertDialog.Builder(c, R.style.Theme_Headswap_Dialog)
+                    .setTitle(c.getString(R.string.sup_preview_title, all.length))
+                    .setView(android.widget.ScrollView(c).apply { addView(tv) })
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
             }
         }
     }

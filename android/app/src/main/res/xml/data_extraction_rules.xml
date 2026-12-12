@@ -14,5 +14,7 @@
         <exclude domain="sharedpref" path="support.xml" />
         <exclude domain="sharedpref" path="auto_report.xml" />
         <exclude domain="sharedpref" path="debug_cmd.xml" />
+        <!-- HOG G6 (07 R14): логи приложения лежат в getExternalFilesDir - сырой лог с телефона на телефон не переносим -->
+        <exclude domain="external" path="." />
     </device-transfer>
 </data-extraction-rules>

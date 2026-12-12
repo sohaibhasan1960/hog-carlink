@@ -55,6 +55,9 @@ class AboutScreen(host: MainActivity) : Screen(host) {
                 lineHeight = c.dp(21)
             })
         }, lp(MATCH, WRAP))
+        // HOG (07 R9): подробно - экран «الخصوصية»
+        body.addView(c.containerButton(c.getString(R.string.priv_title)).apply { setOnClickListener { host.showPrivacy() } },
+            lp(MATCH, WRAP).apply { topMargin = c.dp(8) })
 
         // HOG: кнопка поддержки автора Headswap - здесь, рядом с авторами (раньше внизу настроек)
         body.addView(donateButton(), android.widget.LinearLayout.LayoutParams(WRAP, c.dp(56)).apply {

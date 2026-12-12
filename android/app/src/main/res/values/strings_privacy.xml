@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HOG G6 (07 R3, 08 R1): sharing the log and archive off the main thread -->
+    <string name="share_preparing">Preparing…</string>
+    <string name="share_busy">Still preparing, please wait</string>
+    <!-- HOG G6 (07 R5 b): first report without asking is a technical count, no log -->
+    <string name="ar_first_count_text">HOG CarLink could not connect to a new car, so a technical count went to support: the car screen model, the reason and the app version, without the app log. You can turn reports on or off in Support.</string>
+    <!-- HOG G6 (07 R4): «اعرض ما سيُرسل» -->
+    <string name="sup_preview">Show what will be sent</string>
+    <string name="sup_preview_title">What goes with the request (%1$d characters)</string>
+    <string name="sup_preview_fields">Name: %1$s\nPhone: %2$s\nCar: %3$s\nVersion: %4$s\nDescription: %5$s\n\nAttached report:</string>
+    <!-- HOG G6 (07 R1 ب): عدّاد رفض seen في تبويب التشخيص -->
+    <string name="diag_seen_rejected">The server refused the last-use record %1$d times (last: %2$s). This stays on the phone and is not sent.</string>
+    <!-- HOG G6 (07 R9): إشعار الخصوصية (ui/PrivacyScreen.kt) -->
+    <string name="priv_title">Privacy</string>
+    <string name="priv_lead">What the app sends from your phone today, where to, and why.</string>
+    <string name="priv_account_t">Account</string>
+    <string name="priv_account">When you sign in with Google, your name and email reach Google Firebase for sign-in. Once a day, while you are signed in with Google, the date of last use is recorded with your email and the app version, so the developer knows how many people use it. Your phone also has a Firebase account, anonymous until you sign in with Google, created the first time the app contacts its service (support or activation). In seller builds, activation also sends your name, email, phone model (maker and model) and the seller name to Google Firebase, to record your subscription for the app owner.</string>
+    <string name="priv_prints_t">Car screen fingerprints</string>
+    <string name="priv_prints">If you agree (a card on Home or a switch in Settings), for each car screen the app does not know it sends: maker, model, product, board and firmware channel, the car you picked yourself and the app version, so the developer can add it in a later release.</string>
+    <string name="priv_support_t">Support request</string>
+    <string name="priv_support">Sent only when you tap “Send request”. It carries the name, phone and description as you typed them, your phone and car screen model, the app settings and the last minutes of the app log. Removed from the log before sending: Wi-Fi and street names, what was playing, most of the Bluetooth address, the car screen ID and the exact location (an approximate area of about 10 km stays, for prayer times).</string>
+    <string name="priv_reports_t">Crash reports</string>
+    <string name="priv_reports">After a crash or a failed connection to a car, a report goes to support if you agreed: phone and car screen model, the app settings and the last minutes of its log, cleaned the same way, at most three a day. Until you choose, the first failed connection to a new car sends only a technical count: car screen model, the reason and the app version, no log, and a notification tells you. If you refuse, nothing is sent.</string>
+    <string name="priv_share_t">Sharing the log</string>
+    <string name="priv_share">Sharing the log or the archive from the app sends nothing by itself: a file cleaned the same way is prepared, then the share menu opens or it is saved to Downloads, and you choose where it goes.</string>
+    <string name="priv_where_t">Where it is kept and for how long</string>
+    <string name="priv_where">Support requests, reports and the last-use record are kept in Google Firebase and read by the app owner. Nothing is deleted automatically today; the owner deletes requests by hand. The full app log stays on your phone, is not part of cloud backup and is not moved when you transfer data to a new phone.</string>
+    <string name="priv_hosts_t">Other sites the app contacts</string>
+    <string name="priv_hosts">Every request from the phone shows your phone\'s IP address to the site it goes to. The app contacts Google Firebase for sign-in, support and the last-use record; GitHub to check for and download updates if the check is on, and to download car apps you pick, with the app version and Android version in the request; and the phone\'s own address service (usually Google) to find the city for prayer times.</string>
+    <string name="priv_controls_t">What you control</string>
+    <string name="priv_controls">Turn crash reports off in Support. Tap “Show what will be sent” before sending a request. Turn the update check off in Settings.</string>
+</resources>

@@ -26,8 +26,16 @@ object UsageSeen {
     private const val K_WANT = "want"
     private const val K_SENT = "sent"
     private const val JOB_ID = 4722
+    private const val K_REJ_N = "rejected_n"         // HOG G6 (07 R1 б): сколько раз правила не приняли отметку
+    private const val K_REJ_LAST = "rejected_last"   // "код день" последнего отказа
 
     private fun sp(ctx: Context) = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Отказ правил (400/403): не повторяем до следующего дня и считаем. Чистая, под тестом. */
+    fun isRejection(code: Int): Boolean = code == 400 || code == 403
+
+    /** HOG G6 (07 R1 б): счётчик отказов для вкладки диагностики - только на телефоне, никуда не уходит. */
+    fun rejections(ctx: Context): Pair<Int, String> = sp(ctx).let { it.getInt(K_REJ_N, 0) to (it.getString(K_REJ_LAST, "") ?: "") }
 
     /** Чистая логика для тестов: нужна ли отправка за [today]. */
     fun due(today: String, sent: String, email: String): Boolean = email.isNotBlank() && today != sent
@@ -61,8 +69,10 @@ object UsageSeen {
         } catch (e: SupportCloud.HttpError) {
             // 400/403: правила не приняли (например, ещё не выложены) - не крутим, попробуем на следующий день
             AppLog.i("USAGE не принято (${e.code})", true)
-            if (e.code == 400 || e.code == 403) p.edit().putString(K_SENT, day).apply()
-            e.code == 400 || e.code == 403
+            val rejected = isRejection(e.code)
+            if (rejected) p.edit().putString(K_SENT, day).putInt(K_REJ_N, p.getInt(K_REJ_N, 0) + 1)
+                .putString(K_REJ_LAST, "${e.code} $day").apply()
+            rejected
         } catch (e: IOException) {
             AppLog.i("USAGE сеть: ${e.javaClass.simpleName}: ${e.message}")
             false

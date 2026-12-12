@@ -25,6 +25,7 @@ import com.yegorkapomidorka.headswap.link.car.CarProfile
 import com.yegorkapomidorka.headswap.link.car.CarWifi
 import com.yegorkapomidorka.headswap.link.diag.NetProbe
 import com.yegorkapomidorka.headswap.link.wifi.LanIface
+import com.yegorkapomidorka.headswap.support.AutoReport
 import com.yegorkapomidorka.headswap.update.UpdatePrefs
 import java.io.File
 import java.io.RandomAccessFile
@@ -108,45 +109,71 @@ object LogShare {
         }
     }
 
-    /** Текущий файл headswap-*.log как есть. */
-    fun shareLog(ctx: Context) {
-        AppLog.flushNow()
-        val f = AppLog.file?.takeIf { it.isFile } ?: logFiles(ctx).firstOrNull()
-        if (f == null) {
-            Toast.makeText(ctx, ctx.getString(R.string.share_no_log), Toast.LENGTH_SHORT).show()
+    /** HOG (07 R3 шаг 1, 08 R1): один сбор за раз; buildZip чистит reports/, вторая сборка стёрла бы файл первой. */
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /**
+     * HOG (07 R3 шаг 1, 08 R1): чтение логов, zip и копия в «Загрузки» - на своей нити (раньше на главной: ANR на
+     * больших логах). [work] возвращает то, что сделать на главной нити (меню «Поделиться», Toast). Вызывать с главной.
+     */
+    private fun offMain(ctx: Context, name: String, work: () -> (() -> Unit)) {
+        if (!busy.compareAndSet(false, true)) {
+            Toast.makeText(ctx, ctx.getString(R.string.share_busy), Toast.LENGTH_SHORT).show()
             return
         }
+        Toast.makeText(ctx, ctx.getString(R.string.share_preparing), Toast.LENGTH_SHORT).show()
+        Thread({
+            val done: () -> Unit = try {
+                work()
+            } catch (e: Throwable) {
+                AppLog.e("поделиться: $name", e);
+                { }
+            }
+            main.post {
+                try {
+                    done()
+                } finally {
+                    busy.set(false)
+                }
+            }
+        }, name).start()
+    }
+
+    /** Текущий файл headswap-*.log как есть. */
+    fun shareLog(ctx: Context) = offMain(ctx, "share-log") {
+        AppLog.flushNow()
+        val f = AppLog.file?.takeIf { it.isFile } ?: logFiles(ctx).firstOrNull()
+            ?: return@offMain { Toast.makeText(ctx, ctx.getString(R.string.share_no_log), Toast.LENGTH_SHORT).show() }
         // HOG: делимся очищенной копией (MAC, координаты, ключи - как в автоотчёте), не сырым файлом (ревью п.69)
         val copy = File(reportDir(ctx), f.name)
         try {
             copy.outputStream().buffered().use { copyTail(f, it) }
         } catch (e: Exception) {
             AppLog.e("не подготовить копию лога", e)
-            return
+            return@offMain { }
         }
-        shareFile(ctx, copy, "text/plain", ctx.getString(R.string.share_subject_log, f.name))
+        return@offMain { shareFile(ctx, copy, "text/plain", ctx.getString(R.string.share_subject_log, f.name)) }
     }
 
     /** Архив: логи + сведения об устройстве и настройках. Без контактов и геопозиции. */
-    fun shareReport(ctx: Context) {
+    fun shareReport(ctx: Context) = offMain(ctx, "share-report") {
         val zip = try {
             buildZip(ctx)
         } catch (e: Exception) {
             AppLog.e("не собрать архив отчёта", e)
-            Toast.makeText(ctx, ctx.getString(R.string.share_report_failed, e.message), Toast.LENGTH_LONG).show()
-            return
+            return@offMain { Toast.makeText(ctx, ctx.getString(R.string.share_report_failed, e.message), Toast.LENGTH_LONG).show() }
         }
-        shareFile(ctx, zip, "application/zip", ctx.getString(R.string.share_subject_report))
+        return@offMain { shareFile(ctx, zip, "application/zip", ctx.getString(R.string.share_subject_report)) }
     }
 
     /** Архив в «Загрузки» (MediaStore, без разрешений); при неудаче - меню «Поделиться». */
-    fun saveZip(ctx: Context) {
+    fun saveZip(ctx: Context) = offMain(ctx, "save-zip") {
         val zip = try {
             buildZip(ctx)
         } catch (e: Exception) {
             AppLog.e("не собрать архив", e)
-            Toast.makeText(ctx, ctx.getString(R.string.share_zip_failed, e.message), Toast.LENGTH_LONG).show()
-            return
+            return@offMain { Toast.makeText(ctx, ctx.getString(R.string.share_zip_failed, e.message), Toast.LENGTH_LONG).show() }
         }
         try {
             val values = ContentValues().apply {
@@ -158,10 +185,10 @@ object LogShare {
                 ?: throw java.io.IOException("MediaStore не создал файл")
             ctx.contentResolver.openOutputStream(dst)!!.use { out -> zip.inputStream().use { it.copyTo(out) } }
             AppLog.i("архив сохранён в Загрузки: ${zip.name}")
-            Toast.makeText(ctx, ctx.getString(R.string.share_saved, zip.name), Toast.LENGTH_LONG).show()
+            return@offMain { Toast.makeText(ctx, ctx.getString(R.string.share_saved, zip.name), Toast.LENGTH_LONG).show() }
         } catch (e: Exception) {
             AppLog.e("не сохранить в Загрузки, делюсь файлом", e)
-            shareFile(ctx, zip, "application/zip", ctx.getString(R.string.share_subject_archive))
+            return@offMain { shareFile(ctx, zip, "application/zip", ctx.getString(R.string.share_subject_archive)) }
         }
     }
 
@@ -173,7 +200,8 @@ object LogShare {
         val out = File(dir, "${AppLog.LOG_PREFIX}$stamp.zip")
         ZipOutputStream(out.outputStream().buffered()).use { z ->
             z.putNextEntry(ZipEntry("device.txt"))
-            z.write(deviceInfo(ctx).toByteArray(Charsets.UTF_8))
+            // HOG (07 R3 шаг 2): сводка тоже через redact - серийник USB-аксессуара в строке «аксессуар:»
+            z.write(AutoReport.redact(deviceInfo(ctx)).toByteArray(Charsets.UTF_8))
             z.closeEntry()
             val files = logFiles(ctx).take(MAX_LOGS)
             for (f in files) {
@@ -182,7 +210,7 @@ object LogShare {
                 z.closeEntry()
             }
             z.putNextEntry(ZipEntry("wireless.log"))
-            z.write(wirelessLog(files.reversed().map { f -> f.name to f.useLines { wirelessLines(it).toList() } }).toByteArray(Charsets.UTF_8))
+            z.write(AutoReport.redact(wirelessLog(files.reversed().map { f -> f.name to f.useLines { wirelessLines(it).toList() } })).toByteArray(Charsets.UTF_8))
             z.closeEntry()
         }
         return out
@@ -207,9 +235,11 @@ object LogShare {
 
     fun wirelessLines(lines: List<String>): List<String> = wirelessLines(lines.asSequence()).toList()
 
-    /** Файл целиком или только последние MAX_FILE_BYTES (hexdump'ы раздувают лог). */
-    /** Хвост файла (до [MAX_FILE_BYTES]) построчно через [AutoReport.redact]: в архив и «поделиться» - без личного. */
-    private fun copyTail(f: File, to: java.io.OutputStream) {
+    /**
+     * Хвост файла (до [MAX_FILE_BYTES]: hexdump'ы раздувают лог) построчно через [AutoReport.redactLines]: в архив и
+     * «поделиться» - без личного. internal - для теста.
+     */
+    internal fun copyTail(f: File, to: java.io.OutputStream) {
         RandomAccessFile(f, "r").use { raf ->
             val len = raf.length()
             if (len > MAX_FILE_BYTES) {
@@ -218,9 +248,8 @@ object LogShare {
             }
             val reader = java.io.BufferedReader(java.io.InputStreamReader(java.nio.channels.Channels.newInputStream(raf.channel), Charsets.UTF_8))
             val w = to.bufferedWriter(Charsets.UTF_8)
-            while (true) {
-                val line = reader.readLine() ?: break
-                w.write(com.yegorkapomidorka.headswap.support.AutoReport.redact(line))
+            for (line in AutoReport.redactLines(reader.lineSequence())) {
+                w.write(line)
                 w.write("\n")
             }
             w.flush()

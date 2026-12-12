@@ -12,4 +12,13 @@ class UsageSeenTest {
         assertFalse(UsageSeen.due("2026-12-09", "2026-12-09", "a@b.c"))
         assertFalse(UsageSeen.due("2026-12-09", "", ""))
     }
+
+    // HOG G6 (07 R1 б): отказ правил считается, сеть и 5xx - нет
+    @Test
+    fun onlyRulesRefusalCountsAsRejection() {
+        assertTrue(UsageSeen.isRejection(400))
+        assertTrue(UsageSeen.isRejection(403))
+        assertFalse(UsageSeen.isRejection(500))
+        assertFalse(UsageSeen.isRejection(429))
+    }
 }

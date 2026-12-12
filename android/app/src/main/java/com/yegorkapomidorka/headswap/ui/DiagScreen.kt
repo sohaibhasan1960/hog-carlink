@@ -330,5 +330,11 @@ class DiagScreen(host: MainActivity) : Screen(host) {
             c.text(c.getString(R.string.diag_privacy), 12f, 400, c.clr(R.color.on2)).apply { gravity = Gravity.CENTER },
             lp(MATCH, WRAP),
         )
+        // HOG G6 (07 R1 б): правила Firestore не приняли отметку «последнее использование» - видно здесь, только локально
+        val (rej, last) = com.yegorkapomidorka.headswap.support.UsageSeen.rejections(c)
+        if (rej > 0) content.addView(
+            c.text(c.getString(R.string.diag_seen_rejected, rej, last), 12f, 400, c.clr(R.color.warn)).apply { gravity = Gravity.CENTER },
+            lp(MATCH, WRAP),
+        )
     }
 }

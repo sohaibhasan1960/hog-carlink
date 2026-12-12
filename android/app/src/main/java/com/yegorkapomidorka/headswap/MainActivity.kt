@@ -283,6 +283,9 @@ class MainActivity : Activity() {
     /** HOG CarLink: владелец - подписчики сборок продавцов. */
     fun showLicenses() = push("licenses", com.yegorkapomidorka.headswap.ui.LicensesScreen(this))
 
+    /** HOG (ревью 07 R9, ADR 0057): что уходит с телефона и куда. */
+    fun showPrivacy() = push("privacy", com.yegorkapomidorka.headswap.ui.PrivacyScreen(this))
+
     /** HOG CarLink: время намаза, азан, икама, азкары. */
     fun showPrayer() = push("prayer", com.yegorkapomidorka.headswap.ui.PrayerScreen(this))
 

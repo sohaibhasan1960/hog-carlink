@@ -6,7 +6,7 @@
     <string name="sup_name">Your name</string>
     <string name="sup_phone">Phone number</string>
     <string name="sup_problem">Describe the problem</string>
-    <string name="sup_consent">Sent with the request: your phone and car model and the app settings, to the app owner only.</string>
+    <string name="sup_consent">Sent with the request to the app owner (stored in Google Firebase): the name, phone and description as you typed them, your phone and car screen model, the app settings, and the last minutes of the app log. Removed from the log before sending: Wi-Fi and street names, what was playing, most of the Bluetooth address and the exact location (an approximate area of about 10 km stays, for prayer times). Tap “Show what will be sent” to see the full text.</string>
     <string name="sup_send">Send request</string>
     <string name="sup_sending">Sending…</string>
     <string name="sup_sent">Sent. The reply appears here and as a notification.</string>
@@ -37,12 +37,12 @@
     <string name="sup_notif_reply_title">Reply to your support request</string>
     <!-- HOG CarLink: автоотчёты о сбоях (support/AutoReport) -->
     <string name="ar_title">Send problem reports automatically?</string>
-    <string name="ar_text">HOG CarLink stopped unexpectedly or could not connect to a car. A report can go to support automatically each time this happens: the app log (phone model and settings, the maker part of the car Bluetooth address, and an approximate area of about 10 km for prayer times), with no contacts, no Wi-Fi names and no exact location. You can change this in Support.</string>
+    <string name="ar_text">HOG CarLink stopped unexpectedly or could not connect to a car. A report can go to support automatically each time this happens: phone and car screen model, the app settings and the last minutes of its log, with no contacts, Wi-Fi names, street names, what was playing or exact location (the maker part of the car Bluetooth address and an approximate area of about 10 km for prayer times stay). You can change this in Support.</string>
     <string name="ar_yes">Send</string>
     <string name="ar_no">Don\'t send</string>
     <string name="ar_name">Automatic report</string>
     <string name="ar_switch">Send problem reports automatically</string>
-    <string name="ar_switch_sub">After a crash, the app log goes to support. No contacts or location.</string>
+    <string name="ar_switch_sub">After a crash or a failed connection, the last minutes of the app log go to support, with no contacts, Wi-Fi or street names, or exact location. Until you choose, the first failed connection to a new car sends only a technical count, no log.</string>
     <!-- HOG CarLink: вход Google (support/GoogleSignIn) -->
     <string name="sup_google_signed">Signed in with Google: %1$s</string>
     <string name="sup_google_why">Sign in with Google so your requests and replies stay with you after reinstalling or on another phone.</string>
@@ -56,7 +56,7 @@
     <!-- HOG CarLink: activation by Google sign-in (ui/AccountScreen) -->
     <string name="acc_title">Activate HOG CarLink</string>
     <string name="acc_why">Sign in with your Google account to activate the app. The car connects only after sign-in, and your support requests stay linked to your account.</string>
-    <string name="acc_note">Only your name and email are used. Once a day the app also records the date it was last used, with your email and the app version, so the developer knows how many people use it. Nothing about location, car or phone is sent. Sign-in is needed once per phone.</string>
+    <string name="acc_note">Your name and email are used to sign in. Once a day the app also records the date it was last used, with your email and the app version, so the developer knows how many people use it; signing in sends nothing about your location, car or phone. Support requests and crash reports send what the Support screen describes. In seller builds, activation also sends your name, email, phone model and the seller name, to record your subscription. Sign-in is needed once per phone.</string>
     <!-- HOG CarLink: seller builds and subscriptions (support/Licensing, ui/LicensesScreen) -->
     <string name="acc_no_google">Activate without a Google account</string>
     <string name="acc_lic_checking">Checking the subscription…</string>
