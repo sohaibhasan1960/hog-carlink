@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HOG: mushaf on the car screen, split-screen messages (review 06 R12, R13b, R4). G1 file. -->
+<resources>
+    <string name="mf_car_passthrough">Turn on transcoding to keep the mushaf beside the map</string>
+    <string name="mf_split_thermal">The phone is hot, so the mushaf beside the map was closed. We will try once to bring it back after it cools down</string>
+    <string name="mf_split_error">The mushaf could not be shown beside the map. We will try once to bring it back in two minutes</string>
+    <string name="mf_split_back">The mushaf is back beside the map</string>
+    <string name="mf_passenger_label">For the passenger</string>
+</resources>

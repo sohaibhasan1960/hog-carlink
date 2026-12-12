@@ -408,6 +408,7 @@ class AaTranscodeCoreTest {
         core.onCarlifeStart()
         core.onCodecConfig(aaCfg)
         core.onFrame(aaIdr, 1)
+        link.transcoder = null                                 // 02 R5: пересоздать не вышло - откат на passthrough
         core.onTranscodeError("тест")
         assertFalse(core.isTranscoding)
         core.onFrame(aaP, 2)                                   // ждём IDR уже для passthrough
@@ -613,6 +614,7 @@ class AaTranscodeCoreTest {
         core.onCodecConfig(aaCfg)
         core.onFrame(aaIdr, 1)
         val old = tr
+        link.transcoder = null                                 // 02 R5: пересоздать не вышло - откат на passthrough
         runConcurrently(
             { for (i in 0 until 200) { core.onFrame(aaP, 2L + i); Thread.sleep(1) } },
             { Thread.sleep(20); core.onTranscodeError("тест") },

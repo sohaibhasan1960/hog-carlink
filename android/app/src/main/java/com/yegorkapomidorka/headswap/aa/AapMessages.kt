@@ -514,6 +514,8 @@ object AapMessages {
         } else {
             payload.take(32).joinToString(" ") { "%02x".format(it) } + if (payload.size > 32) " ..." else ""
         }
-        return if (text.length <= maxLen) text else text.substring(0, maxLen) + "..."
+        // OFI-5: в навигации строки - улицы и подсказки манёвров; в журнал только их длина
+        val safe = if (chan == CH_NAVIGATION) AaMeta.hideQuoted(text) else text
+        return if (safe.length <= maxLen) safe else safe.substring(0, maxLen) + "..."
     }
 }

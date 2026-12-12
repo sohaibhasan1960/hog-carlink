@@ -89,8 +89,8 @@
     <string name="mf_play">تشغيل</string>
     <string name="mf_pause">إيقاف</string>
     <string name="mf_drive">عرض المصحف أثناء القيادة</string>
-    <string name="mf_drive_sub">للراكب الذي يقرأ مع القارئ</string>
-    <string name="mf_drive_warn">سيبقى المصحف ظاهرًا على شاشة السيارة أثناء الحركة. هذا الخيار للراكب، وعلى السائق أن يُبقي نظره على الطريق.</string>
+    <string name="mf_drive_sub">مخصّص للراكب الذي يقرأ مع القارئ</string>
+    <string name="mf_drive_warn">مخصّص للراكب. سيبقى المصحف ظاهرًا على شاشة السيارة أثناء الحركة بجانب الخريطة، وعلى السائق أن يُبقي نظره على الطريق.</string>
     <string name="mf_drive_ok">تفعيل</string>
     <string name="tesla_title">شاشة تسلا</string>
     <string name="tesla_sub">المصحف وخطة الحفظ ومؤشر الصلاة في متصفح السيارة</string>

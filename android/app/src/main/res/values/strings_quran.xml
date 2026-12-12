@@ -89,8 +89,8 @@
     <string name="mf_play">Play</string>
     <string name="mf_pause">Pause</string>
     <string name="mf_drive">Show the mushaf while driving</string>
-    <string name="mf_drive_sub">For a passenger reading along with the reciter</string>
-    <string name="mf_drive_warn">The mushaf will stay on the car screen while the car is moving. It is meant for a passenger. The driver must keep his eyes on the road.</string>
+    <string name="mf_drive_sub">Meant for a passenger reading along with the reciter</string>
+    <string name="mf_drive_warn">Meant for the passenger. The mushaf will stay on the car screen beside the map while the car is moving. The driver must keep his eyes on the road.</string>
     <string name="mf_drive_ok">Turn on</string>
     <string name="tesla_title">Tesla screen</string>
     <string name="tesla_sub">Mushaf, memorization plan and prayer indicator in the car browser</string>

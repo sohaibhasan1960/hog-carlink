@@ -22,4 +22,7 @@
     <string name="trip_cause_cable">cable</string>
     <string name="trip_cause_stopped">stopped by hand</string>
     <string name="trip_cause_other">other</string>
+    <string name="trip_mushaf">Mushaf on the car screen: opened %1$d times, shown %2$s</string>
+    <string name="trip_mushaf_peek">Map opened from the strip %1$d times, mushaf came back %2$d times</string>
+    <string name="trip_proc_death">The system closed the app during the trip; the summary continued after it restarted</string>
 </resources>

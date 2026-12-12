@@ -18,11 +18,20 @@ import java.util.Locale
 /**
  * HOG CarLink: ملخّص الرحلة. Слушает строки [WLog] ([TripLog]), на конце рейса пишет короткую сводку (последние
  * [KEEP]) и показывает уведомление с кнопкой «مشاركة». Ставится из BridgeService.onCreate.
- * Ограничение: если процесс убит посреди рейса, этот рейс теряется (рейс не сохраняется на диск).
+ *
+ * ADR 0040: открытый рейс раз в минуту сохраняется в настройки ([K_OPEN], только числа); после смерти процесса
+ * рейс восстанавливается и получает строку `WL trip proc-death`. Готовые сводки - текст ([K_LIST], как раньше) и
+ * поля ([K_JSON]). Всё остаётся на телефоне: наружу только кнопкой «مشاركة» или в zip поддержки вручную.
  */
 object TripRecorder {
     private const val PREFS = "trip_summaries"
     private const val K_LIST = "list"
+    /** Поля готовых сводок (JSON-массив, новые первыми), для проверки 06 R3 и 02 §9.ج по пяти рейсам. */
+    private const val K_JSON = "list_json"
+    /** Открытый рейс ([TripLog.snapshot]) и когда он сохранён. */
+    private const val K_OPEN = "open"
+    private const val K_OPEN_AT = "open_at"
+    private const val FLUSH_MS = 60_000L
     /** Между сводками: в самих сводках пустых строк нет (управляющие символы в XML настроек ненадёжны). */
     private const val SEP = "\n\n\n"
     const val KEEP = 10
@@ -34,13 +43,79 @@ object TripRecorder {
     /** Запись и уведомление - не на нити журнала (часто главной или сетевой). */
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "trip-summary").apply { isDaemon = true } }
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    /** Рейс закрывается тишиной и без новых строк WL (Стоп, конец ожидания без автовыключения). */
-    private val idleCheck = Runnable { log.idle(System.currentTimeMillis())?.let { t -> worker.execute { publish(t) } } }
+    /** Рейс закрывается тишиной и без новых строк WL (Стоп, конец ожидания без автовыключения или после него). */
+    private val idleCheck = Runnable { idleNow() }
+    /** Раз в минуту, пока рейс открыт: сохранить его на диск. */
+    private val flush = object : Runnable {
+        override fun run() {
+            val ctx = app ?: return
+            if (!log.active) return
+            worker.execute { saveOpen(ctx) }
+            main.postDelayed(this, FLUSH_MS)
+        }
+    }
 
     fun install(ctx: Context) {
         if (app != null) return
-        app = ctx.applicationContext
+        val c = ctx.applicationContext
+        app = c
+        val restored = restoreOpen(c)
         WLog.tap = { line -> onLine(line) }
+        if (restored) {
+            WLog.ev("trip", "proc-death", "reason" to exitReason(c))
+            main.postDelayed(flush, FLUSH_MS)
+        }
+    }
+
+    private fun idleNow() {
+        log.idle(System.currentTimeMillis())?.let { t -> worker.execute { publish(t) } }
+        scheduleIdle()
+    }
+
+    private fun scheduleIdle() {
+        main.removeCallbacks(idleCheck)
+        if (!log.active) return
+        val grace = log.pendingCloseUntil
+        val delay = if (grace != null) maxOf(1_000L, grace - System.currentTimeMillis() + 1_000) else TripLog.IDLE_END_MS + 1_000
+        main.postDelayed(idleCheck, delay)
+    }
+
+    /** Открытый рейс с диска (процесс умер посреди рейса). Слишком старый - закрыть сразу по своим данным. */
+    private fun restoreOpen(ctx: Context): Boolean {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = p.getString(K_OPEN, null) ?: return false
+        val at = p.getLong(K_OPEN_AT, 0L)
+        p.edit().remove(K_OPEN).remove(K_OPEN_AT).apply()
+        val closed = try { log.restoreOrClose(org.json.JSONObject(raw), at, System.currentTimeMillis()) } catch (_: Exception) { null }
+        val ok = log.active
+        AppLog.i("ملخص الرحلة: открытый рейс с диска ${if (ok) "продолжен" else if (closed != null) "закрыт отдельно (старый или после auto-off)" else "не прочитан"}", true)
+        if (closed != null) worker.execute { publish(closed) }
+        return ok
+    }
+
+    private fun saveOpen(ctx: Context) {
+        val o = try { log.snapshot() } catch (_: Exception) { null }
+        val e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (o == null) e.remove(K_OPEN).remove(K_OPEN_AT) else e.putString(K_OPEN, o.toString()).putLong(K_OPEN_AT, System.currentTimeMillis())
+        e.apply()
+    }
+
+    /** Почему умер прошлый процесс (ADR 0040: low_memory|crash|anr|other|unknown). */
+    private fun exitReason(ctx: Context): String {
+        if (android.os.Build.VERSION.SDK_INT < 30) return "unknown"      // API 30+, minSdk 29
+        return try {
+            val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+            am?.getHistoricalProcessExitReasons(ctx.packageName, 0, 1)?.firstOrNull()?.let { exitReasonName(it.reason) } ?: "unknown"
+        } catch (_: Exception) { "unknown" }
+    }
+
+    /** Код ApplicationExitInfo.REASON_* -> слово контракта. Чистая. */
+    fun exitReasonName(reason: Int): String = when (reason) {
+        3 -> "low_memory"          // REASON_LOW_MEMORY
+        4, 5 -> "crash"            // REASON_CRASH, REASON_CRASH_NATIVE
+        6 -> "anr"                 // REASON_ANR
+        0 -> "unknown"             // REASON_UNKNOWN
+        else -> "other"
     }
 
     private fun onLine(line: String) {
@@ -48,9 +123,14 @@ object TripRecorder {
             AppLog.i("ملخص الرحلة: строка не разобрана (${e.javaClass.simpleName})")
             null
         }
-        if (log.active) {
-            main.removeCallbacks(idleCheck)
-            main.postDelayed(idleCheck, TripLog.IDLE_END_MS + 1_000)
+        // границы рейса (сессия, её конец, автовыключение) - на диск сразу: смерть процесса в минуту ожидания после
+        // auto-off не должна выглядеть как proc-death посреди рейса
+        val ctx = app
+        if (ctx != null && (" link session" in line || " auto-off " in line || line.endsWith(" auto-off"))) worker.execute { saveOpen(ctx) }
+        main.post {
+            scheduleIdle()
+            // раз в минуту, не перевзводить на каждой строке (иначе при строке чаще минуты не сработает никогда)
+            if (log.active && !main.hasCallbacks(flush)) main.postDelayed(flush, FLUSH_MS)
         }
         if (trip != null) worker.execute { publish(trip) }
     }
@@ -60,6 +140,9 @@ object TripRecorder {
         try {
             val text = text(ctx, trip)
             save(ctx, text)
+            saveJson(ctx, trip)
+            if (!log.active) saveOpen(ctx)      // рейс закрыт - снимок на диске больше не нужен
+            WLog.ev("trip", "summary", *TripLog.summaryKv(trip).toTypedArray())
             notify(ctx, headline(ctx, trip), text)
             AppLog.i("ملخص الرحلة: trip-summary sessions=${trip.sessions} drops=${trip.drops.size} durS=${trip.durationMs / 1000}", true)
         } catch (e: Exception) {
@@ -74,6 +157,24 @@ object TripRecorder {
     private fun save(ctx: Context, text: String) {
         val list = (listOf(text) + recent(ctx)).take(KEEP)
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_LIST, list.joinToString(SEP)).apply()
+    }
+
+    /** Поля последних сводок (новые первыми), до [KEEP]. */
+    fun recentFields(ctx: Context): List<Map<String, Long>> {
+        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_JSON, null) ?: return emptyList()
+        return try {
+            val a = org.json.JSONArray(raw)
+            (0 until a.length()).map { i -> a.getJSONObject(i).let { o -> o.keys().asSequence().associateWith { o.getLong(it) } } }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun saveJson(ctx: Context, t: TripLog.Trip) {
+        val o = org.json.JSONObject()
+        for ((k, v) in TripLog.summaryKv(t)) o.put(k, (v as Number).toLong())
+        o.put("startMs", t.startMs)
+        val a = org.json.JSONArray().put(o)
+        for (m in recentFields(ctx).take(KEEP - 1)) a.put(org.json.JSONObject(m as Map<*, *>))
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(K_JSON, a.toString()).apply()
     }
 
     /** Короткая строка для заголовка уведомления. */
@@ -103,6 +204,15 @@ object TripRecorder {
                 for (d in t.drops) appendLine(ctx.getString(R.string.trip_drop_line, h.format(Date(d.atMs)),
                     d.gapMs?.let { dur(ctx, it) } ?: "—", cause(ctx, d.cause)))
             }
+            // 06 R2: мусхаф в рейсе (только если открывался) и потеря рейса из-за смерти процесса
+            val open = t.f("mushaf.open") ?: 0
+            if (open > 0) {
+                appendLine(ctx.getString(R.string.trip_mushaf, open.toInt(), dur(ctx, (t.f("mushaf.splitMs") ?: 0) + (t.f("mushaf.fullMs") ?: 0))))
+                val peeks = (t.f("mushaf.peek") ?: 0).toInt()
+                if (peeks > 0) appendLine(ctx.getString(R.string.trip_mushaf_peek, peeks, (t.f("mushaf.return.car") ?: 0).toInt() +
+                    (t.f("mushaf.return.gps") ?: 0).toInt() + (t.f("mushaf.return.none") ?: 0).toInt()))
+            }
+            if ((t.f("procDeaths") ?: 0) > 0) appendLine(ctx.getString(R.string.trip_proc_death))
         }.trimEnd()
     }
 

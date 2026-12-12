@@ -127,12 +127,23 @@ class QuranScreen(host: MainActivity) : Screen(host) {
                         .setNegativeButton(android.R.string.cancel, null).show()
                     return@setOnClickListener
                 }
+                // 06 R4 (G1): «مخصّص للراكب» один раз до первого показа - тем, кто не включал режим пассажира сам
+                if (QuranPrefs(c).mushafDriving && !com.yegorkapomidorka.headswap.quran.CarMushaf.driveWarnSeen(c)) {
+                    AlertDialog.Builder(host).setTitle(R.string.mf_drive).setMessage(R.string.mf_drive_warn)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            com.yegorkapomidorka.headswap.quran.CarMushaf.markDriveWarnSeen(c)    // «إلغاء» - покажем снова
+                            performClick()
+                        }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                    return@setOnClickListener
+                }
                 val why = com.yegorkapomidorka.headswap.quran.CarMushaf.open(hifz.page)
                 val msg = when (why) {
                     null -> null
                     "moving" -> R.string.mf_car_moving
                     "nospeed" -> R.string.mf_car_nospeed
                     "transcode" -> R.string.mf_car_transcode
+                    "passthrough" -> R.string.mf_car_passthrough   // 06 R13б (G1)
                     else -> R.string.mf_car_off
                 }
                 if (msg != null) android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_LONG).show()
@@ -145,7 +156,7 @@ class QuranScreen(host: MainActivity) : Screen(host) {
                 return@ToggleRow
             }
             AlertDialog.Builder(host).setTitle(R.string.mf_drive).setMessage(R.string.mf_drive_warn)
-                .setPositiveButton(R.string.mf_drive_ok) { _, _ -> QuranPrefs(c).mushafDriving = true; buildHifz() }
+                .setPositiveButton(R.string.mf_drive_ok) { _, _ -> QuranPrefs(c).mushafDriving = true; com.yegorkapomidorka.headswap.quran.CarMushaf.markDriveWarnSeen(c); buildHifz() }
                 .setNegativeButton(android.R.string.cancel) { _, _ -> buildHifz() }
                 .setOnCancelListener { buildHifz() }
                 .show()

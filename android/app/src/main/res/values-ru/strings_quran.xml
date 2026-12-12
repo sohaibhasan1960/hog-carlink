@@ -89,8 +89,8 @@
     <string name="mf_play">Играть</string>
     <string name="mf_pause">Пауза</string>
     <string name="mf_drive">Мусхаф и во время движения</string>
-    <string name="mf_drive_sub">Для пассажира, читающего вслед за чтецом</string>
-    <string name="mf_drive_warn">Мусхаф останется на экране машины и в движении. Это для пассажира: водитель должен смотреть на дорогу.</string>
+    <string name="mf_drive_sub">Предназначено для пассажира, читающего вслед за чтецом</string>
+    <string name="mf_drive_warn">Для пассажира. Мусхаф останется на экране машины рядом с картой и в движении. Водитель должен смотреть на дорогу.</string>
     <string name="mf_drive_ok">Включить</string>
     <string name="tesla_title">Экран Tesla</string>
     <string name="tesla_sub">Мусхаф, план заучивания и индикатор намаза в браузере машины</string>

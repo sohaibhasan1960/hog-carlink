@@ -48,7 +48,7 @@ class AaNavTurn(
     /** Дорога для ключа манёвра: только road.name, без текста cue (он может меняться по мере приближения). */
     val keyRoad: String = road,
 ) {
-    override fun toString() = "maneuver=$maneuver -> nextTurn=$nextTurn road=\"$road\"" +
+    override fun toString() = "maneuver=$maneuver -> nextTurn=$nextTurn road=${AaMeta.hidden(road)}" +
         (if (roundaboutExit != null) " exit=$roundaboutExit" else "") + (if (image != null) " image=${AaMeta.blobInfo(image)}" else "")
 }
 
@@ -103,7 +103,7 @@ class NaviTurnInfo(
     val remainDistance: Int,
     val timeSeconds: Int,
 ) {
-    override fun toString() = "action=$action nextTurn=$nextTurn road=\"$roadName\" total=${totalDistance}m remain=${remainDistance}m time=${timeSeconds}s"
+    override fun toString() = "action=$action nextTurn=$nextTurn road=${AaMeta.hidden(roadName)} total=${totalDistance}m remain=${remainDistance}m time=${timeSeconds}s"
 }
 
 /**
@@ -119,6 +119,17 @@ enum class NaviField6(val icon: Boolean, val time: Boolean) {
 }
 
 object AaMeta {
+    /**
+     * Дорога в журнале (обзор, дефект OFI-5): только длина в кавычках-ёлочках, сама улица не пишется - журнал уходит в
+     * поддержку. Пустая строка остаётся `""` (Honda: AA прислал пустую улицу - это диагностика, не адрес).
+     */
+    fun hidden(s: String): String = if (s.isEmpty()) "\"\"" else "\"‹${s.length}›\""
+
+    private val QUOTED = Regex(""""((?:[^"\\]|\\.)*)"""")
+
+    /** Все строки в кавычках внутри разбора сообщения навигации - по [hidden]. */
+    fun hideQuoted(text: String): String = QUOTED.replace(text) { hidden(it.groupValues[1]) }
+
     // ch9 MediaPlaybackStatusMessageId
     const val MEDIA_STATUS = 0x8001
     const val MEDIA_INPUT = 0x8002

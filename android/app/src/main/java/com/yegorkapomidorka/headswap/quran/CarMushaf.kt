@@ -32,6 +32,8 @@ object CarMushaf {
 
     /** Строк страницы в окне: на экране 1280x688 шрифт около 50 px вместо 24 px у всей страницы. */
     const val VISIBLE_LINES = 7
+    /** 06 R4: сколько видна подпись «مخصّص للراكب». */
+    private const val LABEL_MS = 5_000L
     /** Строк в полной странице мусхафа аль-Мадина. */
     private const val FULL_LINES = 15
 
@@ -61,6 +63,10 @@ object CarMushaf {
 
     fun init(ctx: Context) {
         app = ctx.applicationContext
+        // HOG (06 R12, R13б): сообщения моста о мусхафе пополам - тостом на телефоне, по-арабски
+        com.yegorkapomidorka.headswap.aa.MushafController.noticeSink = { code -> notice(code) }
+        com.yegorkapomidorka.headswap.aa.MushafController.labelSink = { labelUntil = System.currentTimeMillis() + LABEL_MS }
+        com.yegorkapomidorka.headswap.aa.MushafController.motionSink = { m -> onMotion(m) }
         if (data != null) return
         Thread({
             try {
@@ -89,11 +95,61 @@ object CarMushaf {
         return enter()
     }
 
-    /** План заучивания запущен: показать его страницу на экране машины, если мост жив. Отказ (едет, нет связи) - молча. */
+    // ---------------- 06 R4 и R5: подпись «للراكب» и меньше касаний на ходу ----------------
+
+    /** До какого времени видна подпись «مخصّص للراكب» (первый показ в сессии, 5 с, неподвижная). */
+    @Volatile private var labelUntil = 0L
+    /** На ходу (или скорость неизвестна): работают только تشغيل/إيقاف и خروج, страница идёт за чтецом. */
+    @Volatile var restricted = false
+        private set
+
+    private fun onMotion(moving: Boolean) {
+        restricted = moving
+        if (moving) {                       // страница снова за чтецом: листание пассажира на стоянке забываем
+            userTurnAt = 0L
+            userScrollAt = 0L
+        }
+        AppLog.i("مصحف в машине: ${if (moving) "на ходу - только تشغيل/إيقاف и خروج" else "стоянка - все касания"}")
+    }
+
+    /** 06 R4: тревога «مخصّص للراكب» на телефоне уже была (один раз; своё хранилище, не QuranPrefs). */
+    fun driveWarnSeen(ctx: Context): Boolean =
+        ctx.getSharedPreferences("car_mushaf", Context.MODE_PRIVATE).getBoolean("drive_warn_seen", false)
+
+    fun markDriveWarnSeen(ctx: Context) {
+        ctx.getSharedPreferences("car_mushaf", Context.MODE_PRIVATE).edit().putBoolean("drive_warn_seen", true).apply()
+    }
+
+    /** На ходу работают только кнопки 1 (تشغيل/إيقاف) и 4 (خروج). Чистая. */
+    fun buttonAllowed(i: Int, moving: Boolean): Boolean = !moving || i == 1 || i == 4
+
+    /**
+     * План заучивания запущен: показать его страницу на экране машины, если мост жив. Отказ (едет, нет связи) - молча,
+     * кроме прямого проброса в режиме пассажира: там подсказка включить перекодирование (06 R13б).
+     */
     fun showFor(p: Int) {
         if (onEnter == null) return
-        val why = open(p)
+        com.yegorkapomidorka.headswap.aa.MushafController.autoOpen = true
+        val why = try { open(p) } finally { com.yegorkapomidorka.headswap.aa.MushafController.autoOpen = false }
         AppLog.i("مصحف в машине: сам при запуске плана - ${why ?: "показан"}", true)
+        if (why == "passthrough") notice(why)
+    }
+
+    /** Текст причины отказа или сообщения моста (код) - строка из strings_mushaf; null - не показываем. */
+    fun noticeRes(code: String): Int? = when (code) {
+        "passthrough" -> R.string.mf_car_passthrough
+        "split-thermal" -> R.string.mf_split_thermal
+        "split-error" -> R.string.mf_split_error
+        "split-back" -> R.string.mf_split_back
+        else -> null
+    }
+
+    private fun notice(code: String) {
+        val c = app ?: return
+        val res = noticeRes(code) ?: return
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(c, res, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     // ---------------- кадр ----------------
@@ -118,7 +174,8 @@ object CarMushaf {
         // «إيقاف» только на звучащей странице (или во время суры); на другой странице кнопка - «تشغيل» с неё
         val playing = here(n) && !n.paused
         val sec = n.posMs / 1000
-        val key = "$w×$h:$page:$top:$lit:$playing:$sec:${n.durMs / 1000}:${data != null}:" +
+        val label = System.currentTimeMillis() < labelUntil
+        val key = "$w×$h:$page:$top:$lit:$playing:$sec:${n.durMs / 1000}:${data != null}:$label:$restricted:" +
             "${app?.let { com.yegorkapomidorka.headswap.prayer.QuranPrefs(it).speed }}"
         var b = cache
         if (b == null || b.width != w || b.height != h) {
@@ -127,7 +184,7 @@ object CarMushaf {
             cacheKey = ""
         }
         if (key != cacheKey) {
-            render(Canvas(b), w, h, lit, playing)
+            render(Canvas(b), w, h, lit, playing, label)
             cacheKey = key
             version++
         }
@@ -270,7 +327,7 @@ object CarMushaf {
         return RectF(view.left, y, view.right, y + pitch * lines)
     }
 
-    private fun render(c: Canvas, w: Int, h: Int, lit: Int, playing: Boolean) {
+    private fun render(c: Canvas, w: Int, h: Int, lit: Int, playing: Boolean, passengerLabel: Boolean = false) {
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bg)
         val l = layout(w, h)
         val d = data
@@ -300,7 +357,7 @@ object CarMushaf {
                 drawPlayIcon(c, r, playing)
                 continue
             }
-            val enabled = when (i) {
+            val enabled = buttonAllowed(i, restricted) && when (i) {
                 0 -> page > 1
                 3 -> page < QuranPages.PAGES
                 else -> true
@@ -311,6 +368,20 @@ object CarMushaf {
             val fm = label.fontMetrics
             c.drawText(names[i], r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2f, label)
         }
+        if (passengerLabel) drawPassengerLabel(c, l.view, h, ctx.getString(R.string.mf_passenger_label))
+    }
+
+    /** 06 R4: плашка «مخصّص للراكب» сверху по центру страницы, крупно и неподвижно (без анимации). */
+    private fun drawPassengerLabel(c: Canvas, view: RectF, h: Int, text: String) {
+        label.textSize = h * 0.06f
+        val tw = label.measureText(text)
+        val ph = h * 0.1f
+        val r = RectF(view.centerX() - tw / 2f - ph * 0.6f, view.top + ph * 0.2f, view.centerX() + tw / 2f + ph * 0.6f, view.top + ph * 1.2f)
+        btn.color = BTN
+        c.drawRoundRect(r, ph * 0.3f, ph * 0.3f, btn)
+        label.color = GOLD
+        val fm = label.fontMetrics
+        c.drawText(text, r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2f, label)
     }
 
     /** Полоса: прослушано (золото) из всей длины; справа прошло, слева осталось, в середине номер страницы. */
@@ -381,6 +452,10 @@ object CarMushaf {
             1 -> {
                 val dx = x - downX
                 val dy = y - downY
+                if (restricted) {                       // 06 R5: на ходу ни листания, ни прокрутки
+                    tap(x.toFloat(), y.toFloat(), w, h)
+                    return
+                }
                 if (abs(dx) > w * 0.12f && abs(dx) > abs(dy)) {
                     turn(if (dx > 0) +1 else -1)        // палец вправо - следующая страница, как в мусхафе
                     return
@@ -396,6 +471,13 @@ object CarMushaf {
 
     private fun tap(x: Float, y: Float, w: Int, h: Int) {
         val l = layout(w, h)
+        if (restricted) {                           // 06 R5: на ходу только تشغيل/إيقاف и خروج
+            for ((i, r) in l.buttons.withIndex()) if (r.contains(x, y) && buttonAllowed(i, true)) {
+                if (i == 1) playPause() else onExit?.invoke()
+                return
+            }
+            return
+        }
         // полоса прослушивания: касание - перемотка туда (справа налево)
         val dur = PrayerPlayer.durNowMs
         if (dur > 0 && here() && RectF(l.progress).apply { inset(0f, -h * 0.02f) }.contains(x, y)) {

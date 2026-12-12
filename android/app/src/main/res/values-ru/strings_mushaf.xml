@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HOG: мусхаф на экране машины, сообщения экрана пополам (обзор 06 R12, R13б, R4). Файл G1. -->
+<resources>
+    <string name="mf_car_passthrough">Включите перекодирование, чтобы мусхаф был рядом с картой</string>
+    <string name="mf_split_thermal">Телефон перегрелся, мусхаф рядом с картой закрыт. Попробуем вернуть его один раз, когда он остынет</string>
+    <string name="mf_split_error">Не удалось показать мусхаф рядом с картой. Попробуем вернуть его один раз через две минуты</string>
+    <string name="mf_split_back">Мусхаф снова рядом с картой</string>
+    <string name="mf_passenger_label">Для пассажира</string>
+</resources>

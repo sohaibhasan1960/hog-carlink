@@ -40,7 +40,7 @@
 | Где | Что |
 |---|---|
 | `$P/` (корень) | Сторона CarLife и сервис. `BridgeService` — оркестратор. `CarLifeSession` — одна сессия с ГУ. `Handshake`, `HuAuth` — рукопожатие и HU_AUTHEN. `Protocol.kt` (`Ch`, `Msg`, `Wire`, `FrameParser`), `Proto.kt` (свой protobuf). `VideoSource` — заглушка до прихода AA. `AppLog`, `CrashLog`. |
-| `$P/aa/` | Сторона AA и мозг моста. `AapSession` (TCP+TLS к 5277), `AapMessages` (SDR, каналы), `AaBridge.kt` (`AaBridgeCore` — всё связывание и флаги ГУ; `AaConnector` — переподключение), `BridgeHost` (держит AA между сессиями CarLife). Видео: `AaTranscoder`, `GlRelay`, `FeedQueue`, `IdrSplice`/`IdrIntra`/`RefDecoder`, `SpsCrop`, `VideoMode`, `CarPreset`, `BitratePolicy`, `IdrBitrateCeiling`, `ThermalThrottle`. Звук: `AaAudio`, `MusicResampler`, `Equalizer`, `TtsPreroll`. Микрофон: `AaMic`, `PhoneMicCapture`. Мета: `AaMeta` (`MetaRelay`). Тач: `TouchPacer`, `TouchDecimator`. Настройки: `AaSettings` (`AaPrefs`). Диагностика: `AaServerCheck`, `AaProbe`. |
+| `$P/aa/` | Сторона AA и мозг моста. `AapSession` (TCP+TLS к 5277), `AapMessages` (SDR, каналы), `AaBridge.kt` (`AaBridgeCore` — всё связывание и флаги ГУ; `AaConnector` — переподключение), `MushafController` (мусхаф на экране машины: пополам/весь экран, раскрытие карты, возврат по скорости, под монитором ядра; ADR 0039, 0041, 0042), `BridgeHost` (держит AA между сессиями CarLife). Видео: `AaTranscoder`, `GlRelay`, `FeedQueue`, `IdrSplice`/`IdrIntra`/`RefDecoder`, `SpsCrop`, `VideoMode`, `CarPreset`, `BitratePolicy`, `IdrBitrateCeiling`, `ThermalThrottle`. Звук: `AaAudio`, `MusicResampler`, `Equalizer`, `TtsPreroll`. Микрофон: `AaMic`, `PhoneMicCapture`. Мета: `AaMeta` (`MetaRelay`). Тач: `TouchPacer`, `TouchDecimator`. Настройки: `AaSettings` (`AaPrefs`). Диагностика: `AaServerCheck`, `AaProbe`. |
 | `$P/link/` | Транспорт к ГУ. `CarTransport` + `TransportCaps`, `StreamTransport` (USB и debug-TCP, один поток), `MultiSocketTransport` (воздух, 6 сокетов). `link/bt` — RFCOMM `carlife`, вход в Wi-Fi Direct (`CarlifeBtProbe`, `P2pJoin`). `link/car` — выбранная машина, автостарт по ACL, «Wi-Fi машины» (`CarProfile`, `CarAclReceiver`, `CarNetwork`, `CarLogic`). `link/wifi` — маяк `HotspotBeacon` (UDP 7999; `BeaconPace` замедляет через 20 мин ожидания, `BeaconExperiment` — направленный маяк на шлюз, выкл. по умолчанию, ADR 0046), `HotspotDetect`, `WaitWake` (замок ожидания: 20 мин на появление, 30 мин в сутки — `DailyWaitCap`, ADR 0044). Отбой по BT во время ожидания — `AutoOffPolicy` (30 с, откладывается, пока сеть машины жива; ADR 0044). `link/diag/WLog` — лог воздуха. |
 | `$P/ui/` | Экраны (`HomeScreen`, `OnboardingScreen`, `SettingsScreen`, `DevScreen`, `DiagScreen`, `CarChooser`), чистая логика (`HeadswapState`/`HomeLogic`, `Readiness`), `LogShare` (zip логов). Онбординг: путь = режим × способ подключения (`ConnKind` в `SetupPrefs`, prefs `hog_setup`) × API (шаг `LOCAL_NET` с 37) × режим установки (`WAKE`), на пути AA последний шаг `TRY` (`AaServerCheck`) — `OnboardingPath`, ADR 0045/0047. `BackgroundCheck` (в `Readiness.kt`) — готовность фона на каждом появлении машины. |
 | `$P/carapp/` | Свой хост Car App Library для навигатора рабочего стола (ADR 0021). `CarAppCatalog` (поиск по CarAppService + NAVIGATION), `CarAppSession` (одна сессия: bind → handshake → create/start/resume, поверхность, области, Trip → `aa/DesktopNavHints`), `CarAppHost` (фасад для лаунчера), `CarUiMapper` + `CarUi` (шаблоны → модель для Compose), `CarAppLogic` (чистая: области, dpi, вердикты). Шаблоны рисует `launcher/NavHostUi.kt`. |
@@ -50,7 +50,7 @@
 | `pc-headunit/` | Python. `hu.py` — AA-ГУ для ПК (эталоны `golden.txt` для тестов). `carlife_hu.py` — эмулятор ГУ CarLife для проверки моста. |
 | `tools/` | `logdiag.py` + `logdiag_rules.json` (причина обрыва по логу), `logdigest.py` (сводка лога). |
 
-Три файла-ядра большие: `AaBridge.kt` (~2800 строк), `CarLifeSession.kt` (~1500), `BridgeService.kt` (~1100).
+Три файла-ядра большие: `AaBridge.kt` (~3800 строк), `CarLifeSession.kt` (~1800), `BridgeService.kt` (~2200).
 Читать по нужной функции, не целиком.
 
 ## Поток данных
@@ -172,6 +172,10 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
   `WLog`: строки `WL <фаза> <событие> k=v`. Нагрев: `WL video thermal` раз в минуту (батарея, статус, ступень и причина,
   Wi-Fi `wifiBand/wifiMhz/rssi` без имени сети, память `pssMb/availMb/lowMem/trim`), эпизоды `WL trip throttle` (ADR 0040, 0055).
   Приём от ГУ: `WL link rx-silence state=on|off` (пауза ≥ 20 с, только запись), `WL link rx-gap maxMs=` в конце сессии. `CrashLog`: краши и причины прошлых смертей процесса (`low_memory`).
+- Сводка поездки (`link/diag/TripLog` + `support/TripRecorder`): строки `WL trip …` по контракту ADR 0040, открытый рейс
+  на диске раз в минуту (`trip_summaries/open`), поля готовых сводок в `list_json`. Остаётся на телефоне.
+- Названия улиц и подсказки манёвров в журнал не пишутся, только длина `"‹N›"` (`AaMeta.hidden`; разбор канала
+  навигации в `AapMessages.describe`).
 - Отчёт пользователя — zip из `LogShare` (`device.txt`, до 5 логов по 4 МиБ с конца, `wireless.log`). Где брать полные логи — память `headswap-logs`.
 - Ориентиры в логе: `== USB_ACCESSORY_ATTACHED`, `сессия: старт`, `== РЕЗЮМЕ СЕССИИ (N с, причина: …)`, `== HU_INFO:`,
   `== STATISTIC_INFO:`, `== ГУ ПРОСИТ РАЗРЕШЕНИЕ`, `VIDEO_ENCODER_PAUSE`, `шлю пустой VIDEO_HEARTBEAT`, `BRIDGE IDR -> CarLife`,
@@ -203,7 +207,10 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
   USB-режима; `VdmHostRestart` поднимает его через свою беспроводную отладку, для этого на 17 нужна «Отладка по USB» (требуем только на Samsung). ADR 0033.
 - Пароли, SSID, ключи в лог не пишутся.
 - Рубильники экспериментов в companion `AaBridgeCore`: `PAUSE_KEEPALIVE_ENABLED`, `NAVI_STATUS_ENABLED`,
-  `MODULE_MUSIC_ENABLED`, `ROUTE_NAVI_STATUS_ENABLED`, `AIR_WARM_RESUME_ENABLED`.
+  `MODULE_MUSIC_ENABLED`, `ROUTE_NAVI_STATUS_ENABLED`, `AIR_WARM_RESUME_ENABLED`, `SPLIT_TRANSCODE_LIVE_ENABLED`
+  (мусхаф пополам в пробросе через временное перекодирование, ADR 0042).
+- **Мусхаф на ходу — только пополам с картой** (`MushafController.drivingOk`, ADR 0039); на ходу или без скорости —
+  только تشغيل/إيقاف и «خروج»; раскрытая карта уходит в полосу после 15 с непрерывной стоянки (ADR 0041).
 
 ## Симптом → куда смотреть
 

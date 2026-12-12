@@ -2,7 +2,7 @@
 
 Карта всего приложения — `docs/ARCHITECTURE.md`, решения — `docs/adr/`.
 
-- `AaBridge.kt` (~2800 строк) читать по функции, не целиком: `onFrame`/`aaFrame` (видео), `onAudio*`, `onCarlifeTouch`,
+- `AaBridge.kt` (~3800 строк; мусхаф вынесен в `MushafController.kt`) читать по функции, не целиком: `onFrame`/`aaFrame` (видео), `onAudio*`, `onCarlifeTouch`,
   `onHuInfo`/`onHuStatistic` (определение ГУ), `attach()` (сброс состояния).
 - Новый флаг ГУ `hu*`: константа в companion, `private set`, **сброс в `attach()`**, установка в `onHuInfo`/`onHuStatistic`,
   тест в `AaBridgeTest`. Включать только на своём ГУ (ADR 0006).

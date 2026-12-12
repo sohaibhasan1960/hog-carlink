@@ -22,4 +22,7 @@
     <string name="trip_cause_cable">кабель</string>
     <string name="trip_cause_stopped">остановлено вручную</string>
     <string name="trip_cause_other">другое</string>
+    <string name="trip_mushaf">Мусхаф на экране машины: открыт %1$d раз, на экране %2$s</string>
+    <string name="trip_mushaf_peek">Карта из полосы открыта %1$d раз, мусхаф вернулся %2$d раз</string>
+    <string name="trip_proc_death">Система закрыла приложение во время поездки; сводка продолжена после перезапуска</string>
 </resources>

@@ -22,4 +22,7 @@
     <string name="trip_cause_cable">الكابل</string>
     <string name="trip_cause_stopped">إيقاف يدوي</string>
     <string name="trip_cause_other">سبب آخر</string>
+    <string name="trip_mushaf">المصحف على شاشة السيارة: فُتح %1$d مرة، ظاهر %2$s</string>
+    <string name="trip_mushaf_peek">فتح الخريطة من الشريط %1$d مرة، وعاد المصحف %2$d مرة</string>
+    <string name="trip_proc_death">أغلق النظام التطبيق أثناء الرحلة، واستُكمل الملخص بعد عودته</string>
 </resources>

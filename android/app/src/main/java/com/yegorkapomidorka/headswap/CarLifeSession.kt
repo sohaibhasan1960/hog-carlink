@@ -1704,6 +1704,7 @@ class CarLifeSession(
     }
 
     private fun applyThermal(level: ThermalLevel) {
+        bridge.onThermalLevel(thermalThrottle.levelFor(thermalStatus, thermalHeadroom))   // HOG (G1): только нагрев, без звонка (ADR 0043)
         val why = (if (inCall) "звонок, " else "") + (if (overloaded) "перегрузка, " else "") + "статус ${thermalName(thermalStatus)}, headroom ${headroomText()}"
         if (!bridge.transcodeEnabled) {
             if (level != ThermalLevel.NORMAL && !thermalPassthroughLogged) {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HOG: المصحف على شاشة السيارة، رسائل الشاشة المقسومة (مراجعة 06 R12 وR13ب وR4). ملف G1. -->
+<resources>
+    <string name="mf_car_passthrough">فعّل الترميز ليبقى المصحف بجانب الخريطة</string>
+    <string name="mf_split_thermal">الهاتف ساخن، فأُغلق المصحف بجانب الخريطة. نحاول إعادته مرة واحدة بعد أن يبرد</string>
+    <string name="mf_split_error">تعذّر عرض المصحف بجانب الخريطة. نحاول إعادته مرة واحدة بعد دقيقتين</string>
+    <string name="mf_split_back">عاد المصحف بجانب الخريطة</string>
+    <string name="mf_passenger_label">مخصّص للراكب</string>
+</resources>

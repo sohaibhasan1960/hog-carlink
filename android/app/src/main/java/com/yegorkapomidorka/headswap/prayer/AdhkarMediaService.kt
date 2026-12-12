@@ -214,6 +214,7 @@ object PrayerSession {
                         "moving" -> R.string.mf_car_moving
                         "nospeed" -> R.string.mf_car_nospeed
                         "transcode" -> R.string.mf_car_transcode
+                        "passthrough" -> R.string.mf_car_passthrough   // 06 R13б (G1)
                         else -> R.string.mf_car_off
                     })
                     s.setPlaybackState(android.media.session.PlaybackState.Builder()
