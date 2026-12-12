@@ -3,7 +3,7 @@
     <!-- HOG: the Android Auto head unit server was stopped by the phone -->
     <string name="aa_srv_channel">Android Auto server</string>
     <string name="aa_srv_title">Android Auto head unit server is stopped</string>
-    <string name="aa_srv_text">The phone stopped it in the background. Tap, then in Android Auto settings open ⋮ and choose «Start head unit server».</string>
+    <string name="aa_srv_text">The phone stopped it in the background. Tap, then in Android Auto settings open ⋮ and choose «Start head unit server». If it is not in the menu: at the bottom of Android Auto settings tap “Version” 10 times and allow developer settings, then open ⋮ again.</string>
     <string name="aa_srv_action">Start the server</string>
     <string name="aa_srv_battery_hint">It keeps stopping because Android Auto is not exempt from battery optimization. Tap «Battery settings» and set Android Auto to not optimized, and in App launch allow it to run in the background.</string>
     <string name="aa_srv_action_battery">Battery settings</string>
