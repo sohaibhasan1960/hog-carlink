@@ -252,6 +252,7 @@ class MainActivity : Activity() {
         keys.add(key)
         root.removeAllViews()
         root.addView(s.view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        announce(s)
         if (resumed) s.onShow()
     }
 
@@ -263,7 +264,16 @@ class MainActivity : Activity() {
         val s = stack.last()
         root.removeAllViews()
         root.addView(s.view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        announce(s)
         if (resumed) s.onShow()
+    }
+
+    /**
+     * 08 R5(د): смена экрана - смена «окна» для TalkBack. Название - заголовок scaffold, у главного - имя приложения.
+     */
+    private fun announce(s: Screen) {
+        val title = (s.view.findViewWithTag<View>(com.yegorkapomidorka.headswap.ui.SCREEN_TITLE_TAG) as? android.widget.TextView)?.text
+        root.accessibilityPaneTitle = title ?: getString(R.string.app_name)
     }
 
     /** Свернуть стек до главного экрана. */

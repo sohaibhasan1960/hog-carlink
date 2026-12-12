@@ -42,6 +42,11 @@ class AdhkarMediaService : MediaBrowserService() {
         }
     }
 
+    // G10 (08 R15): на Android 10-12 выбранный язык приложения (по умолчанию арабский) знает только обёрнутый контекст
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.yegorkapomidorka.headswap.AppLocale.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         sessionToken = PrayerSession.get(this).sessionToken
@@ -93,8 +98,8 @@ class AdhkarMediaService : MediaBrowserService() {
                 out.add(item(PrayerPlayer.What.EVENING.name, getString(R.string.pr_evening), null, playable = true))
                 val books = AudioBook.Library(this).books()
                 // одна книга - сразу её главы, несколько - список книг
-                if (books.size == 1) out.add(item(BOOK + books[0].id, AudioBook.displayName(books[0].name), getString(R.string.ab_chapters, books[0].chapters.size), playable = false))
-                else if (books.isNotEmpty()) out.add(item(LIBRARY, getString(R.string.ab_title), getString(R.string.ab_books, books.size), playable = false))
+                if (books.size == 1) out.add(item(BOOK + books[0].id, AudioBook.displayName(books[0].name), resources.getQuantityString(R.plurals.ab_chapters_pl, books[0].chapters.size, books[0].chapters.size), playable = false))
+                else if (books.isNotEmpty()) out.add(item(LIBRARY, getString(R.string.ab_title), resources.getQuantityString(R.plurals.ab_books_pl, books.size, books.size), playable = false))
             }
             QURAN -> {
                 val q = QuranPrefs(this)
@@ -118,7 +123,7 @@ class AdhkarMediaService : MediaBrowserService() {
                 }
             }
             LIBRARY -> for (b in AudioBook.Library(this).books()) {
-                out.add(item(BOOK + b.id, AudioBook.displayName(b.name), getString(R.string.ab_chapters, b.chapters.size), playable = false))
+                out.add(item(BOOK + b.id, AudioBook.displayName(b.name), resources.getQuantityString(R.plurals.ab_chapters_pl, b.chapters.size, b.chapters.size), playable = false))
             }
             TIMES -> {
                 val prefs = PrayerPrefs(this)

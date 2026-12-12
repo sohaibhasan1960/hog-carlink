@@ -9,4 +9,13 @@
     <string name="st_desktop_failed">تعذّر تشغيل سطح المكتب (التفاصيل في السجل).</string>
     <string name="st_desktop_active">وضع سطح المكتب يعمل</string>
     <string name="st_with_code">%1$s (الرمز: %2$s)</string>
+    <!-- G10: car status codes (08 R2) -->
+    <string name="st_acc_no_permission">لا إذن باتصال USB بالسيارة</string>
+    <string name="st_acc_open_failed">تعذّر فتح اتصال USB بالسيارة</string>
+    <string name="st_wait_hu">بانتظار شاشة السيارة</string>
+    <string name="st_connecting">متصل، بانتظار رد شاشة السيارة</string>
+    <string name="st_closed">انقطع الاتصال بالسيارة</string>
+    <string name="st_video">متصل: الصورة على شاشة السيارة</string>
+    <string name="st_session_error">خطأ في الاتصال (التفاصيل في السجل)</string>
+    <string name="st_hu_silent">شاشة السيارة لا ترد</string>
 </resources>

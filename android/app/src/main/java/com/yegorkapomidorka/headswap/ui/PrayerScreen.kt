@@ -67,7 +67,7 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         tbox.addView(timesBox, lp(MATCH, WRAP))
         tbox.addView(sourceText, lp(MATCH, WRAP))
         tbox.addView(c.tonalButton(c.getString(R.string.pr_locate)).apply { setOnClickListener { locate() } }, lp(MATCH, c.dp(48)))
-        tbox.addView(c.linkButton(c.getString(R.string.pr_city)).apply { setOnClickListener { askCity() } }, lp(MATCH, c.dp(44)))
+        tbox.addView(c.linkButton(c.getString(R.string.pr_city)).apply { setOnClickListener { askCity() } }, lp(MATCH, c.dp(48)))
         today.addView(tbox, lp(MATCH, WRAP))
         body.addView(today, lp(MATCH, WRAP))
 
@@ -151,11 +151,11 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         })
         val tomorrow = prefs.day(LocalDate.now(zone).plusDays(1), zone) ?: return
         val method = methodName(prefs.method) + (if (prefs.methodOverride == null) " · " + c.getString(R.string.pr_auto) else "")
-        placeText.text = listOf(prefs.place.ifBlank { "%.2f, %.2f".format(prefs.lat, prefs.lon) }, method).joinToString(" · ")
+        placeText.text = listOf(prefs.place.ifBlank { num("%.2f, %.2f", prefs.lat, prefs.lon) }, method).joinToString(" · ")
         val now = System.currentTimeMillis()
         val next = PrayerPlan.FARD.map { it to day[it] }.firstOrNull { it.second > now } ?: (Prayer.FAJR to tomorrow[Prayer.FAJR])
         val left = (next.second - now) / 60_000
-        nextText.text = c.getString(R.string.pr_next, PrayerPlayer.prayerName(c, next.first), "%d:%02d".format(left / 60, left % 60))
+        nextText.text = c.getString(R.string.pr_next, PrayerPlayer.prayerName(c, next.first), num("%d:%02d", left / 60, left % 60))
         for (p in Prayer.values()) {
             val r = c.hbox(8).apply { pad(c, 4, 6, 4, 6) }
             val sel = p == next.first && next.second == day[p]
@@ -165,7 +165,9 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
                 val iq = day[p] + prefs.iqamaMinutes(p) * 60_000L
                 r.addView(c.text(c.getString(R.string.pr_iqama_short, fmt(iq, zone)), 14f, 400, c.clr(R.color.on2)))
             }
-            r.addView(c.text(fmt(day[p], zone), 17f, 600, color).apply { gravity = Gravity.END }, lp(c.dp(64), WRAP))
+            // 08 R10: колонка времени растёт с шрифтом (64 dp - минимум), следующий намаз назван для TalkBack, не только цветом
+            r.addView(c.text(fmt(day[p], zone), 17f, 600, color).apply { gravity = Gravity.END; minimumWidth = c.dp(64) }, lp(WRAP, WRAP))
+            if (sel && android.os.Build.VERSION.SDK_INT >= 30) r.stateDescription = c.getString(R.string.pr_next_state)
             timesBox.addView(r, lp(MATCH, WRAP))
         }
     }
@@ -294,16 +296,16 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         }.view, lp(MATCH, WRAP))
         // минуты до إقامة - только когда она включена
         if (prefs.iqamaOn) for (p in PrayerPlan.FARD) {
-            box.addView(valueRow(PrayerPlayer.prayerName(c, p), c.getString(R.string.pr_minutes_after, prefs.iqamaMinutes(p))) {
+            box.addView(valueRow(PrayerPlayer.prayerName(c, p), c.resources.getQuantityString(R.plurals.pr_minutes_after_pl, prefs.iqamaMinutes(p), prefs.iqamaMinutes(p))) {
                 pickNumber(PrayerPlayer.prayerName(c, p), 1, 60, prefs.iqamaMinutes(p)) { prefs.setIqamaMinutes(p, it) }
             })
         }
 
         box.addView(c.sectionTitle(c.getString(R.string.pr_sec_adhkar)))
-        box.addView(ToggleRow(c, c.getString(R.string.pr_morning), c.getString(R.string.pr_minutes_after_fajr, prefs.morningAfterFajr), prefs.morningOn) {
+        box.addView(ToggleRow(c, c.getString(R.string.pr_morning), c.resources.getQuantityString(R.plurals.pr_minutes_after_fajr_pl, prefs.morningAfterFajr, prefs.morningAfterFajr), prefs.morningOn) {
             prefs.morningOn = it; PrayerAlarms.reschedule(c)
         }.view, lp(MATCH, WRAP))
-        box.addView(ToggleRow(c, c.getString(R.string.pr_evening), c.getString(R.string.pr_minutes_after_asr, prefs.eveningAfterAsr), prefs.eveningOn) {
+        box.addView(ToggleRow(c, c.getString(R.string.pr_evening), c.resources.getQuantityString(R.plurals.pr_minutes_after_asr_pl, prefs.eveningAfterAsr, prefs.eveningAfterAsr), prefs.eveningOn) {
             prefs.eveningOn = it; PrayerAlarms.reschedule(c)
         }.view, lp(MATCH, WRAP))
         box.addView(ToggleRow(c, c.getString(R.string.pr_autoplay), c.getString(R.string.pr_autoplay_sub), prefs.adhkarAutoPlay) {
@@ -313,10 +315,10 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         // HOG (дизайн «تبسيط»): ежедневное - выше; реже нужное - в свёрнутых «المزيد» и «متقدّم» (ничего не убрано)
         val more = fold(box, c.getString(R.string.pr_more), moreOpen) { moreOpen = it }
         more.addView(c.sectionTitle(c.getString(R.string.pr_sec_adhkar)))
-        more.addView(valueRow(c.getString(R.string.pr_morning_time), c.getString(R.string.pr_minutes_after_fajr, prefs.morningAfterFajr)) {
+        more.addView(valueRow(c.getString(R.string.pr_morning_time), c.resources.getQuantityString(R.plurals.pr_minutes_after_fajr_pl, prefs.morningAfterFajr, prefs.morningAfterFajr)) {
             pickNumber(c.getString(R.string.pr_morning_time), 0, 180, prefs.morningAfterFajr) { prefs.morningAfterFajr = it }
         })
-        more.addView(valueRow(c.getString(R.string.pr_evening_time), c.getString(R.string.pr_minutes_after_asr, prefs.eveningAfterAsr)) {
+        more.addView(valueRow(c.getString(R.string.pr_evening_time), c.resources.getQuantityString(R.plurals.pr_minutes_after_asr_pl, prefs.eveningAfterAsr, prefs.eveningAfterAsr)) {
             pickNumber(c.getString(R.string.pr_evening_time), 0, 180, prefs.eveningAfterAsr) { prefs.eveningAfterAsr = it }
         })
         more.addView(ToggleRow(c, c.getString(R.string.pr_full_repeat), c.getString(R.string.pr_full_repeat_sub), prefs.fullRepeat) {
@@ -329,28 +331,31 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         }.view, lp(MATCH, WRAP))
         more.addView(valueRow(c.getString(R.string.pr_morning_audio), prefs.adhkarName(true).ifBlank { c.getString(if (prefs.adhkarHuman) R.string.pr_audio_human else R.string.pr_audio_tts) }) { pickAdhkarAudio(true) })
         more.addView(valueRow(c.getString(R.string.pr_evening_audio), prefs.adhkarName(false).ifBlank { c.getString(if (prefs.adhkarHuman) R.string.pr_audio_human else R.string.pr_audio_tts) }) { pickAdhkarAudio(false) })
-        more.addView(c.text(c.getString(R.string.pr_audio_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(20) })
+        more.addView(c.text(c.getString(R.string.pr_audio_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
 
         // аудиокниги: файлы с главами с телефона (в машине - список глав, «вперёд/назад» по главам)
         more.addView(c.sectionTitle(c.getString(R.string.ab_title)))
         for (bk in com.yegorkapomidorka.headswap.prayer.AudioBook.Library(c).books()) {
-            more.addView(valueRow(com.yegorkapomidorka.headswap.prayer.AudioBook.displayName(bk.name), c.getString(R.string.ab_chapters, bk.chapters.size)) { bookMenu(bk) })
+            more.addView(valueRow(com.yegorkapomidorka.headswap.prayer.AudioBook.displayName(bk.name), c.resources.getQuantityString(R.plurals.ab_chapters_pl, bk.chapters.size, bk.chapters.size)) { bookMenu(bk) })
         }
         more.addView(valueRow(c.getString(R.string.ab_add), "+") { pickBook() })
-        more.addView(c.text(c.getString(R.string.ab_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(20) })
+        more.addView(c.text(c.getString(R.string.ab_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
 
         val adv = fold(box, c.getString(R.string.set_group_advanced), advOpen) { advOpen = it }
         adv.addView(c.sectionTitle(c.getString(R.string.pr_sec_adhan)))
         adv.addView(valueRow(c.getString(R.string.pr_adhan_speed), speedLabel(prefs.adhanSpeed)) { pickSpeed() })
         adv.addView(valueRow(c.getString(R.string.pr_voice), prefs.ttsVoice.ifBlank { c.getString(R.string.pr_voice_default) }.let { voiceLabel(it) }) { pickVoice() })
-        adv.addView(c.text(c.getString(R.string.pr_adhan_file_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(20) })
+        adv.addView(c.text(c.getString(R.string.pr_adhan_file_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
         adv.addView(c.sectionTitle(c.getString(R.string.pr_sec_calc)))
         adv.addView(valueRow(c.getString(R.string.pr_method), prefs.methodOverride?.let { methodName(it) } ?: c.getString(R.string.pr_method_auto, methodName(prefs.method))) { pickMethod() })
         adv.addView(valueRow(c.getString(R.string.pr_madhab), madhabLabel(prefs.madhabOverride)) { pickMadhab() })
         for (p in Prayer.values()) {
             val v = prefs.adjust(p)
             adv.addView(valueRow(c.getString(R.string.pr_adjust_of, PrayerPlayer.prayerName(c, p)), c.getString(R.string.pr_adjust_value, if (v > 0) "+$v" else "$v")) {
-                pickNumber(c.getString(R.string.pr_adjust_of, PrayerPlayer.prayerName(c, p)), -30, 30, v) { prefs.setAdjust(p, it) }
+                pickNumber(c.getString(R.string.pr_adjust_of, PrayerPlayer.prayerName(c, p)), -30, 30, v) {
+                    // «موافق» без изменения - не выбор: иначе 0 по умолчанию отменил бы встроенную поправку Аммана (Y2)
+                    if (PrayerTimes.isAdjustChange(v, it)) prefs.setAdjust(p, it)
+                }
             })
         }
         adv.addView(c.text(c.getString(R.string.pr_adjust_note), 14f, 400, c.clr(R.color.on2)))
@@ -473,9 +478,9 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
             }.show()
     }
 
-    private fun preAdhanLabel(m: Int) = if (m == 0) ctx.getString(R.string.pr_off) else ctx.getString(R.string.pr_min_before, m)
+    private fun preAdhanLabel(m: Int) = if (m == 0) ctx.getString(R.string.pr_off) else ctx.resources.getQuantityString(R.plurals.pr_min_before_pl, m, m)
 
-    private fun dhikrLabel(m: Int) = if (m == 0) ctx.getString(R.string.pr_off) else ctx.getString(R.string.pr_every_min, m)
+    private fun dhikrLabel(m: Int) = if (m == 0) ctx.getString(R.string.pr_off) else ctx.resources.getQuantityString(R.plurals.pr_every_min_pl, m, m)
 
     private fun madhabLabel(m: Madhab?): String = when (m) {
         null -> ctx.getString(R.string.pr_madhab_auto, madhabLabel(Madhab.forCountry(prefs.country)))

@@ -39,7 +39,12 @@ class PrayerPrefs(ctx: Context) {
 
     /** Поправка в минутах к расчёту (по [Prayer]), чтобы совпасть с мечетью. */
     fun adjust(p: Prayer): Int = sp.getInt("adj_${p.name}", 0)
-    fun setAdjust(p: Prayer, v: Int) = sp.edit().putInt("adj_${p.name}", v.coerceIn(-30, 30)).apply()
+    /**
+     * Пользователь сам выбрал поправку (и 0 тоже): она заменяет встроенную поправку Аммана (ADR 0048). Метка `adj_set_*`
+     * пишется с G10; ноль, сохранённый прежними версиями (нажали «OK» на 0), без метки встроенную поправку не отменяет.
+     */
+    fun adjustSet(p: Prayer): Boolean = PrayerTimes.adjustChosen(sp.getBoolean("adj_set_${p.name}", false), adjust(p))
+    fun setAdjust(p: Prayer, v: Int) = sp.edit().putInt("adj_${p.name}", v.coerceIn(-30, 30)).putBoolean("adj_set_${p.name}", true).apply()
 
     fun adhanOn(p: Prayer): Boolean = sp.getBoolean("adhan_${p.name}", true)
     fun setAdhanOn(p: Prayer, v: Boolean) = sp.edit().putBoolean("adhan_${p.name}", v).apply()
@@ -160,7 +165,8 @@ class PrayerPrefs(ctx: Context) {
     fun resolved(date: LocalDate): PrayerTimes.Resolved? {
         if (!hasLocation) return null
         val store = OfficialStore.get(app)
-        return PrayerTimes.resolve(date, lat, lon, country, method, madhab, IntArray(6) { adjust(Prayer.values()[it]) }) { r, d ->
+        return PrayerTimes.resolve(date, lat, lon, country, method, madhab, IntArray(6) { adjust(Prayer.values()[it]) },
+            BooleanArray(6) { adjustSet(Prayer.values()[it]) }) { r, d ->
             store.get(r, d)?.day
         }
     }

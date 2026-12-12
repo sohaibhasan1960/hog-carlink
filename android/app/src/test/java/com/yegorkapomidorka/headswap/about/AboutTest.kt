@@ -28,4 +28,12 @@ class AboutTest {
         assertEquals("Kadb 2.1.5", About.licenses.first { it.name == "Kadb" }.title)
         assertEquals("Golos Text", About.licenses.first { it.name == "Golos Text" }.title)
     }
+
+    // 09 R6(ج): формат отпечатка - 32 пары HEX через двоеточие, как у apksigner/keytool
+    @Test fun fingerprintFormat() {
+        val fp = About.fingerprint(byteArrayOf(1, 2, 3))
+        assertEquals(32 * 3 - 1, fp.length)
+        assertTrue(fp.matches(Regex("([0-9A-F]{2}:){31}[0-9A-F]{2}")))
+        assertEquals("03:90:58:C6", fp.take(11))
+    }
 }

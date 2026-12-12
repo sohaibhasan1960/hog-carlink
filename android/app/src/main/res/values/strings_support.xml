@@ -31,7 +31,6 @@
     <string name="sup_owner_code">Owner code</string>
     <string name="sup_owner_ok">Owner mode on: incoming requests appear above.</string>
     <string name="sup_owner_bad">Wrong code.</string>
-    <string name="sup_owner_wait">Too many wrong codes. Try again in %1$d min.</string>
     <string name="sup_notif_new_title">New support request</string>
     <string name="sup_notif_new_text">%1$d new · from %2$s</string>
     <string name="sup_notif_reply_title">Reply to your support request</string>
@@ -94,7 +93,6 @@
     <string name="mic_muted_title">Voice commands cannot hear you</string>
     <string name="mic_muted_text">Android muted the phone microphone because the app was started in the background, and the car does not send its own microphone. Tap “Turn on microphone” here, then try again.</string>
     <string name="ar_first_title">Diagnosis report sent</string>
-    <string name="ar_first_text">HOG CarLink could not connect to a new car, so the app log went to support (no Wi-Fi names, contacts or exact location). You can turn reports off in Support.</string>
     <!-- HOG (review 12-12, 03 R8) -->
     <string name="acc_owner">Sign in with the phone owner’s account, not the technician’s.</string>
     <string name="acc_offline">No internet connection. Connect to a network, then tap sign in.</string>

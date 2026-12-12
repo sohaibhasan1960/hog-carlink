@@ -18,7 +18,9 @@ import com.yegorkapomidorka.headswap.prayer.PrayerPlayer.What
 object PrayerEvents {
     private const val NOTIF_EVENT = 7301
 
-    fun fire(ctx: Context, kind: Kind, prayer: Prayer?) {
+    fun fire(raw: Context, kind: Kind, prayer: Prayer?) {
+        // G10 (08 R15): тексты уведомлений и фраз - на языке приложения и на Android 10-12 (контекст приёмника его не знает)
+        val ctx = com.yegorkapomidorka.headswap.AppLocale.wrap(raw)
         val prefs = PrayerPrefs(ctx)
         val car = PrayerAlarms.inCar(ctx)
         val sound = car || prefs.soundAlways
@@ -48,7 +50,7 @@ object PrayerEvents {
                     // вне машины или уже звучит другое (сура, азкары) - как раньше, тихое уведомление
                     if (car) AppLog.i("намаз: напоминание перед азаном - звучит другое, только уведомление")
                     post(ctx, PrayerPlayer.CH_INFO, ctx.getString(R.string.pr_pre_adhan_of, name(ctx, prayer)),
-                        ctx.getString(R.string.pr_pre_adhan_in, left), null)
+                        ctx.resources.getQuantityString(R.plurals.pr_pre_adhan_in_pl, left, left), null)
                 }
             }
             Kind.DHIKR -> {

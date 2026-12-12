@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- HOG (обзор 08 R6, группа G7): числа через plurals, в арабском шесть форм (zero, one, two, few, many, other).
-     Остальные ключи (pr_*, ab_*, sup_owner_wait) переезжают сюда после слияния их владельцев -->
+     Ключи pr_*, ab_*, sup_owner_wait переехали сюда в G10 (старые строки удалены) -->
 <resources>
     <plurals name="hf_times_pl">
         <item quantity="zero">%d مرة</item>
@@ -9,5 +9,78 @@
         <item quantity="few">%d مرات</item>
         <item quantity="many">%d مرة</item>
         <item quantity="other">%d مرة</item>
+    </plurals>
+    <!-- G10 (08 R6) -->
+    <plurals name="pr_minutes_after_pl">
+        <item quantity="zero">بعد الأذان بـ %1$d دقيقة</item>
+        <item quantity="one">بعد الأذان بدقيقة واحدة</item>
+        <item quantity="two">بعد الأذان بدقيقتين</item>
+        <item quantity="few">بعد الأذان بـ %1$d دقائق</item>
+        <item quantity="many">بعد الأذان بـ %1$d دقيقة</item>
+        <item quantity="other">بعد الأذان بـ %1$d دقيقة</item>
+    </plurals>
+    <plurals name="pr_minutes_after_fajr_pl">
+        <item quantity="zero">بعد الفجر بـ %1$d دقيقة</item>
+        <item quantity="one">بعد الفجر بدقيقة واحدة</item>
+        <item quantity="two">بعد الفجر بدقيقتين</item>
+        <item quantity="few">بعد الفجر بـ %1$d دقائق</item>
+        <item quantity="many">بعد الفجر بـ %1$d دقيقة</item>
+        <item quantity="other">بعد الفجر بـ %1$d دقيقة</item>
+    </plurals>
+    <plurals name="pr_minutes_after_asr_pl">
+        <item quantity="zero">بعد العصر بـ %1$d دقيقة</item>
+        <item quantity="one">بعد العصر بدقيقة واحدة</item>
+        <item quantity="two">بعد العصر بدقيقتين</item>
+        <item quantity="few">بعد العصر بـ %1$d دقائق</item>
+        <item quantity="many">بعد العصر بـ %1$d دقيقة</item>
+        <item quantity="other">بعد العصر بـ %1$d دقيقة</item>
+    </plurals>
+    <plurals name="pr_every_min_pl">
+        <item quantity="zero">كل %1$d دقيقة</item>
+        <item quantity="one">كل دقيقة</item>
+        <item quantity="two">كل دقيقتين</item>
+        <item quantity="few">كل %1$d دقائق</item>
+        <item quantity="many">كل %1$d دقيقة</item>
+        <item quantity="other">كل %1$d دقيقة</item>
+    </plurals>
+    <plurals name="pr_min_before_pl">
+        <item quantity="zero">قبل %1$d دقيقة</item>
+        <item quantity="one">قبل دقيقة واحدة</item>
+        <item quantity="two">قبل دقيقتين</item>
+        <item quantity="few">قبل %1$d دقائق</item>
+        <item quantity="many">قبل %1$d دقيقة</item>
+        <item quantity="other">قبل %1$d دقيقة</item>
+    </plurals>
+    <plurals name="pr_pre_adhan_in_pl">
+        <item quantity="zero">الأذان بعد %1$d دقيقة</item>
+        <item quantity="one">الأذان بعد دقيقة واحدة</item>
+        <item quantity="two">الأذان بعد دقيقتين</item>
+        <item quantity="few">الأذان بعد %1$d دقائق</item>
+        <item quantity="many">الأذان بعد %1$d دقيقة</item>
+        <item quantity="other">الأذان بعد %1$d دقيقة</item>
+    </plurals>
+    <plurals name="ab_chapters_pl">
+        <item quantity="zero">%1$d مقطع</item>
+        <item quantity="one">مقطع واحد</item>
+        <item quantity="two">مقطعان</item>
+        <item quantity="few">%1$d مقاطع</item>
+        <item quantity="many">%1$d مقطعًا</item>
+        <item quantity="other">%1$d مقطع</item>
+    </plurals>
+    <plurals name="ab_books_pl">
+        <item quantity="zero">%1$d ملف</item>
+        <item quantity="one">ملف واحد</item>
+        <item quantity="two">ملفان</item>
+        <item quantity="few">%1$d ملفات</item>
+        <item quantity="many">%1$d ملفًا</item>
+        <item quantity="other">%1$d ملف</item>
+    </plurals>
+    <plurals name="sup_owner_wait_pl">
+        <item quantity="zero">محاولات خاطئة كثيرة. حاول مجددًا بعد %1$d دقيقة.</item>
+        <item quantity="one">محاولات خاطئة كثيرة. حاول مجددًا بعد دقيقة واحدة.</item>
+        <item quantity="two">محاولات خاطئة كثيرة. حاول مجددًا بعد دقيقتين.</item>
+        <item quantity="few">محاولات خاطئة كثيرة. حاول مجددًا بعد %1$d دقائق.</item>
+        <item quantity="many">محاولات خاطئة كثيرة. حاول مجددًا بعد %1$d دقيقة.</item>
+        <item quantity="other">محاولات خاطئة كثيرة. حاول مجددًا بعد %1$d دقيقة.</item>
     </plurals>
 </resources>

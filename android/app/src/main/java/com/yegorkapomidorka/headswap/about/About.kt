@@ -68,6 +68,22 @@ object About {
     )
 
     /**
+     * HOG 09 R6(ج): SHA-256 сертификата подписи установленного APK, «AB:CD:…» - техник центра сверяет с опубликованным.
+     * Читается при запуске (GET_SIGNING_CERTIFICATES, API 28+); не прочиталось - null.
+     */
+    fun signingFingerprint(ctx: Context): String? = try {
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+        val certs = info.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
+        certs?.lastOrNull()?.toByteArray()?.let { fingerprint(it) }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** SHA-256 байтов сертификата в виде «AB:CD:…» (32 пары). Чистая. */
+    fun fingerprint(cert: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(cert).joinToString(":") { "%02X".format(it) }
+
+    /**
      * HOG (05 R11, 06 R11): откуда текст, страницы, шрифт и звук. Состояние - как в SOURCES.json: «CC BY 3.0» и т.п. -
      * лицензия названа; «إذن عام» - общее разрешение без названной лицензии; «بلا شروط منشورة» - условий нет.
      */

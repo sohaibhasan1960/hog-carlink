@@ -44,11 +44,8 @@
     <string name="pr_sec_iqama">الإقامة</string>
     <string name="pr_iqama_on">تنبيه الإقامة</string>
     <string name="pr_iqama_on_sub">تُقرأ بصوت مسموع في السيارة بعد الأذان</string>
-    <string name="pr_minutes_after">بعد الأذان بـ %1$d دقيقة</string>
     <string name="pr_sec_adhkar">الأذكار</string>
-    <string name="pr_minutes_after_fajr">بعد الفجر بـ %1$d دقيقة</string>
     <string name="pr_morning_time">وقت أذكار الصباح</string>
-    <string name="pr_minutes_after_asr">بعد العصر بـ %1$d دقيقة</string>
     <string name="pr_evening_time">وقت أذكار المساء</string>
     <string name="pr_autoplay">تبدأ تلقائيًا في السيارة</string>
     <string name="pr_autoplay_sub">خارج السيارة: إشعار مع زر «استماع» فقط إذا كان «تشغيل الصوت خارج السيارة أيضًا» مفعّلًا</string>
@@ -63,7 +60,6 @@
     <string name="pr_adjust_value">%1$s دقيقة</string>
     <string name="pr_adjust_note">أضف أو أنقص دقائق لتطابق مسجد منطقتك.</string>
     <string name="pr_off">متوقف</string>
-    <string name="pr_every_min">كل %1$d دقيقة</string>
     <string name="pr_madhab_auto">تلقائي: %1$s</string>
     <string name="pr_madhab_shafi">الجمهور (الشافعي والمالكي والحنبلي)</string>
     <string name="pr_madhab_hanafi">الحنفي</string>
@@ -114,9 +110,7 @@
     <string name="pr_m_france">فرنسا (UOIF)</string>
     <string name="pr_m_russia">روسيا</string>
     <string name="pr_pre_adhan">تذكير قبل الأذان</string>
-    <string name="pr_min_before">قبل %1$d دقيقة</string>
     <string name="pr_pre_adhan_of">اقترب أذان %1$s</string>
-    <string name="pr_pre_adhan_in">الأذان بعد %1$d دقيقة</string>
     <string name="pr_src_official">المصدر: جدول وزارة الأوقاف والشؤون والمقدسات الإسلامية</string>
     <string name="pr_src_calc">المواقيت محسوبة على الهاتف</string>
     <string name="pr_src_calc_jo">محسوبة على الهاتف إلى أن يُنزَّل جدول وزارة الأوقاف</string>
@@ -147,4 +141,6 @@
     <string name="pr_mosque_query">مسجد</string>
     <string name="pr_mosque_failed">تعذّر فتح الخرائط من هنا. قل: «Ok Google، مسجد قريب»</string>
     <string name="pr_adjust_calc_only">التعديل اليدوي يسري على الأوقات المحسوبة فقط</string>
+    <!-- G10 (08 R10): TalkBack state of the next prayer row -->
+    <string name="pr_next_state">الصلاة التالية</string>
 </resources>

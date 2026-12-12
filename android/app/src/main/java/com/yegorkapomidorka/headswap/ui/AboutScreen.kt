@@ -52,9 +52,25 @@ class AboutScreen(host: MainActivity) : Screen(host) {
         body.addView(c.card().apply {
             addView(c.text(c.getString(R.string.about_hosts_body), 14f, 400, c.clr(R.color.on2)).apply {
                 pad(c, 16, 12, 16, 12)
-                lineHeight = c.dp(21)
+                lineHeightSp(21)
             })
         }, lp(MATCH, WRAP))
+        // HOG 09 R6(ج): отпечаток подписи этого APK (сверка с опубликованным в заметках выпуска), слева направо
+        com.yegorkapomidorka.headswap.about.About.signingFingerprint(c)?.let { fp ->
+            body.addView(c.sectionTitle(c.getString(R.string.about_cert_title)))
+            body.addView(c.card().apply {
+                addView(c.text(c.getString(R.string.about_cert_note), 14f, 400, c.clr(R.color.on2)).apply {
+                    pad(c, 16, 12, 16, 4)
+                })
+                addView(c.text(fp, 12f, 400, monospace = true).apply {
+                    pad(c, 16, 4, 16, 12)
+                    textDirection = android.view.View.TEXT_DIRECTION_LTR
+                    textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
+                    layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
+                    setTextIsSelectable(true)
+                })
+            }, lp(MATCH, WRAP))
+        }
         // HOG (07 R9): подробно - экран «الخصوصية»
         body.addView(c.containerButton(c.getString(R.string.priv_title)).apply { setOnClickListener { host.showPrivacy() } },
             lp(MATCH, WRAP).apply { topMargin = c.dp(8) })

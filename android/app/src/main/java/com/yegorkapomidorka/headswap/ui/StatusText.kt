@@ -11,10 +11,29 @@ import com.yegorkapomidorka.headswap.aa.AaCreds
 object StatusText {
     /** Код состояния «ждём аксессуар» (USB-аксессуар ГУ не найден): Actions.scan. */
     const val WAIT_ACCESSORY = "wait_accessory"
+    // G10 (08 R2 а/б): коды мест в BridgeService и CarLifeSession; строка журнала там та же, что была (ADR 0016)
+    const val ACC_NO_PERMISSION = "acc_no_permission"
+    const val ACC_OPEN_FAILED = "acc_open_failed"
+    const val WAIT_HU = "wait_hu"
+    const val BRIDGE_FAILED = "bridge_failed"
+    const val CONNECTING = "connecting"
+    const val CLOSED = "closed"
+    const val VIDEO = "video"
+    const val SESSION_ERROR = "session_error"
+    const val HU_SILENT = "hu_silent"
 
     /** Ресурс для кода из CarLifeState.statusCode(); неизвестный код - null (вызывающий показывает общий текст). */
     fun statusRes(code: String?): Int? = when (code) {
         WAIT_ACCESSORY -> R.string.st_wait_accessory
+        ACC_NO_PERMISSION -> R.string.st_acc_no_permission
+        ACC_OPEN_FAILED -> R.string.st_acc_open_failed
+        WAIT_HU -> R.string.st_wait_hu
+        BRIDGE_FAILED -> R.string.svc_bridge_failed_user
+        CONNECTING -> R.string.st_connecting
+        CLOSED -> R.string.st_closed
+        VIDEO -> R.string.st_video
+        SESSION_ERROR -> R.string.st_session_error
+        HU_SILENT -> R.string.st_hu_silent
         else -> null
     }
 

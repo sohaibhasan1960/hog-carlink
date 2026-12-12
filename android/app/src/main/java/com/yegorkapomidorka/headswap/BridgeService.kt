@@ -513,13 +513,13 @@ class BridgeService : Service() {
         val acc = usb.accessoryList?.firstOrNull()
         if (acc == null) {
             AppLog.i("сервис: аксессуара нет, останавливаюсь")
-            CarLifeState.status = "аксессуара нет"
+            CarLifeState.setStatus("аксессуара нет", com.yegorkapomidorka.headswap.ui.StatusText.WAIT_ACCESSORY)
             failStart()
             return
         }
         if (!usb.hasPermission(acc)) {
             AppLog.i("сервис: нет разрешения на аксессуар, останавливаюсь")
-            CarLifeState.status = "нет разрешения на аксессуар"
+            CarLifeState.setStatus("нет разрешения на аксессуар", com.yegorkapomidorka.headswap.ui.StatusText.ACC_NO_PERMISSION)
             failStart()
             return
         }
@@ -531,7 +531,7 @@ class BridgeService : Service() {
         }
         if (pfd == null) {
             AppLog.i("сервис: openAccessory вернул null")
-            CarLifeState.status = "openAccessory: ошибка"
+            CarLifeState.setStatus("openAccessory: ошибка", com.yegorkapomidorka.headswap.ui.StatusText.ACC_OPEN_FAILED)
             failStart()
             return
         }
@@ -1219,7 +1219,7 @@ class BridgeService : Service() {
         sixReady = false
         WLog.begin(kind, "bind" to bind, "ACCESS_LOCAL_NETWORK" to NetProbe.localNetworkGranted(this))
         AppLog.i("сервис: $kind, слушаю 6 портов на $bind, жду ГУ ${waitMs / 1000} с")
-        CarLifeState.status = "$kind: жду ГУ"
+        CarLifeState.setStatus("$kind: жду ГУ", com.yegorkapomidorka.headswap.ui.StatusText.WAIT_HU)
         val waitStart = SystemClock.elapsedRealtime()
         Thread({
             var hotspotPeer = false      // 6/6 собрала не P2P-группа ГУ, а подсеть маяка
@@ -1378,7 +1378,7 @@ class BridgeService : Service() {
             if (h == null) {
                 // нет сертификата head unit или мост не собрался: причина уже в AaState.setupError, USB-сессию не открываем
                 transport.close()
-                CarLifeState.status = AaState.setupError ?: "мост не стартовал"
+                CarLifeState.setStatus(AaState.setupError ?: "мост не стартовал", com.yegorkapomidorka.headswap.ui.StatusText.BRIDGE_FAILED)
                 failStart()
                 return
             }
@@ -1521,7 +1521,7 @@ class BridgeService : Service() {
             if (h == null) {
                 // источник не собрался: открытый USB без видео оставлять нельзя
                 transport.close()
-                CarLifeState.status = AaState.setupError ?: "мост не стартовал"
+                CarLifeState.setStatus(AaState.setupError ?: "мост не стартовал", com.yegorkapomidorka.headswap.ui.StatusText.BRIDGE_FAILED)
                 failStart()
                 return
             }

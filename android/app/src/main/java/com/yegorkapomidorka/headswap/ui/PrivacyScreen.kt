@@ -15,12 +15,12 @@ class PrivacyScreen(host: MainActivity) : Screen(host) {
     init {
         val c = ctx
         val body = c.vbox(12).apply { pad(c, 16, 4, 16, 24) }
-        body.addView(c.text(c.getString(R.string.priv_lead), 15f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(22) }, lp(MATCH, WRAP))
+        body.addView(c.text(c.getString(R.string.priv_lead), 15f, 400, c.clr(R.color.on2)).apply { lineHeightSp(22) }, lp(MATCH, WRAP))
         for ((title, text) in sections()) {
             body.addView(c.sectionTitle(c.getString(title)))
             body.addView(c.card().apply {
                 pad(c, 16, 14, 16, 14)
-                addView(c.text(text, 15f, 400).apply { lineHeight = c.dp(22) }, lp(MATCH, WRAP))
+                addView(c.text(text, 15f, 400).apply { lineHeightSp(22) }, lp(MATCH, WRAP))
             }, lp(MATCH, WRAP))
         }
         view = scaffold(c, c.getString(R.string.priv_title), { host.back() }, body)

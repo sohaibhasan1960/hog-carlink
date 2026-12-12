@@ -1,11 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- HOG (обзор 08 R6, группа G7): числа через plurals, в арабском шесть форм (zero, one, two, few, many, other).
-     Остальные ключи (pr_*, ab_*, sup_owner_wait) переезжают сюда после слияния их владельцев -->
+     Ключи pr_*, ab_*, sup_owner_wait переехали сюда в G10 (старые строки удалены) -->
 <resources>
     <plurals name="hf_times_pl">
         <item quantity="one">%d раз</item>
         <item quantity="few">%d раза</item>
         <item quantity="many">%d раз</item>
         <item quantity="other">%d раза</item>
+    </plurals>
+    <!-- G10 (08 R6) -->
+    <plurals name="pr_minutes_after_pl">
+        <item quantity="one">через %1$d мин после азана</item>
+        <item quantity="few">через %1$d мин после азана</item>
+        <item quantity="many">через %1$d мин после азана</item>
+        <item quantity="other">через %1$d мин после азана</item>
+    </plurals>
+    <plurals name="pr_minutes_after_fajr_pl">
+        <item quantity="one">через %1$d мин после Фаджра</item>
+        <item quantity="few">через %1$d мин после Фаджра</item>
+        <item quantity="many">через %1$d мин после Фаджра</item>
+        <item quantity="other">через %1$d мин после Фаджра</item>
+    </plurals>
+    <plurals name="pr_minutes_after_asr_pl">
+        <item quantity="one">через %1$d мин после Асра</item>
+        <item quantity="few">через %1$d мин после Асра</item>
+        <item quantity="many">через %1$d мин после Асра</item>
+        <item quantity="other">через %1$d мин после Асра</item>
+    </plurals>
+    <plurals name="pr_every_min_pl">
+        <item quantity="one">Каждые %1$d мин</item>
+        <item quantity="few">Каждые %1$d мин</item>
+        <item quantity="many">Каждые %1$d мин</item>
+        <item quantity="other">Каждые %1$d мин</item>
+    </plurals>
+    <plurals name="pr_min_before_pl">
+        <item quantity="one">За %1$d мин</item>
+        <item quantity="few">За %1$d мин</item>
+        <item quantity="many">За %1$d мин</item>
+        <item quantity="other">За %1$d мин</item>
+    </plurals>
+    <plurals name="pr_pre_adhan_in_pl">
+        <item quantity="one">Азан через %1$d мин</item>
+        <item quantity="few">Азан через %1$d мин</item>
+        <item quantity="many">Азан через %1$d мин</item>
+        <item quantity="other">Азан через %1$d мин</item>
+    </plurals>
+    <plurals name="ab_chapters_pl">
+        <item quantity="one">частей: %1$d</item>
+        <item quantity="few">частей: %1$d</item>
+        <item quantity="many">частей: %1$d</item>
+        <item quantity="other">частей: %1$d</item>
+    </plurals>
+    <plurals name="ab_books_pl">
+        <item quantity="one">файлов: %1$d</item>
+        <item quantity="few">файлов: %1$d</item>
+        <item quantity="many">файлов: %1$d</item>
+        <item quantity="other">файлов: %1$d</item>
+    </plurals>
+    <plurals name="sup_owner_wait_pl">
+        <item quantity="one">Слишком много неверных кодов. Повторите через %1$d мин.</item>
+        <item quantity="few">Слишком много неверных кодов. Повторите через %1$d мин.</item>
+        <item quantity="many">Слишком много неверных кодов. Повторите через %1$d мин.</item>
+        <item quantity="other">Слишком много неверных кодов. Повторите через %1$d мин.</item>
     </plurals>
 </resources>

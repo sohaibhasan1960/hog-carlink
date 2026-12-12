@@ -41,8 +41,8 @@ class ProtectedContentFingerprintTest {
             // текст источника - с LF; CR означал бы, что файл пересохранили (или git перевёл концы строк)
             if (f.getBoolean("text")) assertTrue("CR в ${file.path}", file.readBytes().none { it == '\r'.code.toByte() })
         }
-        // Коран, hafs.tsv, layout.txt, шрифт, азкары, два азана
-        assertEquals(7, all.size)
+        // Коран, hafs.tsv, layout.txt, шрифт мусхафа, азкары, два азана, шрифт Noto Naskh (G7, ADR 0060)
+        assertEquals(8, all.size)
     }
 
     /** Проверка проверки: один изменённый байт (в том числе LF -> CRLF) во временной копии - отпечаток не сходится. */

@@ -73,7 +73,7 @@ object UpgradeNotice {
             c.text(c.getString(R.string.upg_lead), 15f, 500, c.clr(R.color.onpric)).apply {
                 background = c.shape(c.clr(R.color.pric), 16)
                 pad(c, 14, 12, 14, 12)
-                lineHeight = c.dp(20)
+                lineHeightSp(20)
             },
             lp(MATCH, WRAP),
         )
@@ -109,7 +109,7 @@ object UpgradeNotice {
         addView(
             c.text(c.getString(R.string.upg_title), 20f, 600).apply {
                 letterSpacing = -0.015f
-                lineHeight = c.dp(26)
+                lineHeightSp(26)
             },
             lp(0, WRAP, 1f),
         )
@@ -139,7 +139,7 @@ object UpgradeNotice {
                 },
                 lp(c.dp(20), c.dp(20)),
             )
-            addView(c.text(text, 14f).apply { lineHeight = c.dp(19) }, lp(0, WRAP, 1f))
+            addView(c.text(text, 14f).apply { lineHeightSp(19) }, lp(0, WRAP, 1f))
         }
         if (!notif) return row
         return c.vbox(8).apply {

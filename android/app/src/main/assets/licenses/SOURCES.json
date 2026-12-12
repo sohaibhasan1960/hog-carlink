@@ -45,6 +45,16 @@
       "notes": "Bundled unmodified."
     },
     {
+      "id": "noto-naskh-arabic-font",
+      "content": "Noto Naskh Arabic variable font (UI fallback for Arabic, ADR 0060)",
+      "files": [{ "path": "src/main/res/font/noto_naskh_arabic_vf.ttf", "sha256": "6d5f74a8c0e1b0e54ae876f0a287690642a1a6c3e84bdcf68ff467f24d799edd", "text": false }],
+      "source": "The Noto Project Authors (notofonts/arabic, tag NotoNaskhArabic-v2.021, unhinted/slim-variable-ttf)", "url": "https://github.com/notofonts/arabic", "version": "2.021",
+      "licence": "SIL OFL 1.1", "licenceAsset": "OFL-NotoNaskhArabic.txt",
+      "licenceStatus": "ثابتة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Bundled unmodified. Release archive sha256 starts 6c050ab9 and ends 4032; the full archive hash is not recorded. The file hash above is the check."
+    },
+    {
       "id": "adhkar-db",
       "content": "Morning and evening adhkar text",
       "files": [{ "path": "src/main/res/raw/adhkar_ar.json", "sha256": "e137a49aef2471ff7f0e38a065b99ec91d2ca90857b2328a0ddf62b16646a0ac", "text": true }],

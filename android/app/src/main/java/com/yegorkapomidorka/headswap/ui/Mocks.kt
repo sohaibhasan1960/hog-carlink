@@ -268,7 +268,7 @@ object Mocks {
                     addView(
                         vbox(2).apply {
                             addView(text(getString(R.string.mock_bg_no_limits), 15f, 600, SYS_BLUE))
-                            addView(text(getString(R.string.mock_bg_no_limits_sub), 12f, 400, SYS_BLUE).apply { lineHeight = dp(16) })
+                            addView(text(getString(R.string.mock_bg_no_limits_sub), 12f, 400, SYS_BLUE).apply { lineHeightSp(16) })
                         },
                         lp(0, WRAP, 1f),
                     )
@@ -319,7 +319,7 @@ object Mocks {
             )
             addView(
                 text(getString(R.string.mock_mic_question), 14f, 400).apply {
-                    lineHeight = dp(19)
+                    lineHeightSp(19)
                     gravity = Gravity.CENTER
                     pad(c, 8, 0, 8, 4)
                 },
@@ -396,7 +396,7 @@ object Mocks {
             addView(
                 vbox(2).apply {
                     addView(text(getString(R.string.mock_loc_use), 15f, 600))
-                    addView(text(getString(R.string.mock_loc_use_sub), 12f, 400, clr(R.color.on2)).apply { lineHeight = dp(16) })
+                    addView(text(getString(R.string.mock_loc_use_sub), 12f, 400, clr(R.color.on2)).apply { lineHeightSp(16) })
                 },
                 lp(0, WRAP, 1f),
             )
@@ -424,7 +424,7 @@ object Mocks {
         return vbox(14).apply {
             background = shape(clr(R.color.surf), 24)
             pad(c, 20, 20, 20, 20)
-            addView(text(getString(R.string.mock_usb_question), 15f, 400).apply { lineHeight = dp(21) })
+            addView(text(getString(R.string.mock_usb_question), 15f, 400).apply { lineHeightSp(21) })
             addView(
                 vbox(6).apply {
                     addView(bar(85, 9), lp(MATCH, WRAP))
@@ -479,7 +479,7 @@ object Mocks {
         val pair = hbox().apply {
             background = shape(clr(R.color.surf), 16)
             pad(c, 14, 8, 14, 8)
-            addView(text(getString(R.string.mock_dev_pair), 14f, 400).apply { lineHeight = dp(19) }, lp(0, WRAP, 1f))
+            addView(text(getString(R.string.mock_dev_pair), 14f, 400).apply { lineHeightSp(19) }, lp(0, WRAP, 1f))
             minimumHeight = dp(48)
         }
         val ghost = hbox(12).apply {
@@ -516,7 +516,7 @@ object Mocks {
             addView(
                 vbox(2).apply {
                     addView(text(getString(R.string.mock_about_build), 15f, 600))
-                    addView(text(getString(R.string.mock_about_build_sub), 12f, 400, clr(R.color.on2)).apply { lineHeight = dp(16) })
+                    addView(text(getString(R.string.mock_about_build_sub), 12f, 400, clr(R.color.on2)).apply { lineHeightSp(16) })
                 },
                 lp(0, WRAP, 1f),
             )

@@ -87,6 +87,21 @@ class TestEngine(unittest.TestCase):
         self.assertTrue(h["advice"].startswith("Обновите Headswap до 1.1.7"))
         self.assertTrue(h["steps"][0].startswith("Обновите Headswap до 1.1.7"))
 
+    def test_hog_versions(self):
+        # 09 R13: -hog.N counts after the three numbers
+        self.assertEqual(logdiag.vtuple("4.1.1-hog.57"), (4, 1, 1, 57))
+        self.assertEqual(logdiag.vtuple("2.4.4"), (2, 4, 4, 0))
+        self.assertLess(logdiag.vtuple("4.1.1-hog.56"), logdiag.vtuple("4.1.1-hog.57"))
+        self.assertLess(logdiag.vtuple("4.1.1"), logdiag.vtuple("4.1.1-hog.1"))
+
+    def test_auth_v2_marker_quoted(self):
+        # CarLifeSession writes the value quoted (PbText.quote); the redacted line keeps "2.0;"
+        m = logdiag.load_rules()["_markers"]["auth_v2"]
+        self.assertTrue(m.search('== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue="2.0;abc" hex=32 2e'))
+        self.assertTrue(m.search('== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue="2.0;***"'))
+        self.assertTrue(m.search('== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue=2.0;20261012'))
+        self.assertFalse(m.search('== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue="1.0;abc"'))
+
     def test_works_not_unrecognized(self):
         f, hits = run_case({"log": "works.log", "version": "2.4.4"})
         self.assertNotIn("не распознана", logdiag.render(f, hits))

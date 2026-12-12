@@ -79,6 +79,11 @@ class PrayerPlayer : Service() {
     /** Коран или аудиокнига: пауза, перемотка, скорость и «вперёд/назад» вместо стопа. */
     private val longForm get() = current == What.QURAN || current == What.BOOK || current == What.HIFZ
 
+    // G10 (08 R15): на Android 10-12 выбранный язык приложения (по умолчанию арабский) знает только обёрнутый контекст
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.yegorkapomidorka.headswap.AppLocale.wrap(base))
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

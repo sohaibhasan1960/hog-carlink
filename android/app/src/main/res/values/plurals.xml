@@ -1,9 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- HOG (обзор 08 R6, группа G7): числа через plurals, в арабском шесть форм (zero, one, two, few, many, other).
-     Остальные ключи (pr_*, ab_*, sup_owner_wait) переезжают сюда после слияния их владельцев -->
+     Ключи pr_*, ab_*, sup_owner_wait переехали сюда в G10 (старые строки удалены) -->
 <resources>
     <plurals name="hf_times_pl">
         <item quantity="one">%d time</item>
         <item quantity="other">%d times</item>
+    </plurals>
+    <!-- G10 (08 R6) -->
+    <plurals name="pr_minutes_after_pl">
+        <item quantity="one">%1$d min after the adhan</item>
+        <item quantity="other">%1$d min after the adhan</item>
+    </plurals>
+    <plurals name="pr_minutes_after_fajr_pl">
+        <item quantity="one">%1$d min after Fajr</item>
+        <item quantity="other">%1$d min after Fajr</item>
+    </plurals>
+    <plurals name="pr_minutes_after_asr_pl">
+        <item quantity="one">%1$d min after Asr</item>
+        <item quantity="other">%1$d min after Asr</item>
+    </plurals>
+    <plurals name="pr_every_min_pl">
+        <item quantity="one">Every %1$d min</item>
+        <item quantity="other">Every %1$d min</item>
+    </plurals>
+    <plurals name="pr_min_before_pl">
+        <item quantity="one">%1$d min before</item>
+        <item quantity="other">%1$d min before</item>
+    </plurals>
+    <plurals name="pr_pre_adhan_in_pl">
+        <item quantity="one">The adhan is in %1$d min</item>
+        <item quantity="other">The adhan is in %1$d min</item>
+    </plurals>
+    <plurals name="ab_chapters_pl">
+        <item quantity="one">%1$d part</item>
+        <item quantity="other">%1$d parts</item>
+    </plurals>
+    <plurals name="ab_books_pl">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="sup_owner_wait_pl">
+        <item quantity="one">Too many wrong codes. Try again in %1$d min.</item>
+        <item quantity="other">Too many wrong codes. Try again in %1$d min.</item>
     </plurals>
 </resources>

@@ -70,13 +70,19 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /** Шапка «назад + заголовок» и прокручиваемое тело. */
+/** Метка заголовка [scaffold]: по ней MainActivity берёт название экрана для TalkBack (accessibilityPaneTitle). */
+const val SCREEN_TITLE_TAG = "screen_title"
+
 fun scaffold(ctx: Context, title: String, onBack: () -> Unit, body: View): LinearLayout = ctx.vbox().apply {
     val header = ctx.hbox(4).apply {
         pad(ctx, 4, 8, 8, 0)
         addView(ctx.iconButton(R.drawable.ic_back, ctx.clr(R.color.on), ctx.getString(R.string.set_back)).apply { setOnClickListener { onBack() } })
-        addView(ctx.text(title, 22f, 600))
+        // 08 R5(ج): заголовок экрана - заголовок для TalkBack; метка - для заголовка окна в MainActivity (08 R5(د))
+        addView(ctx.text(title, 22f, 600).apply { isAccessibilityHeading = true; tag = SCREEN_TITLE_TAG })
     }
-    addView(header, ctx.lpDp(MATCH, 64))
+    // 08 R4(ج): 64 dp - минимум, при крупном шрифте шапка растёт, а не режет заголовок
+    header.minimumHeight = ctx.dp(64)
+    addView(header, lp(MATCH, WRAP))
     addView(ScrollView(ctx).apply {
         isFillViewport = true
         overScrollMode = View.OVER_SCROLL_NEVER
@@ -424,7 +430,9 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             addView(c.text(title, 16f, 500), lp(0, WRAP, 1f))
             if (note != null) addView(c.text(note, 13f, 400, c.clr(R.color.on2)))
             if (chevron) addView(c.icon(R.drawable.ic_chevron, 20, c.clr(R.color.on2)))
-            layoutParams = c.lpDp(MATCH, 56)
+            // 08 R4(ج): 56 dp - минимум, при крупном шрифте строка растёт
+            minimumHeight = c.dp(56)
+            layoutParams = lp(MATCH, WRAP)
         }
     }
 }
@@ -634,9 +642,9 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         wlCwLine = c.text("", 15f, 500).also { card.addView(it, lp(MATCH, WRAP).apply { topMargin = c.dp(8) }) }
         card.addView(c.text(c.getString(R.string.wl_cw_note), 13f, 400, c.clr(R.color.on2)), lp(MATCH, WRAP))
         wlCwSsid = wifiField(c.getString(R.string.wl_cw_ssid_hint), password = false).apply { setText(cw.ssid.orEmpty()) }
-            .also { card.addView(it, lp(MATCH, c.dp(52))) }
+            .also { it.minimumHeight = c.dp(52); card.addView(it, lp(MATCH, WRAP)) }
         wlCwPass = wifiField(c.getString(R.string.wl_cw_pass_hint), password = true).apply { setText(cw.pass) }
-            .also { card.addView(it, lp(MATCH, c.dp(52))) }
+            .also { it.minimumHeight = c.dp(52); card.addView(it, lp(MATCH, WRAP)) }
         // HOG CarLink: имя сети из списка сетей рядом (пароль всё равно вручную: сохранённые сети телефона приложению недоступны)
         card.addView(c.outlineButton(c.getString(R.string.wl_cw_scan), heightDp = 56, sp = 16f).apply { setOnClickListener { onCarWifiScan() } },
             lp(MATCH, c.dp(56)))
@@ -1360,7 +1368,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         val row = c.hbox(10).apply {
             background = c.shape(c.clr(R.color.surf), 20)
             pad(c, 12, 10, 12, 10)
-            addView(auto, c.lpDp(WRAP, 44))
+            addView(auto, c.lpDp(WRAP, 48))
             // «− значение +» - числовая ось, физически слева направо и в RTL
             addView(c.hbox(10).apply {
                 layoutDirection = View.LAYOUT_DIRECTION_LTR
@@ -1622,9 +1630,9 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         val row = c.hbox(4).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR      // частоты и ползунок физически слева направо
             pad(c, 16, 0, 16, 0)
-            if (label.isNotEmpty()) addView(c.text(label, 14f, 500).apply { maxLines = 1 }, c.lpDp(c.dp(64), 44))
-            addView(bar, c.lpDp(0, 44, 1f))
-            addView(value, c.lpDp(c.dp(64), 44))
+            if (label.isNotEmpty()) addView(c.text(label, 14f, 500).apply { maxLines = 1 }, c.lpDp(c.dp(64), 48))
+            addView(bar, c.lpDp(0, 48, 1f))
+            addView(value, c.lpDp(c.dp(64), 48))
         }
         return Triple(row, bar, value)
     }
@@ -1701,7 +1709,9 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             addView(c.text(c.getString(R.string.set_car_make), 16f, 500), lp(0, WRAP, 1f))
             addView(value)
             addView(c.icon(R.drawable.ic_chevron, 20, c.clr(R.color.on2)))
-            layoutParams = c.lpDp(MATCH, 56)
+            // 08 R4(ج): 56 dp - минимум, при крупном шрифте строка растёт
+            minimumHeight = c.dp(56)
+            layoutParams = lp(MATCH, WRAP)
         }
         body.addView(c.card().apply { addView(row) }, lp(MATCH, WRAP))
         note(c.getString(R.string.set_car_make_note))
@@ -1753,7 +1763,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
                 background = c.shape(c.clr(R.color.warnc), 16)
                 pad(c, 14, 12, 14, 12)
                 addView(c.icon(R.drawable.ic_alert, 22, c.clr(R.color.warn)))
-                addView(c.text(c.getString(R.string.apps_warn_banner), 14f, 500).apply { lineHeight = c.dp(20) }, lp(0, WRAP, 1f))
+                addView(c.text(c.getString(R.string.apps_warn_banner), 14f, 500).apply { lineHeightSp(20) }, lp(0, WRAP, 1f))
             },
             lp(MATCH, WRAP).margins(c, 0, 8, 0, 0),
         )
@@ -1796,9 +1806,9 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
                 addView(c.text(carAppProgress(carApp), 14f, 500, c.clr(R.color.on2)))
             } else {
                 if (carApp != null && carAppUpdate(carApp) != null) {
-                    addView(appButton(c.getString(R.string.capp_update)) { startCarApp(carApp) }, c.lpDp(WRAP, 44))
+                    addView(appButton(c.getString(R.string.capp_update)) { startCarApp(carApp) }, c.lpDp(WRAP, 48))
                 }
-                if (canOpen) addView(appButton(c.getString(R.string.apps_open)) { HuApps.open(c, pkg) }, c.lpDp(WRAP, 44))
+                if (canOpen) addView(appButton(c.getString(R.string.apps_open)) { HuApps.open(c, pkg) }, c.lpDp(WRAP, 48))
             }
         }
     }
@@ -1854,7 +1864,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             } else if (carApp != null) {
                 // HOG CarLink: ставим сами из официального релиза, с проверкой подписи автора
                 val st = com.yegorkapomidorka.headswap.apps.CarAppInstaller.status(carApp)
-                addView(c.text(c.getString(R.string.capp_verified), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(18) })
+                addView(c.text(c.getString(R.string.capp_verified), 13f, 400, c.clr(R.color.on2)).apply { lineHeightSp(18) })
                 if (st.error != null && !carAppBusy(carApp)) addView(c.text(c.getString(R.string.capp_failed), 13f, 500, c.clr(R.color.warn)))
                 if (carAppBusy(carApp)) {
                     addView(c.text(carAppProgress(carApp), 14f, 500, c.clr(R.color.on2)))
@@ -1863,13 +1873,13 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
                     val label = c.getString(R.string.capp_install) + if (size.isEmpty()) "" else " · $size"
                     addView(c.hbox(4).apply {
                         gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                        addView(appButton(label) { startCarApp(carApp) }, c.lpDp(WRAP, 44))
+                        addView(appButton(label) { startCarApp(carApp) }, c.lpDp(WRAP, 48))
                     }, lp(MATCH, WRAP))
                 }
             } else {
                 addView(c.hbox(4).apply {
                     gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                    addView(appButton(c.getString(R.string.apps_download)) { HuApps.download(c, app) }, c.lpDp(WRAP, 44))
+                    addView(appButton(c.getString(R.string.apps_download)) { HuApps.download(c, app) }, c.lpDp(WRAP, 48))
                 }, lp(MATCH, WRAP))
             }
         }
@@ -1894,10 +1904,10 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             }
         }.sortedBy { it.second.toString().lowercase() }
         if (rows.isEmpty()) {
-            host.addView(c.text(c.getString(R.string.apps_installed_empty), 14f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(20) })
+            host.addView(c.text(c.getString(R.string.apps_installed_empty), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
         } else {
             // одна подпись на всю секцию: в списке только приложения не из Play
-            host.addView(c.text(c.getString(R.string.apps_installed_note), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(18) },
+            host.addView(c.text(c.getString(R.string.apps_installed_note), 13f, 400, c.clr(R.color.on2)).apply { lineHeightSp(18) },
                 lp(MATCH, WRAP).apply { bottomMargin = c.dp(8) })
             val card = c.card()
             for ((i, r) in rows.withIndex()) {
@@ -1957,7 +1967,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         updStatus = status
         updButton = button
         row.addView(status, lp(0, WRAP, 1f))
-        row.addView(button, c.lpDp(WRAP, 44))
+        row.addView(button, c.lpDp(WRAP, 48))
         card.addView(row, lp(MATCH, WRAP))
         refreshUpdate()
         return card

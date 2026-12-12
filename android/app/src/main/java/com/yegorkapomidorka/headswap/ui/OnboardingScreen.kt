@@ -670,7 +670,7 @@ class OnboardingScreen(
     private fun renderTitle(s: StepInfo) {
         val c = ctx
         root.addView(
-            c.text(c.getString(s.title), 24f, 600).apply { letterSpacing = -0.01f; lineHeight = c.dp(30) },
+            c.text(c.getString(s.title), 24f, 600).apply { letterSpacing = -0.01f; lineHeightSp(30) },
             lp(MATCH, WRAP).margins(c, 0, 4, 0, 16),
         )
     }

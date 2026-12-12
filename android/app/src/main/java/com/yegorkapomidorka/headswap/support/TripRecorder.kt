@@ -98,6 +98,8 @@ object TripRecorder {
         val e = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (o == null) e.remove(K_OPEN).remove(K_OPEN_AT) else e.putString(K_OPEN, o.toString()).putLong(K_OPEN_AT, System.currentTimeMillis())
         e.apply()
+        // 09 R1(ج): метка в записи о смерти процесса - умер ли он внутри рейса (снимается, когда рейс закрыт)
+        com.yegorkapomidorka.headswap.CrashLog.markTrip(ctx, o != null)
     }
 
     /** Почему умер прошлый процесс (ADR 0040: low_memory|crash|anr|other|unknown). */

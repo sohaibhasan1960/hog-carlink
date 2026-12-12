@@ -74,7 +74,7 @@ object CrashLog {
             )
             val line = "EXIT прошлое завершение ${fmt.format(Date(x.timestamp))}: ${reasonName(x.reason)} " +
                 "status=${x.status} pid=${x.pid} процесс=${x.processName} важность=${x.importance} " +
-                "pss=${x.pss / 1024} МБ rss=${x.rss / 1024} МБ описание=${x.description}"
+                "pss=${x.pss / 1024} МБ rss=${x.rss / 1024} МБ в_рейсе=${tripFlag(x.processStateSummary)} описание=${x.description}"
             if (bad) AppLog.e("$line !!!!!!") else AppLog.i(line)
             // HOG CarLink: в автоотчёт - только настоящие сбои; Java-краш уже помечен перехватчиком
             val trace = if (x.reason == ApplicationExitInfo.REASON_ANR || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
@@ -157,7 +157,39 @@ object CrashLog {
         return out
     }
 
-    private fun reasonName(r: Int): String = when (r) {
+    /**
+     * HOG 09 R1(ج)/R11: метка «процесс умер внутри рейса» в ApplicationExitInfo (setProcessStateSummary, до 128 байт,
+     * только для анализа). Ставит [com.yegorkapomidorka.headswap.support.TripRecorder] при каждом сохранении рейса на
+     * диск; только 0/1, без времени и мест. Читается здесь в строку EXIT журнала; при отправке AutoReport.redact её вырезает.
+     */
+    fun markTrip(ctx: Context, open: Boolean) {
+        if (Build.VERSION.SDK_INT < 30) return
+        try {
+            ctx.getSystemService(ActivityManager::class.java)?.setProcessStateSummary(tripMarker(open))
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Байты метки рейса. Чистая. */
+    fun tripMarker(open: Boolean): ByteArray = (if (open) "hogtrip=1" else "hogtrip=0").toByteArray(Charsets.US_ASCII)
+
+    /** Метка рейса из записи о завершении: "1", "0" или "-" (метки нет: старая версия или процесс без рейса). Чистая. */
+    fun tripFlag(summary: ByteArray?): String = when (summary?.toString(Charsets.US_ASCII)) {
+        "hogtrip=1" -> "1"
+        "hogtrip=0" -> "0"
+        else -> "-"
+    }
+
+    /**
+     * HOG 09 R11: умеет ли система отличать убийство по памяти (LOW_MEMORY) от прочих сигналов. false - на этом
+     * телефоне такие смерти приходят как SIGNALED. null - API < 30. В `device.txt` не пишется: это новые данные в
+     * отчётах, решение за владельцем (G10, решение менеджера Y1).
+     */
+    fun lowMemoryKillReportSupported(): Boolean? =
+        if (Build.VERSION.SDK_INT >= 30) try { ActivityManager.isLowMemoryKillReportSupported() } catch (_: Exception) { null } else null
+
+    /** Имя причины ApplicationExitInfo.REASON_*. Числа 14-16 - API 34 (компилируются как константы). Чистая. */
+    fun reasonName(r: Int): String = when (r) {
         ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
         ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
         ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
@@ -171,6 +203,9 @@ object CrashLog {
         ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
         ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
         ApplicationExitInfo.REASON_OTHER -> "OTHER"
+        14 -> "FREEZER"                 // REASON_FREEZER (API 34)
+        15 -> "PACKAGE_STATE_CHANGE"    // REASON_PACKAGE_STATE_CHANGE (API 34)
+        16 -> "PACKAGE_UPDATED"         // REASON_PACKAGE_UPDATED (API 34)
         else -> "reason=$r"
     }
 }

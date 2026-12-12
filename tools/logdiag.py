@@ -26,7 +26,8 @@ MIN_SCORE = 30    # ниже — не показываем
 
 
 def vtuple(v):
-    m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", v or "")
+    # HOG 09 R13: "4.1.1-hog.57" -> (4, 1, 1, 57); without -hog.N the 4th number is 0 (upstream "2.4.4" -> (2, 4, 4, 0))
+    m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?(?:-hog\.(\d+))?", v or "")
     return tuple(int(x or 0) for x in m.groups()) if m else None
 
 

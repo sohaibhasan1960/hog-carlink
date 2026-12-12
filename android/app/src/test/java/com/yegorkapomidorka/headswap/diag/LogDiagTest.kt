@@ -94,6 +94,24 @@ class LogDiagTest {
         }
     }
 
+    // 09 R13: «-hog.N» - четвёртое число версии
+    @Test
+    fun hogVersionsCompare() {
+        assertEquals(listOf(4, 1, 1, 57), LogDiag.vtuple("4.1.1-hog.57"))
+        assertEquals(listOf(2, 4, 4, 0), LogDiag.vtuple("2.4.4"))
+        assertEquals(listOf(4, 1, 1, 0), LogDiag.vtuple("4.1.1-smoke"))
+    }
+
+    // auth_v2: CarLifeSession пишет значение в кавычках (PbText.quote), отчёт после редакции сохраняет «2.0;»
+    @Test
+    fun authV2MarkerMatchesQuotedValue() {
+        val m = rules.markers.getValue("auth_v2")
+        assertTrue(m.containsMatchIn("== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue=\"2.0;abc\" hex=32 2e"))
+        assertTrue(m.containsMatchIn("== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue=\"2.0;***\""))
+        assertTrue(m.containsMatchIn("== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue=2.0;20261012"))
+        assertTrue(!m.containsMatchIn("== ГУ ШЛЁТ HU_AUTHEN_REQUEST randomValue=\"1.0;abc\""))
+    }
+
     @Test
     fun englishTitle() {
         val ru = runCase("aa_server_off.log", "2.4.4", en = false)

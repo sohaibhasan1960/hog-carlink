@@ -31,7 +31,6 @@
     <string name="sup_owner_code">Код владельца</string>
     <string name="sup_owner_ok">Режим владельца включён: входящие запросы выше.</string>
     <string name="sup_owner_bad">Неверный код.</string>
-    <string name="sup_owner_wait">Слишком много неверных кодов. Повторите через %1$d мин.</string>
     <string name="sup_notif_new_title">Новый запрос в поддержку</string>
     <string name="sup_notif_new_text">Новых: %1$d · от %2$s</string>
     <string name="sup_notif_reply_title">Ответ на ваш запрос</string>
@@ -94,7 +93,6 @@
     <string name="mic_muted_title">Голосовые команды вас не слышат</string>
     <string name="mic_muted_text">Android заглушил микрофон телефона: приложение запущено в фоне, а машина свой микрофон не передаёт. Откройте приложение один раз при подключённой машине и повторите.</string>
     <string name="ar_first_title">Отчёт о сбое отправлен</string>
-    <string name="ar_first_text">HOG CarLink не смог подключиться к новой машине, журнал приложения ушёл в поддержку (без имён сетей, контактов и точного места). Отключить отчёты можно в разделе «Поддержка».</string>
     <!-- HOG (обзор 12-12, 03 R8) -->
     <string name="acc_owner">Входите с аккаунтом владельца телефона, а не мастера.</string>
     <string name="acc_offline">Нет интернета. Подключитесь к сети и нажмите вход.</string>

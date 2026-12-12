@@ -1,5 +1,5 @@
 {
-  "latest": "2.4.4",
+  "latest": "4.1.1-hog.56",
   "markers": {
     "attached": "== USB_ACCESSORY_ATTACHED",
     "acc_no_perm": "аксессуар\\[\\d+\\]: .*hasPermission=false",
@@ -7,7 +7,7 @@
     "open_acc_fail": "openAccessory вернул null|ERROR openAccessory",
     "hu_proto": "== ВЕРСИЯ ПРОТОКОЛА ГУ",
     "hu_silent": "ГУ не прислало ни одного байта",
-    "auth_v2": "HU_AUTHEN_REQUEST randomValue=2\\.0;",
+    "auth_v2": "HU_AUTHEN_REQUEST randomValue=\"?2\\.0;",
     "auth_result": "HU_AUTHEN_RESULT",
     "aa_refused": "AA сервер \\S+:5277 недоступен",
     "aa_tcp": "AA TCP подключено",

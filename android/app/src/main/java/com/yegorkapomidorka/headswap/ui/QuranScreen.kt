@@ -188,7 +188,7 @@ class QuranScreen(host: MainActivity) : Screen(host) {
                 else c.getString(R.string.tesla_steps) + "\n" + ips.joinToString("\n") { tesla.url(c, it) }
             hifzBox.addView(c.text(text, 15f, 500).apply {
                 pad(c, 16, 0, 16, 0)
-                lineHeight = c.dp(22)
+                lineHeightSp(22)
                 setTextIsSelectable(true)
             }, lp(MATCH, WRAP))
             if (TeslaLan.needsAsk(android.os.Build.VERSION.SDK_INT, TeslaLan.granted(c))) {
@@ -204,7 +204,7 @@ class QuranScreen(host: MainActivity) : Screen(host) {
                 }
             }, lp(MATCH, WRAP))
         }
-        hifzBox.addView(c.text(c.getString(R.string.hf_note), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(19) })
+        hifzBox.addView(c.text(c.getString(R.string.hf_note), 13f, 400, c.clr(R.color.on2)).apply { lineHeightSp(19) })
     }
 
 
@@ -265,7 +265,7 @@ class QuranScreen(host: MainActivity) : Screen(host) {
         val last = prefs.lastSurah
         if (last in 1..Quran.SURAHS) {
             val pos = prefs.lastPosMs / 1000
-            topBox.addView(c.primaryButton(c.getString(R.string.qr_continue, Quran.name(last)) + if (pos > 0) "  %d:%02d".format(pos / 60, pos % 60) else "",
+            topBox.addView(c.primaryButton(c.getString(R.string.qr_continue, Quran.name(last)) + if (pos > 0) num("  %d:%02d", pos / 60, pos % 60) else "",
                 heightDp = 56, sp = 17f).apply { setOnClickListener { PrayerPlayer.quran(c, last, prefs.lastPosMs) } }, lp(MATCH, WRAP))
         }
         topBox.addView(c.tonalButton(c.getString(R.string.pr_stop)).apply {
@@ -285,7 +285,7 @@ class QuranScreen(host: MainActivity) : Screen(host) {
                 }
             }
         }, lp(MATCH, WRAP))
-        topBox.addView(c.text(c.getString(R.string.qr_data_note), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(19) })
+        topBox.addView(c.text(c.getString(R.string.qr_data_note), 13f, 400, c.clr(R.color.on2)).apply { lineHeightSp(19) })
     }
 
     private fun reciterName(r: Quran.Reciter) = if (ctx.resources.configuration.locales[0].language == "ar") r.nameAr else r.nameEn
@@ -329,7 +329,7 @@ class QuranScreen(host: MainActivity) : Screen(host) {
             }, lp(0, WRAP, 1f))
             addView(c.linkButton(c.getString(R.string.qr_read), heightDp = 44, sp = 15f).apply {
                 setOnClickListener { read(n) }
-            }, LinearLayout.LayoutParams(WRAP, c.dp(44)))
+            }, LinearLayout.LayoutParams(WRAP, c.dp(48)))
         }
     }
 

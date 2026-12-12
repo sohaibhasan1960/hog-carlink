@@ -273,6 +273,8 @@ object AutoReport {
     private val AUTH_RANDOM = Regex("""(randomValue=)(2\.0;)?[^"\s]+""")
     private val AUTH_ENC_Q = Regex("""(encryptValue=")[^"]*"""")
     private val AUTH_ENC = Regex("""(encryptValue=)[^"\s]+""")
+    /** G10 (решение менеджера M1): метка «умер в рейсе» из строки EXIT остаётся на телефоне - в отправляемое не идёт. */
+    private val TRIP_MARK = Regex(""" в_рейсе=[01-]""")
 
     /**
      * HOG: личное перед отправкой в поддержку. MAC - только производитель (первые 3 байта), место для намаза -
@@ -293,6 +295,7 @@ object AutoReport {
         .replace(AUTH_RANDOM) { "${it.groupValues[1]}${it.groupValues[2]}***" }
         .replace(AUTH_ENC_Q) { "${it.groupValues[1]}***\"" }
         .replace(AUTH_ENC) { "${it.groupValues[1]}***" }
+        .replace(TRIP_MARK, "")
 
     /** Строка hexdump'а (Hex.dump через AppLog.detail): отступ, смещение 4 hex, два пробела; первая - со временем. */
     private val DUMP_LINE = Regex("""^(\d\d:\d\d:\d\d\.\d{3})?\s+[0-9A-F]{4}  """)

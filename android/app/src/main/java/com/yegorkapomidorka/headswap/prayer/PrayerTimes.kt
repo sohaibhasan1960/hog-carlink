@@ -33,14 +33,27 @@ object PrayerTimes {
         if (country.equals("JO", ignoreCase = true) && method == CalcMethod.JORDAN && madhab == Madhab.SHAFI)
             AwqafRegions.regionFor(lat, lon) else null
 
-    /** Времена дня: официальные, если есть сохранённый день региона, иначе запасной расчёт; плюс [user] минут. */
-    /** По каждому намазу: ручная поправка, если задана (не 0), иначе встроенная. */
-    fun combine(builtIn: IntArray, user: IntArray): IntArray =
-        IntArray(6) { i -> user.getOrElse(i) { 0 }.takeIf { it != 0 } ?: builtIn[i] }
+    /**
+     * По каждому намазу: ручная поправка, если задана, иначе встроенная. [userSet] - пользователь сам выбрал значение
+     * (в том числе 0: так он отменяет встроенную поправку Аммана). Без [userSet] заданной считается только не-0.
+     */
+    fun combine(builtIn: IntArray, user: IntArray, userSet: BooleanArray? = null): IntArray =
+        IntArray(6) { i ->
+            val u = user.getOrElse(i) { 0 }
+            val set = userSet?.getOrElse(i) { false } ?: (u != 0)
+            if (set) u else builtIn[i]
+        }
 
+    /** Нажатие «OK» в окне поправки - выбор, только если значение изменено против показанного (решение Y2). Чистая. */
+    fun isAdjustChange(shown: Int, picked: Int): Boolean = picked != shown
+
+    /** Поправка задана: выбрана в окне с G10 ([flag]) или не 0 (старые версии). Чистая. */
+    fun adjustChosen(flag: Boolean, value: Int): Boolean = flag || value != 0
+
+    /** Времена дня: официальные, если есть сохранённый день региона, иначе запасной расчёт; плюс [user] минут. */
     fun resolve(
         date: LocalDate, lat: Double, lon: Double, country: String?, method: CalcMethod, madhab: Madhab,
-        user: IntArray, official: (Int, LocalDate) -> AwqafTable.Day?,
+        user: IntArray, userSet: BooleanArray? = null, official: (Int, LocalDate) -> AwqafTable.Day?,
     ): Resolved? {
         val region = officialRegion(country, lat, lon, method, madhab)
         val day = region?.let { official(it, date) }
@@ -52,7 +65,7 @@ object PrayerTimes {
         }
         // HOG (решение менеджера, ифтар): своя поправка пользователя по намазу заменяет встроенную поправку Аммана,
         // а не складывается с ней (Магриб +2 у пользователя = +2 к расчёту, не +4)
-        val adj = combine(fallbackAdjust(lat, lon, method), user)
+        val adj = combine(fallbackAdjust(lat, lon, method), user, userSet)
         val calc = PrayerCalc.day(date, lat, lon, method, madhab, adj) ?: return null
         return Resolved(calc, Source.CALCULATED, region)
     }

@@ -65,12 +65,12 @@ class SupportScreen(host: MainActivity) : Screen(host) {
         phone.setText(form0.getString(K_FORM_PHONE, "") ?: "")
         // HOG G6 (08 R11): постоянная подпись над полем (подсказка в поле исчезает при вводе), связана с полем
         formBox.addView(fieldLabel(R.string.sup_name, name), lp(MATCH, WRAP))
-        formBox.addView(name, lp(MATCH, c.dp(52)))
+        formBox.addView(name.apply { minimumHeight = c.dp(52) }, lp(MATCH, WRAP))   // 08 R4(ج)
         formBox.addView(fieldLabel(R.string.sup_phone, phone), lp(MATCH, WRAP))
-        formBox.addView(phone, lp(MATCH, c.dp(52)))
+        formBox.addView(phone.apply { minimumHeight = c.dp(52) }, lp(MATCH, WRAP))
         formBox.addView(fieldLabel(R.string.sup_problem, problem), lp(MATCH, WRAP))
-        formBox.addView(problem, lp(MATCH, c.dp(120)))
-        formBox.addView(c.text(c.getString(R.string.sup_consent), 13f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(19) })
+        formBox.addView(problem.apply { minimumHeight = c.dp(120) }, lp(MATCH, WRAP))
+        formBox.addView(c.text(c.getString(R.string.sup_consent), 13f, 400, c.clr(R.color.on2)).apply { lineHeightSp(19) })
         // HOG G6 (07 R4): тот же текст, что уйдёт по «Отправить», до отправки
         formBox.addView(c.tonalButton(c.getString(R.string.sup_preview)).apply { setOnClickListener { preview() } }, lp(MATCH, WRAP))
         formBox.addView(status, lp(MATCH, WRAP))
@@ -149,7 +149,7 @@ class SupportScreen(host: MainActivity) : Screen(host) {
             if (name.text.isBlank() && cloud.googleName.isNotBlank()) name.setText(cloud.googleName)
             return
         }
-        googleBox.addView(c.text(c.getString(R.string.sup_google_why), 14f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(20) })
+        googleBox.addView(c.text(c.getString(R.string.sup_google_why), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
         if (!com.yegorkapomidorka.headswap.support.GoogleSignIn.supported) {
             googleBox.addView(c.text(c.getString(R.string.sup_google_old), 13f, 400, c.clr(R.color.warn)))
             return
@@ -370,10 +370,10 @@ class SupportScreen(host: MainActivity) : Screen(host) {
         box.addView(c.text(head, 15f, 600))
         box.addView(c.text("$statusText${if (owner) " · " + r.createdAt.take(16).replace('T', ' ') else ""}", 13f, 500,
             c.clr(if (r.status == "new") R.color.acc else R.color.on2)))
-        box.addView(c.text(r.text, 15f, 400).apply { lineHeight = c.dp(21) })
+        box.addView(c.text(r.text, 15f, 400).apply { lineHeightSp(21) })
         if (r.reply.isNotBlank()) {
             box.addView(c.text(c.getString(R.string.sup_reply_label) + " " + r.reply, 15f, 500, c.clr(R.color.onpric)).apply {
-                lineHeight = c.dp(21)
+                lineHeightSp(21)
                 background = c.shape(c.clr(R.color.pric), 12)
                 pad(c, 12, 10, 12, 10)
             }, lp(MATCH, WRAP))
@@ -450,7 +450,7 @@ class SupportScreen(host: MainActivity) : Screen(host) {
                 val code = input.text.toString().trim()
                 val wait = com.yegorkapomidorka.headswap.support.OwnerCodeGate.waitMs(c)
                 if (code.isNotEmpty() && wait > 0) {
-                    show(c.getString(R.string.sup_owner_wait, ((wait + 59_999) / 60_000).toInt()), R.color.warn)
+                    show(((wait + 59_999) / 60_000).toInt().let { n -> c.resources.getQuantityString(R.plurals.sup_owner_wait_pl, n, n) }, R.color.warn)
                 } else if (code.isNotEmpty()) bg {
                     var netErr = false
                     val ok = try {

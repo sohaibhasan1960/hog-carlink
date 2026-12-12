@@ -196,7 +196,7 @@ class DevScreen(host: MainActivity) : Screen(host) {
 
         body.addView(c.sectionTitle(c.getString(R.string.dev_section_status)))
         statusView = c.text("", 12f, 400, c.clr(R.color.on), monospace = true).apply {
-            lineHeight = c.dp(18)
+            lineHeightSp(18)
             background = c.shape(c.clr(R.color.surf), 16)
             pad(c, 14, 12, 14, 12)
             setTextIsSelectable(true)
@@ -209,7 +209,7 @@ class DevScreen(host: MainActivity) : Screen(host) {
         logHead.addView(logMeta)
         body.addView(logHead, lp(MATCH, WRAP))
 
-        logView = c.text("", 11f, 400, c.clr(R.color.on2), monospace = true).apply { lineHeight = c.dp(17) }
+        logView = c.text("", 11f, 400, c.clr(R.color.on2), monospace = true).apply { lineHeightSp(17) }
         logScroll = ScrollView(c).apply {
             background = c.shape(c.clr(R.color.surf), 16)
             pad(c, 14, 12, 14, 12)
@@ -232,7 +232,7 @@ class DevScreen(host: MainActivity) : Screen(host) {
         body.addView(bottom, lp(MATCH, WRAP))
         body.addView(
             c.text(c.getString(R.string.dev_log_archive_note), 13f, 400, c.clr(R.color.on2))
-                .apply { lineHeight = c.dp(18) },
+                .apply { lineHeightSp(18) },
             lp(MATCH, WRAP).margins(c, 8, 4, 8, 0),
         )
 
@@ -245,7 +245,7 @@ class DevScreen(host: MainActivity) : Screen(host) {
                     c.text(
                         c.getString(R.string.dev_notes_adb),
                         14f, 400, c.clr(R.color.on2),
-                    ).apply { lineHeight = c.dp(20) },
+                    ).apply { lineHeightSp(20) },
                 )
                 addView(c.tonalButton(c.getString(R.string.dev_open_dev_settings)).apply {
                     setOnClickListener {

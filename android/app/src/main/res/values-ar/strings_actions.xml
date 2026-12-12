@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- ui/Actions.kt -->
-    <string name="act_open_aa_failed">تعذّر فتح إعدادات Android Auto: %1$s</string>
     <string name="act_open">فتح</string>
     <string name="act_cancel">إلغاء</string>
 

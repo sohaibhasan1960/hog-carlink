@@ -33,7 +33,7 @@ fun Context.numberedList(items: List<String>): View {
                         },
                         lp(dp(26), dp(26)),
                     )
-                    addView(text(t, 17f, 400).apply { lineHeight = dp(24) }, lp(0, WRAP, 1f))
+                    addView(text(t, 17f, 400).apply { lineHeightSp(24) }, lp(0, WRAP, 1f))
                 },
                 lp(MATCH, WRAP),
             )
@@ -43,7 +43,7 @@ fun Context.numberedList(items: List<String>): View {
 
 /** Пояснение под списком: зачем нужен шаг. */
 fun Context.stepHint(body: String): TextView = text(body, 14f, 400, clr(R.color.onpric)).apply {
-    lineHeight = dp(20)
+    lineHeightSp(20)
     background = shape(clr(R.color.pric), 16)
     pad(this@stepHint, 14, 12, 14, 12)
 }

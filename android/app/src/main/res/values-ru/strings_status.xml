@@ -9,4 +9,13 @@
     <string name="st_desktop_failed">Рабочий стол не запустился (подробности в журнале).</string>
     <string name="st_desktop_active">Режим рабочего стола включён</string>
     <string name="st_with_code">%1$s (код: %2$s)</string>
+    <!-- G10: car status codes (08 R2) -->
+    <string name="st_acc_no_permission">Нет разрешения на USB-подключение к машине</string>
+    <string name="st_acc_open_failed">Не удалось открыть USB-подключение к машине</string>
+    <string name="st_wait_hu">Жду экран машины</string>
+    <string name="st_connecting">Подключено, жду ответа экрана машины</string>
+    <string name="st_closed">Связь с машиной закрыта</string>
+    <string name="st_video">Подключено: картинка на экране машины</string>
+    <string name="st_session_error">Ошибка связи (подробности в журнале)</string>
+    <string name="st_hu_silent">Экран машины не отвечает</string>
 </resources>

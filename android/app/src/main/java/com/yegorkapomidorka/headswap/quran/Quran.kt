@@ -169,7 +169,7 @@ object Quran {
         IMAD_HAFEZ("عماد زهير حافظ", "Emad Hafez", "https://cdn.mp3quran.net/audio/imad-hafez/r1/"),
         OOSI("عبدالرحمن العوسي", "Abdulrahman Al-Oosi", "https://cdn.mp3quran.net/audio/abdulrahman-oosi/r1/");
 
-        fun url(surah: Int): String = server + "%03d.mp3".format(surah)
+        fun url(surah: Int): String = server + String.format(java.util.Locale.US, "%03d.mp3", surah)   // 08 R7: цифры 0-9 в адресе при любой локали
     }
 
     /** Аяты суры из текста Tanzil (строки «сура|аят|текст»). */

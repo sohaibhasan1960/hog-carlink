@@ -393,7 +393,8 @@ object LogDiag {
 
     // ------------------------------------------------------------ правила по фактам
 
-    private val VER_RE = Regex("""(\d+)\.(\d+)(?:\.(\d+))?""")
+    // HOG 09 R13: «4.1.1-hog.57» -> (4, 1, 1, 57); без -hog.N четвёртое число 0 (upstream «2.4.4» -> (2, 4, 4, 0))
+    private val VER_RE = Regex("""(\d+)\.(\d+)(?:\.(\d+))?(?:-hog\.(\d+))?""")
 
     fun vtuple(v: String?): List<Int>? {
         val m = VER_RE.find(v ?: return null) ?: return null
@@ -402,7 +403,7 @@ object LogDiag {
     }
 
     private fun cmpVer(a: List<Int>, b: List<Int>): Int {
-        for (i in 0 until 3) if (a[i] != b[i]) return a[i].compareTo(b[i])
+        for (i in 0 until 4) if (a[i] != b[i]) return a[i].compareTo(b[i])
         return 0
     }
 

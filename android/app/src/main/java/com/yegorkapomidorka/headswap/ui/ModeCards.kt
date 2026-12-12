@@ -32,7 +32,7 @@ fun Context.modeCard(iconRes: Int, title: String, body: String, chips: List<Stri
         addView(
             vbox(6).apply {
                 addView(text(title, 18f, 600, clr(if (selected) R.color.onpric else R.color.on)))
-                addView(text(body, 14f, 400, clr(if (selected) R.color.onpric else R.color.on2)).apply { lineHeight = dp(20) })
+                addView(text(body, 14f, 400, clr(if (selected) R.color.onpric else R.color.on2)).apply { lineHeightSp(20) })
                 if (chips.isNotEmpty()) {
                     addView(
                         hbox(8).apply {
@@ -74,8 +74,8 @@ fun Context.modeWarning(title: String, body: String, risk: String): View {
         addView(
             vbox(4).apply {
                 addView(text(title, 16f, 700, clr(R.color.onwarnc)))
-                addView(text(body, 14f, 400, clr(R.color.onwarnc)).apply { lineHeight = dp(20) })
-                addView(text(risk, 14f, 600, clr(R.color.onwarnc)).apply { lineHeight = dp(20) })
+                addView(text(body, 14f, 400, clr(R.color.onwarnc)).apply { lineHeightSp(20) })
+                addView(text(risk, 14f, 600, clr(R.color.onwarnc)).apply { lineHeightSp(20) })
             },
             lp(0, WRAP, 1f),
         )

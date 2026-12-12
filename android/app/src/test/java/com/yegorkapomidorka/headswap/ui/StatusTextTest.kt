@@ -66,4 +66,18 @@ class StatusTextTest {
         assertEquals(R.string.st_cam_not_opened, QrScan.reasonRes("no camera"))
         assertEquals(R.string.st_cam_failed, QrScan.reasonRes("CameraAccessException: x"))
     }
+
+    // G10 (08 R2): каждый код из BridgeService/CarLifeSession даёт ресурс; строка журнала не меняется
+    @Test
+    fun bridgeAndSessionCodesHaveResources() {
+        for (code in listOf(StatusText.ACC_NO_PERMISSION, StatusText.ACC_OPEN_FAILED, StatusText.WAIT_HU, StatusText.BRIDGE_FAILED,
+            StatusText.CONNECTING, StatusText.CLOSED, StatusText.VIDEO, StatusText.SESSION_ERROR, StatusText.HU_SILENT)) {
+            org.junit.Assert.assertNotNull(code, StatusText.statusRes(code))
+        }
+        CarLifeState.setStatus("видео: мост", StatusText.VIDEO)
+        assertEquals("видео: мост", CarLifeState.status)
+        assertEquals(R.string.st_video, StatusText.statusRes(CarLifeState.statusCode()))
+        val ui = StatusText.desktopText(null, null, CarLifeState.status, CarLifeState.statusCode(), "ar")
+        assertEquals(1, ui.size)
+    }
 }

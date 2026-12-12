@@ -44,11 +44,8 @@
     <string name="pr_sec_iqama">Икама</string>
     <string name="pr_iqama_on">Напоминание об икаме</string>
     <string name="pr_iqama_on_sub">Читается вслух в машине после азана</string>
-    <string name="pr_minutes_after">через %1$d мин после азана</string>
     <string name="pr_sec_adhkar">Азкары</string>
-    <string name="pr_minutes_after_fajr">через %1$d мин после Фаджра</string>
     <string name="pr_morning_time">Время утренних азкаров</string>
-    <string name="pr_minutes_after_asr">через %1$d мин после Асра</string>
     <string name="pr_evening_time">Время вечерних азкаров</string>
     <string name="pr_autoplay">Начинать самим в машине</string>
     <string name="pr_autoplay_sub">Вне машины - уведомление «Слушать», только если включено «Звук и вне машины»</string>
@@ -63,7 +60,6 @@
     <string name="pr_adjust_value">%1$s мин</string>
     <string name="pr_adjust_note">Прибавьте или отнимите минуты, чтобы совпасть с мечетью рядом.</string>
     <string name="pr_off">Выкл.</string>
-    <string name="pr_every_min">Каждые %1$d мин</string>
     <string name="pr_madhab_auto">Автоматически: %1$s</string>
     <string name="pr_madhab_shafi">Обычный (шафиитский, маликитский, ханбалитский)</string>
     <string name="pr_madhab_hanafi">Ханафитский</string>
@@ -114,9 +110,7 @@
     <string name="pr_m_france">UOIF (Франция)</string>
     <string name="pr_m_russia">ДУМ РФ</string>
     <string name="pr_pre_adhan">Напоминание перед азаном</string>
-    <string name="pr_min_before">За %1$d мин</string>
     <string name="pr_pre_adhan_of">Скоро азан: %1$s</string>
-    <string name="pr_pre_adhan_in">Азан через %1$d мин</string>
     <string name="pr_src_official">Источник: таблица Министерства вакфов Иордании</string>
     <string name="pr_src_calc">Время рассчитано на телефоне</string>
     <string name="pr_src_calc_jo">Рассчитано на телефоне, пока не загружена таблица Министерства вакфов</string>
@@ -145,4 +139,6 @@
     <string name="pr_mosque_query">мечеть</string>
     <string name="pr_mosque_failed">Не удалось открыть карты отсюда. Скажите «Окей, Google, мечеть рядом»</string>
     <string name="pr_adjust_calc_only">Ручные поправки действуют только для рассчитанного времени</string>
+    <!-- G10 (08 R10): TalkBack state of the next prayer row -->
+    <string name="pr_next_state">следующий намаз</string>
 </resources>

@@ -61,6 +61,8 @@ class ArabicTextTest {
             Locale.setDefault(Locale.forLanguageTag("ar-EG"))
             assertEquals("12.5", num("%.1f", 12.46))
             assertEquals("007.mp3", num("%03d.mp3", 7))
+            // G10 (08 R7): адрес суры не зависит от локали
+            assertEquals(true, com.yegorkapomidorka.headswap.quran.Quran.Reciter.values().first().url(7).endsWith("/007.mp3"))
         } finally {
             Locale.setDefault(old)
         }

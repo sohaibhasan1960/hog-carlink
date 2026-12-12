@@ -86,7 +86,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
                 top.size == 1 -> c.getString(R.string.diag_lead_one)
                 else -> c.resources.getQuantityString(R.plurals.diag_lead_many, top.size, top.size)
             }
-            content.addView(c.text(lead, 15f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(21); pad(c, 4, 0, 4, 0) }, lp(MATCH, WRAP))
+            content.addView(c.text(lead, 15f, 400, c.clr(R.color.on2)).apply { lineHeightSp(21); pad(c, 4, 0, 4, 0) }, lp(MATCH, WRAP))
             for ((i, cause) in top.withIndex()) content.addView(causeCard(cause, i), lp(MATCH, WRAP))
         }
         note("old_version")?.let { content.addView(oldVersionNote(), lp(MATCH, WRAP)) }
@@ -118,7 +118,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
                 lp(MATCH, WRAP),
             )
             addView(c.text(cause.title, 19f, 600).apply {
-                lineHeight = c.dp(25)
+                lineHeightSp(25)
                 layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).margins(c, 0, 10, 0, 0)
             })
             if (expanded) {
@@ -143,7 +143,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
         val c = ctx
         cause.what?.let { what ->
             box.addView(c.text(what, 16f, 400, c.clr(R.color.on2)).apply {
-                lineHeight = c.dp(22)
+                lineHeightSp(22)
                 layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).margins(c, 0, 8, 0, 0)
             })
         }
@@ -154,7 +154,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
             })
             val steps = c.vbox(14)
             if (cause.steps.isEmpty()) {
-                steps.addView(c.text(cause.advice, 16f, 400).apply { lineHeight = c.dp(22) }, lp(MATCH, WRAP))
+                steps.addView(c.text(cause.advice, 16f, 400).apply { lineHeightSp(22) }, lp(MATCH, WRAP))
             } else {
                 for ((i, s) in cause.steps.withIndex()) steps.addView(stepRow(i + 1, s), lp(MATCH, WRAP))
             }
@@ -177,7 +177,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
             addView(
                 c.vbox(10).apply {
                     addView(c.text(step.text, 16f, 400).apply {
-                        lineHeight = c.dp(22)
+                        lineHeightSp(22)
                         pad(c, 0, 3, 0, 0)
                     }, lp(MATCH, WRAP))
                     val label = DiagActions.label(step.action)
@@ -270,7 +270,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
             addView(
                 c.vbox(4).apply {
                     addView(c.text(c.getString(R.string.diag_done_title), 19f, 600, c.clr(R.color.ok)))
-                    addView(c.text(c.getString(R.string.diag_done_sub, cause.title), 15f, 400, c.clr(R.color.on2)).apply { lineHeight = c.dp(21) })
+                    addView(c.text(c.getString(R.string.diag_done_sub, cause.title), 15f, 400, c.clr(R.color.on2)).apply { lineHeightSp(21) })
                 },
                 lp(0, WRAP, 1f),
             )
@@ -283,11 +283,11 @@ class DiagScreen(host: MainActivity) : Screen(host) {
         val works = note("works")
         return c.card().apply {
             pad(c, 18, 16, 18, 16)
-            addView(c.text(c.getString(if (works != null) R.string.diag_works_title else R.string.diag_none_title), 19f, 600).apply { lineHeight = c.dp(25) })
+            addView(c.text(c.getString(if (works != null) R.string.diag_works_title else R.string.diag_none_title), 19f, 600).apply { lineHeightSp(25) })
             if (works != null) {
                 if (works.what == null && works.steps.isEmpty()) {
                     addView(c.text(works.advice, 16f, 400, c.clr(R.color.on2)).apply {
-                        lineHeight = c.dp(22)
+                        lineHeightSp(22)
                         layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).margins(c, 0, 8, 0, 0)
                     })
                 } else {
@@ -295,7 +295,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
                 }
             } else {
                 addView(c.text(c.getString(R.string.diag_none_text), 16f, 400, c.clr(R.color.on2)).apply {
-                    lineHeight = c.dp(22)
+                    lineHeightSp(22)
                     layoutParams = LinearLayout.LayoutParams(MATCH, WRAP).margins(c, 0, 8, 0, 0)
                 })
             }
@@ -308,7 +308,7 @@ class DiagScreen(host: MainActivity) : Screen(host) {
         return c.hbox(12).apply {
             background = c.shape(c.clr(R.color.pric), 20)
             pad(c, 16, 12, 12, 12)
-            addView(c.text(c.getString(R.string.diag_old_version), 14f, 500, c.clr(R.color.onpric)).apply { lineHeight = c.dp(20) }, lp(0, WRAP, 1f))
+            addView(c.text(c.getString(R.string.diag_old_version), 14f, 500, c.clr(R.color.onpric)).apply { lineHeightSp(20) }, lp(0, WRAP, 1f))
             addView(
                 c.primaryButton(c.getString(R.string.diag_old_update), heightDp = 40, sp = 14f).apply {
                     setOnClickListener { DiagActions.run(host, "update") }

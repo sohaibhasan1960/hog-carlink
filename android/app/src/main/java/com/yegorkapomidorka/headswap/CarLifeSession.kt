@@ -261,7 +261,7 @@ class CarLifeSession(
             WLog.ev(WLog.VIDEO, "policy", "profile" to bitratePolicy.profile.name, "startKbps" to bitratePolicy.startBps / 1000,
                 "ceilingKbps" to bitratePolicy.ceilingBps / 1000, "mode" to mode.label, "transcode" to bridge.transcodeEnabled)
         }
-        CarLifeState.status = "соединено, жду HU_PROTOCOL_VERSION"
+        CarLifeState.setStatus("соединено, жду HU_PROTOCOL_VERSION", com.yegorkapomidorka.headswap.ui.StatusText.CONNECTING)
         transport.start(::dispatch, ::logTx, ::close)
         sched.scheduleWithFixedDelay({ tick() }, 1, 1, TimeUnit.SECONDS)
         sched.scheduleWithFixedDelay({ pauseHeartbeat() }, PAUSE_HEARTBEAT_MS, PAUSE_HEARTBEAT_MS, TimeUnit.MILLISECONDS)
@@ -360,7 +360,7 @@ class CarLifeSession(
         closeThermalEpisodes()
         logSummary(reason)
         calls.stop()
-        CarLifeState.status = "закрыто: $reason"
+        CarLifeState.setStatus("закрыто: $reason", com.yegorkapomidorka.headswap.ui.StatusText.CLOSED)
         try {
             sched.shutdownNow()
             metaExec.shutdownNow()
@@ -890,7 +890,7 @@ class CarLifeSession(
             csdPending = true
             lastVideoTx = SystemClock.elapsedRealtime()
         }
-        CarLifeState.status = "видео: мост"
+        CarLifeState.setStatus("видео: мост", com.yegorkapomidorka.headswap.ui.StatusText.VIDEO)
         bridge.onCarlifeStart()
         if (bannerText != null) startOrUpdatePlaceholder()
     }
@@ -1521,7 +1521,7 @@ class CarLifeSession(
 
     override fun onError(msg: String, t: Throwable?) {
         AppLog.e(msg, t)
-        CarLifeState.status = "ОШИБКА: $msg: ${t?.message}"
+        CarLifeState.setStatus("ОШИБКА: $msg: ${t?.message}", com.yegorkapomidorka.headswap.ui.StatusText.SESSION_ERROR)
     }
 
     // ---------------- таймер ----------------
@@ -1609,7 +1609,7 @@ class CarLifeSession(
         com.yegorkapomidorka.headswap.aa.VideoFaultControl.poll(now)   // 02 R9: только debug/smoke, в release пусто
         if (transport.rxBytes == 0L && now - t0 > SILENCE_MS && (now - t0) % 10_000 < 1000) {
             AppLog.i("ГУ не прислало ни одного байта за ${(now - t0) / 1000} с (ждём HU_PROTOCOL_VERSION)")
-            CarLifeState.status = "ГУ молчит, байт от него нет"
+            CarLifeState.setStatus("ГУ молчит, байт от него нет", com.yegorkapomidorka.headswap.ui.StatusText.HU_SILENT)
         }
         if (now - lastStatsAt >= 5000 && (vFrames > 0 || vBeats > 0)) {
             AppLog.i("видео: отправлено кадров=$vFrames (ключевых=$vKeys) байт=$vBytes heartbeat=$vBeats сброшено=$vDropped очередь=${transport.queueSize(Ch.VIDEO)} (+${vFrames - lastStatsFrames} за ${(now - lastStatsAt) / 1000}с)")

@@ -124,7 +124,7 @@ object QuranPages {
             val s = c / 1000
             val a = c % 1000
             if (a == 1 && s != 1 && s != 9) out += BASMALA
-            out += "%03d%03d.mp3".format(s, a)
+            out += String.format(java.util.Locale.US, "%03d%03d.mp3", s, a)
         }
         return out
     }
@@ -180,7 +180,7 @@ object QuranPages {
             val s = c / 1000
             val a = c % 1000
             if (a == 1 && s != 1 && s != 9) out += Item(page, rep, BASMALA, 0)
-            val item = Item(page, rep, "%03d%03d.mp3".format(s, a), c)
+            val item = Item(page, rep, String.format(java.util.Locale.US, "%03d%03d.mp3", s, a), c)
             repeat(ayahRepeat.coerceAtLeast(1)) { out += item }
         }
         return out

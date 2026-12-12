@@ -56,7 +56,7 @@ object Upgrade30Notice {
             c.text(c.getString(R.string.u30_lead), 15f, 500, c.clr(R.color.onpric)).apply {
                 background = c.shape(c.clr(R.color.pric), 16)
                 pad(c, 14, 12, 14, 12)
-                lineHeight = c.dp(20)
+                lineHeightSp(20)
             },
             lp(MATCH, WRAP),
         )
@@ -113,7 +113,7 @@ object Upgrade30Notice {
         addView(
             c.text(c.getString(R.string.u30_title), 20f, 600).apply {
                 letterSpacing = -0.015f
-                lineHeight = c.dp(26)
+                lineHeightSp(26)
             },
             lp(0, WRAP, 1f),
         )
@@ -140,14 +140,14 @@ object Upgrade30Notice {
             },
             lp(c.dp(20), c.dp(20)),
         )
-        addView(c.text(text, 14f).apply { lineHeight = c.dp(19) }, lp(0, WRAP, 1f))
+        addView(c.text(text, 14f).apply { lineHeightSp(19) }, lp(0, WRAP, 1f))
     }
 
     /** «Если что-то не так»: текст, путь в настройках и картинка переключателя режима. */
     private fun warnSection(c: Context): View {
         val box = c.vbox(6)
         box.addView(heading(c, R.string.u30_warn, R.color.warn), lp(MATCH, WRAP))
-        box.addView(c.text(c.getText(R.string.u30_warn_text), 14f).apply { lineHeight = c.dp(19) }, lp(MATCH, WRAP))
+        box.addView(c.text(c.getText(R.string.u30_warn_text), 14f).apply { lineHeightSp(19) }, lp(MATCH, WRAP))
         box.addView(
             c.text(c.getString(R.string.u30_where), 12f, 400, c.clr(R.color.on2)),
             lp(MATCH, WRAP).margins(c, 0, 4, 0, 0),

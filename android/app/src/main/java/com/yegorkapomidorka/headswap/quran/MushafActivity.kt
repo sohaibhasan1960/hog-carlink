@@ -61,6 +61,11 @@ class MushafActivity : Activity() {
         }
     }
 
+    // G10 (08 R15): на Android 10-12 выбранный язык приложения (по умолчанию арабский) знает только обёрнутый контекст
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.yegorkapomidorka.headswap.AppLocale.wrap(base))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

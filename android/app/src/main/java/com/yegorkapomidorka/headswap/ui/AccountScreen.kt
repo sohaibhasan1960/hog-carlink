@@ -27,7 +27,7 @@ class AccountScreen(host: MainActivity) : Screen(host) {
     private val result = ctx.text("", 15f, 500, ctx.clr(R.color.on2)).apply {
         visibility = View.GONE
         gravity = Gravity.CENTER
-        lineHeight = ctx.dp(21)
+        lineHeightSp(21)
     }
     private var busy = false
     private var signInFailed = false
@@ -94,7 +94,7 @@ class AccountScreen(host: MainActivity) : Screen(host) {
 
     private fun centered(s: String, sp: Float) = ctx.text(s, sp, 400, ctx.clr(R.color.on2)).apply {
         gravity = Gravity.CENTER
-        lineHeight = ctx.dp(sp * 1.5f)
+        lineHeightSp(sp * 1.5f)
     }
 
     private fun say(text: String, color: Int) {

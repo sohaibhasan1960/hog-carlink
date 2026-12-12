@@ -45,4 +45,7 @@
     <!-- HOG (review 09 R12): notification at the end of a car session, nothing is downloaded -->
     <string name="upd_notif_title">Доступен HOG CarLink %1$s</string>
     <string name="upd_notif_text">Откройте приложение, чтобы обновить. Без вашего подтверждения ничего не скачивается.</string>
+    <!-- HOG (review 09 R6c): signing certificate fingerprint in About -->
+    <string name="about_cert_title">Сертификат подписи (SHA-256)</string>
+    <string name="about_cert_note">SHA-256 сертификата, которым подписана эта копия приложения.</string>
 </resources>

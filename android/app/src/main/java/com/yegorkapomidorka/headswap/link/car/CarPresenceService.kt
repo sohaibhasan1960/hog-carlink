@@ -18,6 +18,11 @@ import com.yegorkapomidorka.headswap.link.diag.WLog
 // onDeviceAppeared(String) - 31-32; ниже 31 сервис не привязывается вовсе
 @android.annotation.SuppressLint("NewApi")
 class CarPresenceService : CompanionDeviceService() {
+    // G10 (08 R15): на Android 10-12 выбранный язык приложения (по умолчанию арабский) знает только обёрнутый контекст
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.yegorkapomidorka.headswap.AppLocale.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         AppLog.init(this)      // процесс могла поднять система ради этого сервиса

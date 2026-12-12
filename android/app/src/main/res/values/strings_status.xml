@@ -9,4 +9,13 @@
     <string name="st_desktop_failed">The desktop did not start (details are in the log).</string>
     <string name="st_desktop_active">Desktop mode is on</string>
     <string name="st_with_code">%1$s (code: %2$s)</string>
+    <!-- G10: car status codes (08 R2) -->
+    <string name="st_acc_no_permission">No permission for the car\'s USB connection</string>
+    <string name="st_acc_open_failed">Couldn\'t open the USB connection to the car</string>
+    <string name="st_wait_hu">Waiting for the car screen</string>
+    <string name="st_connecting">Connected, waiting for the car screen to answer</string>
+    <string name="st_closed">The connection to the car closed</string>
+    <string name="st_video">Connected: the picture is on the car screen</string>
+    <string name="st_session_error">Connection error (details are in the log)</string>
+    <string name="st_hu_silent">The car screen is not answering</string>
 </resources>

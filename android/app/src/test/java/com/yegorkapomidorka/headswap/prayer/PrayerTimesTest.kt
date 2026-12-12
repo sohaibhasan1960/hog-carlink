@@ -51,6 +51,37 @@ class PrayerTimesTest {
         assertArrayEquals(intArrayOf(0, 0, 0, 0, 2, 0), PrayerTimes.combine(IntArray(6), intArrayOf(0, 0, 0, 0, 2, 0)))
     }
 
+    // ревью G3: явно выбранный 0 отменяет встроенную поправку Аммана; не тронутый - оставляет её
+    @Test fun explicitZeroCancelsAmmanBuiltIn() {
+        val builtIn = intArrayOf(0, -7, 0, 0, 2, 0)
+        val none = BooleanArray(6)
+        assertArrayEquals(builtIn, PrayerTimes.combine(builtIn, IntArray(6), none))
+        val maghribZero = BooleanArray(6).also { it[4] = true }
+        assertArrayEquals(intArrayOf(0, -7, 0, 0, 0, 0), PrayerTimes.combine(builtIn, IntArray(6), maghribZero))
+        val maghribThree = BooleanArray(6).also { it[4] = true }
+        assertArrayEquals(intArrayOf(0, -7, 0, 0, 3, 0), PrayerTimes.combine(builtIn, intArrayOf(0, 0, 0, 0, 3, 0), maghribThree))
+        // через resolve: Магриб явный 0 = чистый метод 23 (закат + 5)
+        val plain = PrayerCalc.day(date, amman.first, amman.second, CalcMethod.JORDAN, Madhab.SHAFI)!!
+        val r = PrayerTimes.resolve(date, amman.first, amman.second, "JO", CalcMethod.JORDAN, Madhab.SHAFI,
+            IntArray(6), maghribZero) { _, _ -> null }!!
+        val d = IntArray(6) { ((r.times.millis[it] - plain.millis[it]) / 60_000).toInt() }
+        assertArrayEquals(intArrayOf(0, -7, 0, 0, 0, 0), d)
+    }
+
+    // ноль из прежних версий (ключ есть, метки нет) встроенную поправку не отменяет; новый явный ноль - отменяет
+    @Test fun legacyZeroKeepsBuiltIn() {
+        assertEquals(false, PrayerTimes.adjustChosen(false, 0))
+        assertEquals(true, PrayerTimes.adjustChosen(true, 0))
+        assertEquals(true, PrayerTimes.adjustChosen(false, 2))
+    }
+
+    // Y2: «موافق» на показанном 0 - не выбор; 2 -> 0 - выбор
+    @Test fun okWithoutChangeIsNotAChoice() {
+        assertEquals(false, PrayerTimes.isAdjustChange(0, 0))
+        assertEquals(true, PrayerTimes.isAdjustChange(2, 0))
+        assertEquals(true, PrayerTimes.isAdjustChange(0, -3))
+    }
+
     @Test fun otherCitiesNoOffset() {
         assertArrayEquals(IntArray(6), PrayerTimes.fallbackAdjust(aqaba.first, aqaba.second, CalcMethod.JORDAN))
         // Зарка - регион 1 таблицы, но не Амман для поправок
@@ -86,7 +117,7 @@ class PrayerTimesTest {
             PrayerTimes.resolve(date, amman.first, amman.second, "JO", CalcMethod.JORDAN, Madhab.SHAFI, IntArray(6)) { _, _ -> null }!!.source)
         // ханафитский Аср выбран вручную - таблица (шафиитская) не подходит
         assertEquals(PrayerTimes.Source.CALCULATED,
-            PrayerTimes.resolve(date, amman.first, amman.second, "JO", CalcMethod.JORDAN, Madhab.HANAFI, IntArray(6), any)!!.source)
+            PrayerTimes.resolve(date, amman.first, amman.second, "JO", CalcMethod.JORDAN, Madhab.HANAFI, IntArray(6), official = any)!!.source)
         // Палестина: метод тот же, таблица Иордании - нет
         assertNull(PrayerTimes.officialRegion("PS", 31.78, 35.23, CalcMethod.JORDAN, Madhab.SHAFI))
         // Эр-Рияд

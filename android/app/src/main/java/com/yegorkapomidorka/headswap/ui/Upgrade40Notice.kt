@@ -56,7 +56,7 @@ object Upgrade40Notice {
             c.text(c.getString(R.string.u40_lead), 15f, 500, c.clr(R.color.onpric)).apply {
                 background = c.shape(c.clr(R.color.pric), 16)
                 pad(c, 14, 12, 14, 12)
-                lineHeight = c.dp(20)
+                lineHeightSp(20)
             },
             lp(MATCH, WRAP),
         )
@@ -115,7 +115,7 @@ object Upgrade40Notice {
         addView(
             c.text(c.getString(R.string.u40_title), 20f, 600).apply {
                 letterSpacing = -0.015f
-                lineHeight = c.dp(26)
+                lineHeightSp(26)
             },
             lp(0, WRAP, 1f),
         )
@@ -142,7 +142,7 @@ object Upgrade40Notice {
             },
             lp(c.dp(20), c.dp(20)),
         )
-        addView(c.text(text, 14f).apply { lineHeight = c.dp(19) }, lp(0, WRAP, 1f))
+        addView(c.text(text, 14f).apply { lineHeightSp(19) }, lp(0, WRAP, 1f))
     }
 
     /** Путь в настройках и картинка переключателя режима. */

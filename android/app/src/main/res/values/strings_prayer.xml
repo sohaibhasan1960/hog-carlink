@@ -44,11 +44,8 @@
     <string name="pr_sec_iqama">Iqama</string>
     <string name="pr_iqama_on">Iqama reminder</string>
     <string name="pr_iqama_on_sub">Read aloud in the car after the adhan</string>
-    <string name="pr_minutes_after">%1$d min after the adhan</string>
     <string name="pr_sec_adhkar">Adhkar</string>
-    <string name="pr_minutes_after_fajr">%1$d min after Fajr</string>
     <string name="pr_morning_time">Morning adhkar time</string>
-    <string name="pr_minutes_after_asr">%1$d min after Asr</string>
     <string name="pr_evening_time">Evening adhkar time</string>
     <string name="pr_autoplay">Start by themselves in the car</string>
     <string name="pr_autoplay_sub">Outside the car: a notification with Listen, only when “Play sound outside the car too” is on</string>
@@ -63,7 +60,6 @@
     <string name="pr_adjust_value">%1$s min</string>
     <string name="pr_adjust_note">Add or subtract minutes to match your local mosque.</string>
     <string name="pr_off">Off</string>
-    <string name="pr_every_min">Every %1$d min</string>
     <string name="pr_madhab_auto">Automatic: %1$s</string>
     <string name="pr_madhab_shafi">Standard (Shafi, Maliki, Hanbali)</string>
     <string name="pr_madhab_hanafi">Hanafi</string>
@@ -114,9 +110,7 @@
     <string name="pr_m_france">UOIF (France)</string>
     <string name="pr_m_russia">Russia (DUM)</string>
     <string name="pr_pre_adhan">Reminder before the adhan</string>
-    <string name="pr_min_before">%1$d min before</string>
     <string name="pr_pre_adhan_of">%1$s adhan soon</string>
-    <string name="pr_pre_adhan_in">The adhan is in %1$d min</string>
     <string name="pr_src_official">Source: Ministry of Awqaf and Islamic Affairs timetable</string>
     <string name="pr_src_calc">Times calculated on the phone</string>
     <string name="pr_src_calc_jo">Calculated on the phone until the Awqaf timetable is downloaded</string>
@@ -143,4 +137,6 @@
     <string name="pr_mosque_query">mosque</string>
     <string name="pr_mosque_failed">Could not open maps from here. Say “Hey Google, mosque nearby”</string>
     <string name="pr_adjust_calc_only">Manual adjustments apply to calculated times only</string>
+    <!-- G10 (08 R10): TalkBack state of the next prayer row -->
+    <string name="pr_next_state">next prayer</string>
 </resources>
