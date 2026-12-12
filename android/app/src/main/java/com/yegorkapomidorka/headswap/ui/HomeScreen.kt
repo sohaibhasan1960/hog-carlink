@@ -80,7 +80,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 setOnClickListener { host.showSettings() }
             })
         }
-        root.addView(header, c.lpDp(MATCH, 64))
+        // HOG (08 R4 в): высота - минимум, при крупном шрифте шапка растёт, а не режет текст
+        root.addView(header.apply { minimumHeight = c.dp(64) }, lp(MATCH, WRAP))
 
         val body = c.vbox(12).apply { pad(c, 16, 8, 16, 8) }
         body.addView(updBox, lp(MATCH, WRAP))
@@ -339,13 +340,13 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             }, lp(c.dp(44), c.dp(44)))
             addView(c.text(title, 20f, 600, c.clr(textRes)).apply {
                 letterSpacing = -0.015f
-                lineHeight = c.dp(26)
+                lineHeightSp(26)
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             }, lp(0, WRAP, 1f))
         }, lp(MATCH, WRAP))
         heroBox.addView(c.vbox(6).apply {
-            addView(c.text(sub, 16f, 400).apply { lineHeight = c.dp(22) })
+            addView(c.text(sub, 16f, 400).apply { lineHeightSp(22) })
             note?.let { addView(c.text(it, 14f, 400, c.clr(R.color.on2))) }
         }, lp(MATCH, WRAP))
     }
@@ -366,8 +367,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(c.text(c.getString(R.string.home_connected_to, car), 15f, 600, c.clr(R.color.onhero2))
                 .apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, lp(0, WRAP, 1f))
         }, lp(MATCH, WRAP))
-        heroBox.addView(c.text(title, 26f, 700, c.clr(R.color.onhero)).apply { lineHeight = c.dp(34) }, lp(MATCH, WRAP))
-        heroBox.addView(c.text(sub, 15f, 400, c.clr(R.color.onhero2)).apply { lineHeight = c.dp(23) }, lp(MATCH, WRAP))
+        heroBox.addView(c.text(title, 26f, 700, c.clr(R.color.onhero)).apply { lineHeightSp(34) }, lp(MATCH, WRAP))
+        heroBox.addView(c.text(sub, 15f, 400, c.clr(R.color.onhero2)).apply { lineHeightSp(23) }, lp(MATCH, WRAP))
         note?.let { heroBox.addView(c.text(it, 14f, 400, c.clr(R.color.onhero2)), lp(MATCH, WRAP)) }
         val g = CarLifeState.videoMode
         val picture = if (g != null) "${g.outW}×${g.outH}" else "—"
@@ -408,7 +409,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             minimumHeight = c.dp(120)
             isClickable = true
             isFocusable = true
-            contentDescription = title
+            // HOG (08 R5 е): без contentDescription TalkBack читает заголовок и подпись (подпись намаза меняется), роль - кнопка
+            a11yRole(android.widget.Button::class.java.name)
             setOnClickListener { onClick() }
             addView(FrameLayout(c).apply {
                 background = c.shape(c.clr(R.color.okc), 12)
@@ -449,14 +451,14 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         val now = System.currentTimeMillis()
         val next = com.yegorkapomidorka.headswap.prayer.PrayerPlan.FARD.map { it to today[it] }.firstOrNull { it.second > now }
             ?: (com.yegorkapomidorka.headswap.prayer.Prayer.FAJR to tomorrow[com.yegorkapomidorka.headswap.prayer.Prayer.FAJR])
-        val t = java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(java.time.Instant.ofEpochMilli(next.second).atZone(zone))
+        val t = java.time.format.DateTimeFormatter.ofPattern("HH:mm", java.util.Locale.US).format(java.time.Instant.ofEpochMilli(next.second).atZone(zone))
         prayerSub.text = c.getString(R.string.home_tile_prayer_next, com.yegorkapomidorka.headswap.prayer.PrayerPlayer.prayerName(c, next.first), t)
     }
 
     private fun renderStages(stages: List<Pair<UiText, Pair<StageState, UiText>>>) {
         val c = ctx
         stagesBox.removeAllViews()
-        for ((label, sm) in stages) stagesBox.addView(stageRow(label.get(c), sm.first, sm.second.get(c)), c.lpDp(MATCH, 52))
+        for ((label, sm) in stages) stagesBox.addView(stageRow(label.get(c), sm.first, sm.second.get(c)), lp(MATCH, WRAP))
     }
 
     private fun shareApp() = shareHogApp(ctx)
@@ -481,7 +483,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                         },
                         lp(c.dp(24), c.dp(24)),
                     )
-                    addView(c.text(boldText(res), 15f, 400).apply { lineHeight = c.dp(20) }, lp(0, WRAP, 1f))
+                    addView(c.text(boldText(res), 15f, 400).apply { lineHeightSp(20) }, lp(0, WRAP, 1f))
                 },
                 lp(MATCH, WRAP),
             )
@@ -524,7 +526,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
 
     private fun stageRow(label: String, state: StageState, meta: String): View {
         val c = ctx
-        val row = c.hbox(14).apply { pad(c, 20, 0, 20, 0) }
+        // HOG (08 R4 в): 52dp - минимум (было фиксированной высотой строки в renderStages)
+        val row = c.hbox(14).apply { pad(c, 20, 0, 20, 0); minimumHeight = c.dp(52) }
         row.addView(stageIcon(state), lp(c.dp(28), c.dp(28)))
         row.addView(c.text(label, 16f, 500, c.clr(if (state == StageState.PEND) R.color.on2 else R.color.on)), lp(0, WRAP, 1f))
         val metaColor = when (state) {

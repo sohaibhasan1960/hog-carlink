@@ -144,7 +144,8 @@ class QrScan(
             if (!done) {
                 done = true
                 dismiss()
-                onError(why)
+                // HOG (08 R2 в): причина на языке интерфейса; технический текст выше, в журнале
+                onError(ctx.getString(reasonRes(why)))
             }
         }
     }
@@ -322,6 +323,13 @@ class QrScan(
 
         /** Меньше - QR с экрана машины через полсалона не читается; больше - декодирование тормозит. */
         private const val MIN_PIXELS = 640 * 480
+
+        /** Причина для пользователя по техническому [why] из fail(): разрешение, камера не открылась, прочий сбой. */
+        fun reasonRes(why: String): Int = when {
+            why.startsWith("no permission") -> R.string.st_cam_no_permission
+            why.startsWith("open error") || why.startsWith("no camera") || why.startsWith("no CameraManager") -> R.string.st_cam_not_opened
+            else -> R.string.st_cam_failed
+        }
 
         fun granted(ctx: Context): Boolean = ctx.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 

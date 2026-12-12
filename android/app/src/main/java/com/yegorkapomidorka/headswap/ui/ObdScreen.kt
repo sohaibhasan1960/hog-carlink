@@ -158,9 +158,9 @@ class ObdScreen(host: MainActivity) : Screen(host) {
         val na = c.getString(R.string.obd_na)
         values.text = listOf(
             c.getString(R.string.obd_speed, r.speedKmh?.toString() ?: na),
-            c.getString(R.string.obd_volts, r.volts?.let { "%.1f".format(it) } ?: na),
+            c.getString(R.string.obd_volts, r.volts?.let { num("%.1f", it) } ?: na),
             c.getString(R.string.obd_ambient, r.ambientC?.toString() ?: na),
-            c.getString(R.string.obd_battery, r.batteryPct?.let { "%.0f".format(it) } ?: na),
+            c.getString(R.string.obd_battery, r.batteryPct?.let { num("%.0f", it) } ?: na),
             c.getString(R.string.obd_protocol, r.protocol.ifBlank { na }),
         ).joinToString("\n")
     }
@@ -193,7 +193,7 @@ class ObdScreen(host: MainActivity) : Screen(host) {
             } catch (e: Exception) {
                 null
             }
-            main.post { codes.text = soc?.let { ctx.getString(R.string.obd_soc, "%.0f".format(it)) } ?: ctx.getString(R.string.obd_soc_none) }
+            main.post { codes.text = soc?.let { ctx.getString(R.string.obd_soc, num("%.0f", it)) } ?: ctx.getString(R.string.obd_soc_none) }
         }, "obd-soc").start()
     }
 

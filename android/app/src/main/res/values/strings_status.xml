@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HOG (обзор 08 R2, группа G7): тексты состояний и сбоев для пользователя. Сырой текст и класс исключения - только в журнал (ADR 0016) -->
+<resources>
+    <string name="st_open_aa_failed">Couldn\'t open Android Auto settings (details are in the log).</string>
+    <string name="st_cam_no_permission">no camera permission</string>
+    <string name="st_cam_not_opened">the camera did not open</string>
+    <string name="st_cam_failed">camera error</string>
+    <string name="st_wait_accessory">Waiting for the car screen over USB</string>
+    <string name="st_desktop_failed">The desktop did not start (details are in the log).</string>
+    <string name="st_desktop_active">Desktop mode is on</string>
+    <string name="st_with_code">%1$s (code: %2$s)</string>
+</resources>

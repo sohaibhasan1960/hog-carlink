@@ -1030,7 +1030,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private fun buildAppearance() {
         val c = ctx
         body.addView(c.sectionTitle(c.getString(R.string.lang_title)))
-        for ((tag, titleRes) in LANGS) {
+        // HOG (08 R13, G7): русский скрыт из списка, кроме тех, у кого он выбран
+        for ((tag, titleRes) in AppLocale.pickerEntries(LANGS, AppLocale.get(c))) {
             val row = RadioRow(c, c.getString(titleRes), "") { setLang(tag) }
             langRows[tag] = row
             body.addView(row.view, lp(MATCH, WRAP))

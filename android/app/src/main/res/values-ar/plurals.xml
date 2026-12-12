@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HOG (обзор 08 R6, группа G7): числа через plurals, в арабском шесть форм (zero, one, two, few, many, other).
+     Остальные ключи (pr_*, ab_*, sup_owner_wait) переезжают сюда после слияния их владельцев -->
+<resources>
+    <plurals name="hf_times_pl">
+        <item quantity="zero">%d مرة</item>
+        <item quantity="one">مرة واحدة</item>
+        <item quantity="two">مرتان</item>
+        <item quantity="few">%d مرات</item>
+        <item quantity="many">%d مرة</item>
+        <item quantity="other">%d مرة</item>
+    </plurals>
+</resources>

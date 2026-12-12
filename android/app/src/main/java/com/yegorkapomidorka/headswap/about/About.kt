@@ -62,6 +62,9 @@ object About {
         OpenSource("Golos Text", null, "The Golos Text Project Authors", "SIL OFL 1.1", "https://github.com/googlefonts/golos-text", "OFL-GolosText.txt"),
         OpenSource("JetBrains Mono", null, "The JetBrains Mono Project Authors", "SIL OFL 1.1", "https://github.com/JetBrains/JetBrainsMono",
             "OFL-JetBrainsMono.txt"),
+        // HOG (08 R3, G7): запасной арабский шрифт интерфейса, ADR 0060
+        OpenSource("Noto Naskh Arabic", "2.021", "The Noto Project Authors", "SIL OFL 1.1", "https://github.com/notofonts/arabic",
+            "OFL-NotoNaskhArabic.txt"),
     )
 
     /**

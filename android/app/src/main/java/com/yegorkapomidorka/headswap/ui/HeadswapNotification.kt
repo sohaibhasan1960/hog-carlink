@@ -36,11 +36,14 @@ object HeadswapNotification {
     }
 
     /** Режим Headswap Desktop: статус рабочего стола вместо этапов AA, без действия «Открыть Android Auto». */
-    private fun desktopText(): String = DexState.error ?: "${DexState.status} · ${CarLifeState.status}"
+    // HOG (08 R2 а, G7): на языке интерфейса; русские строки состояния и исключения - только в журнале
+    private fun desktopText(loc: Context): String = StatusText.desktopText(
+        DexState.error, DexState.status, CarLifeState.status, CarLifeState.statusCode(), loc.resources.configuration.locales[0]?.language,
+    ).joinToString(" · ") { it.get(loc) }
 
     private fun desktopFrom(ctx: Context, channel: String): Notification {
         val loc = AppLocale.wrap(ctx)
-        val text = desktopText()
+        val text = desktopText(loc)
         val stop = PendingIntent.getBroadcast(
             ctx, 2, Intent(ctx, StopReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -114,7 +117,7 @@ object HeadswapNotification {
                     return
                 }
                 val loc = AppLocale.wrap(app)
-                val key = if (DexState.desktopSession) "desktop|${desktopText()}"
+                val key = if (DexState.desktopSession) "desktop|${desktopText(loc)}"
                 else "${st.notifTitle.get(loc)}|${st.notifText.get(loc)}|${st.graceLeftS}|${st.phase}"
                 if (key != lastKey) {
                     lastKey = key

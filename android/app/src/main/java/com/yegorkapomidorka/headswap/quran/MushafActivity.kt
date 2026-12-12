@@ -218,8 +218,9 @@ class MushafActivity : Activity() {
         if (play.text != label) play.text = label
     }
 
-    private fun repeatLabel(r: Int) = if (r == 0) getString(R.string.hf_repeat_inf) else getString(R.string.hf_times, r)
-    private fun ayahLabel(r: Int) = if (r <= 1) getString(R.string.hf_ayah_once) else getString(R.string.hf_times, r)
+    // HOG (08 R6): «11 مرة», «مرتان» - формы числа из plurals, а не «%d مرات» для любого числа
+    private fun repeatLabel(r: Int) = if (r == 0) getString(R.string.hf_repeat_inf) else resources.getQuantityString(R.plurals.hf_times_pl, r, r)
+    private fun ayahLabel(r: Int) = if (r <= 1) getString(R.string.hf_ayah_once) else resources.getQuantityString(R.plurals.hf_times_pl, r, r)
 
     private fun refreshChips() {
         val h = HifzPrefs(this)

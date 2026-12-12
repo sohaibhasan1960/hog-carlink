@@ -8,6 +8,7 @@ class HeadswapApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppBrand.init(this)
+        AppLocale.applyDefault(this)
         // current() создаёт токен через синхронный commit(): не на главном потоке
         Thread({
             try {

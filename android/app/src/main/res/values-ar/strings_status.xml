@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HOG (обзор 08 R2, группа G7): тексты состояний и сбоев для пользователя. Сырой текст и класс исключения - только в журнал (ADR 0016) -->
+<resources>
+    <string name="st_open_aa_failed">تعذّر فتح إعدادات Android Auto (التفاصيل في السجل).</string>
+    <string name="st_cam_no_permission">لا إذن باستخدام الكاميرا</string>
+    <string name="st_cam_not_opened">لم تُفتح الكاميرا</string>
+    <string name="st_cam_failed">خطأ في الكاميرا</string>
+    <string name="st_wait_accessory">بانتظار شاشة السيارة عبر USB</string>
+    <string name="st_desktop_failed">تعذّر تشغيل سطح المكتب (التفاصيل في السجل).</string>
+    <string name="st_desktop_active">وضع سطح المكتب يعمل</string>
+    <string name="st_with_code">%1$s (الرمز: %2$s)</string>
+</resources>

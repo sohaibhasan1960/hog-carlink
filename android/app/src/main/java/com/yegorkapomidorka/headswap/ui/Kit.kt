@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.fonts.Font
+import android.graphics.fonts.FontFamily
+import android.graphics.fonts.FontStyle
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -11,14 +14,20 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.Switch
 import android.widget.TextView
+import com.yegorkapomidorka.headswap.AppLog
 import com.yegorkapomidorka.headswap.AppTheme
 import com.yegorkapomidorka.headswap.R
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Мелкий набор помощников для сборки View в коде: размеры в dp, цвета из ресурсов (светлая/тёмная палитра), Golos Text. */
 
@@ -29,7 +38,72 @@ fun Context.dp(v: Number): Int = (v.toFloat() * resources.displayMetrics.density
 
 fun Context.clr(id: Int): Int = getColor(AppTheme.res(id))
 
-fun Context.sans(weight: Int = 400): Typeface = Typeface.create(resources.getFont(R.font.golos), weight, false)
+/** Кэш sans() по весу: text() зовётся сотни раз на экран, Font/FontFamily собираем один раз на вес. */
+private val sansCache = HashMap<Int, Typeface>()
+
+/**
+ * Golos Text для латиницы и кириллицы, Noto Naskh Arabic запасным для арабского (в Golos 0 знаков U+0600–06FF).
+ * HOG (обзор 08 R3, ADR 0060): CustomFallbackBuilder (API 29 = minSdk). Не собралось - прежний Golos, арабский тогда
+ * рисует системный шрифт, как раньше.
+ */
+fun Context.sans(weight: Int = 400): Typeface {
+    synchronized(sansCache) { sansCache[weight]?.let { return it } }
+    val tf = try {
+        val w = weight.coerceIn(400, 700)
+        fun family(id: Int) = FontFamily.Builder(
+            Font.Builder(resources, id).setWeight(w).setFontVariationSettings("'wght' $w").build(),
+        ).build()
+        Typeface.CustomFallbackBuilder(family(R.font.golos_text_vf))
+            .addCustomFallback(family(R.font.noto_naskh_arabic_vf))
+            .setStyle(FontStyle(w, FontStyle.FONT_SLANT_UPRIGHT))
+            .build()
+    } catch (e: Exception) {
+        AppLog.e("шрифт: Golos+Naskh не собран, только Golos", e)
+        Typeface.create(resources.getFont(R.font.golos), weight, false)
+    }
+    synchronized(sansCache) { sansCache[weight] = tf }
+    return tf
+}
+
+/** Арабский интерфейс: включаем отступы шрифта (огласовки Naskh выше латиницы), см. [text]. */
+fun Context.isArabicUi(): Boolean = resources.configuration.locales[0]?.language == "ar"
+
+/**
+ * Число для показа и для имён файлов: всегда цифры 0–9 и точка. Без Locale «%.1f».format() берёт локаль системы,
+ * и на ar-JO/ar-EG выходят цифры ٠–٩ (обзор 08 R7).
+ */
+fun num(pattern: String, vararg args: Any?): String = String.format(Locale.US, pattern, *args)
+
+/**
+ * Межстрочный интервал в sp (растёт с размером шрифта системы), а не в dp: при крупном шрифте строка в dp
+ * обрезала текст (обзор 08 R4). setLineHeight(unit, value) есть только с API 34, поэтому считаем пиксели сами.
+ */
+fun TextView.lineHeightSp(sp: Number) {
+    lineHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp.toFloat(), resources.displayMetrics).roundToInt()
+}
+
+/**
+ * Роль для TalkBack у строк и кнопок, собранных из LinearLayout (обзор 08 R5): класс виджета и, если задан
+ * [checked], отмечаемость и состояние. Внутренний Switch/RadioButton при этом скрыт от TalkBack, чтобы не читался дважды.
+ */
+fun View.a11yRole(className: String, checked: (() -> Boolean)? = null) {
+    accessibilityDelegate = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = className
+            if (checked != null) {
+                info.isCheckable = true
+                info.isChecked = checked()
+            }
+        }
+
+        override fun onInitializeAccessibilityEvent(host: View, event: AccessibilityEvent) {
+            super.onInitializeAccessibilityEvent(host, event)
+            event.className = className
+            if (checked != null) event.isChecked = checked()
+        }
+    }
+}
 
 fun Context.mono(): Typeface = resources.getFont(R.font.jetbrains_mono)
 
@@ -65,7 +139,8 @@ fun Context.text(
     setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
     setTextColor(color)
     typeface = if (monospace) mono() else sans(weight)
-    includeFontPadding = false
+    // HOG (08 R4 а): без отступов шрифта только для латиницы/кириллицы; в арабском они нужны огласовкам
+    includeFontPadding = isArabicUi()
 }
 
 fun Context.icon(res: Int, sizeDp: Number, tint: Int): ImageView = ImageView(this).apply {
@@ -130,6 +205,7 @@ fun Context.divider(): View = View(this).apply {
 /** Заголовок группы настроек (14sp, акцентный). */
 fun Context.sectionTitle(s: String): TextView = text(s, 14f, 600, clr(R.color.acc)).apply {
     layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).margins(this@sectionTitle, 8, 12, 8, 4)
+    isAccessibilityHeading = true
 }
 
 /** Основной цвет текста темы окна (AlertDialog может быть тёмным при светлом приложении). */
@@ -167,7 +243,8 @@ class ToggleRow(
     subSp: Float = 14f,
     val onChange: (Boolean) -> Unit,
 ) {
-    val sw = ctx.styledSwitch().apply { isChecked = checked }
+    // состояние объявляет сама строка (a11yRole), внутренний Switch от TalkBack скрыт
+    val sw = ctx.styledSwitch().apply { isChecked = checked; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
     val subView: TextView? = sub?.let { ctx.text(it, subSp, 400, ctx.clr(R.color.on2)) }
     val titleView = ctx.text(title, titleSp, 500)
     val view: LinearLayout = ctx.hbox(12).apply {
@@ -180,6 +257,8 @@ class ToggleRow(
         addView(sw, lp(WRAP, WRAP))
         background = ctx.rippleBg(if (standalone) ctx.shape(ctx.clr(R.color.surf), 20) else null, if (standalone) 20 else 0)
         isClickable = true
+        isFocusable = true
+        a11yRole(Switch::class.java.name) { sw.isChecked }
         setOnClickListener { sw.toggle(); onChange(sw.isChecked) }
     }
     fun setChecked(v: Boolean) {
@@ -201,6 +280,7 @@ class RadioRow(val ctx: Context, title: String, sub: String, val onPick: () -> U
         buttonTintList = ctx.getColorStateList(AppTheme.res(R.color.radio_tint))
         isClickable = false
         isFocusable = false
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     /** Край по направлению экрана, не по тексту: иначе «العربية» в русском списке языков уезжает вправо. */
     private val titleView = ctx.text(title, 17f, 500).apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START }
@@ -217,6 +297,8 @@ class RadioRow(val ctx: Context, title: String, sub: String, val onPick: () -> U
         col.addView(subView)
         addView(col, lp(0, WRAP, 1f))
         isClickable = true
+        isFocusable = true
+        a11yRole(RadioButton::class.java.name) { radio.isChecked }
         setOnClickListener { onPick() }
     }
 
@@ -263,6 +345,7 @@ private fun Context.pill(label: String, iconRes: Int, heightDp: Int, sp: Float, 
         )
         isClickable = true
         isFocusable = true
+        a11yRole(Button::class.java.name)
         // HOG: высота - минимум, а не жёсткая: экраны, что ставят lp(MATCH, WRAP), больше не сжимают кнопку до ~20 dp,
         // а крупный системный шрифт растит кнопку вместо обрезки текста (ревью 2026-12-03, п.55-56)
         minimumHeight = dp(heightDp)

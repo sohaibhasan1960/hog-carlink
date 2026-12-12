@@ -39,7 +39,7 @@ object Actions {
         if (list == null || list.isEmpty()) {
             AppLog.i("аксессуар не найден (getAccessoryList=${if (list == null) "null" else "[]"})")
             CarLifeState.accessory = "не найден"
-            CarLifeState.status = "ждём аксессуар"
+            CarLifeState.setStatus("ждём аксессуар", StatusText.WAIT_ACCESSORY)
             return
         }
         for ((i, acc) in list.withIndex()) {
@@ -93,7 +93,8 @@ object Actions {
             AppLog.i("открыты настройки Android Auto")
         } catch (e: Exception) {
             AppLog.e("не открыть настройки Android Auto", e)
-            Toast.makeText(ctx, AppLocale.wrap(ctx).getString(R.string.act_open_aa_failed, "${e.javaClass.simpleName}: ${e.message}"), Toast.LENGTH_LONG).show()
+            // HOG (08 R2 в): класс и текст исключения - в журнал строкой выше, пользователю - ресурс
+            Toast.makeText(ctx, AppLocale.wrap(ctx).getString(R.string.st_open_aa_failed), Toast.LENGTH_LONG).show()
         }
     }
 

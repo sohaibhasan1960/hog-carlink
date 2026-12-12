@@ -8,7 +8,8 @@ import android.os.LocaleList
 import java.util.Locale
 
 /**
- * Язык интерфейса приложения: «system» (по умолчанию), «en», «ru» или «ar».
+ * Язык интерфейса приложения: «system», «en», «ru» или «ar». HOG (обзор 08 R15, ADR 0061): кто язык ещё не выбирал,
+ * начинает с арабского ([applyDefault]); выбранный раньше язык, в том числе «system», не трогаем.
  * Арабский применяется с расширением «-u-nu-latn» (западные цифры 0–9, как в остальном интерфейсе и на ГУ);
  * [get] возвращает «ar» (сравнение по language).
  * Android 13+: системный per-app язык (LocaleManager, виден и в системных настройках, см. res/xml/locales_config.xml).
@@ -17,6 +18,32 @@ import java.util.Locale
 object AppLocale {
     const val SYSTEM = "system"
     val TAGS = listOf(SYSTEM, "en", "ru", "ar")
+
+    /** Язык по умолчанию для тех, кто ещё не выбирал (решение владельца: аудитория в Иордании). */
+    const val DEFAULT = "ar"
+
+    /**
+     * Языки в списке настроек (обзор 08 R13): русский скрыт, но остаётся тем, у кого он уже выбран, - иначе его строка
+     * пропала бы из списка вместе с отметкой. В логах и values-ru русский остаётся как есть.
+     */
+    fun pickerTags(current: String): List<String> = TAGS.filter { it != "ru" || current == "ru" }
+
+    /** Строки списка языков в настройках: пары (тег, ресурс) из [all], отфильтрованные по [pickerTags]. */
+    fun <T> pickerEntries(all: List<Pair<String, T>>, current: String): List<Pair<String, T>> {
+        val shown = pickerTags(current)
+        return all.filter { it.first in shown }
+    }
+
+    /**
+     * Что записать тому, кто язык не выбирал, или null (выбор уже есть: в prefs, где и явный «system», или per-app язык
+     * системы на 33+). Решение менеджера (ревью G7): у кого система на русском, остаётся «system», то есть русский
+     * («русский остаётся тем, кто на нём»); остальные получают [DEFAULT]. Чистая функция для теста.
+     */
+    fun defaultFor(hasStoredChoice: Boolean, systemListEmpty: Boolean, systemLanguage: String?): String? = when {
+        hasStoredChoice || !systemListEmpty -> null
+        systemLanguage == "ru" -> SYSTEM
+        else -> DEFAULT
+    }
 
     private const val PREFS = "app_locale"
     private const val KEY = "tag"
@@ -39,6 +66,23 @@ object AppLocale {
                 if (t == SYSTEM) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(applyTag(t))
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, t).apply()
+    }
+
+    /**
+     * Первый запуск без выбора языка: арабский (с латинскими цифрами). Зовётся из [HeadswapApp.onCreate] до первой
+     * activity; после этого выбор записан в prefs, и повторно ничего не меняется.
+     */
+    fun applyDefault(ctx: Context) {
+        try {
+            val stored = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(KEY)
+            val systemEmpty = Build.VERSION.SDK_INT < 33 || ctx.getSystemService(LocaleManager::class.java).applicationLocales.isEmpty
+            val sysLang = android.content.res.Resources.getSystem().configuration.locales[0]?.language
+            val tag = defaultFor(stored, systemEmpty, sysLang) ?: return
+            set(ctx, tag)
+            AppLog.i("язык: выбора не было, система=$sysLang, записано $tag")
+        } catch (e: Exception) {
+            AppLog.e("язык: арабский по умолчанию не включён", e)
+        }
     }
 
     /** Нужен ли ручной recreate() после [set]. */

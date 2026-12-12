@@ -7,6 +7,21 @@ import com.yegorkapomidorka.headswap.aa.VideoGeometry
 object CarLifeState {
     @Volatile var status: String = "не запущено"
     @Volatile var accessory: String = "-"
+
+    /**
+     * HOG (обзор 08 R2): код состояния для показа пользователю (ui/StatusText), рядом с русской строкой [status] для журнала.
+     * Действует, пока [status] тот же: другое место сменило статус без кода - код больше не показывается.
+     */
+    @Volatile private var code: String? = null
+    @Volatile private var codeFor: String? = null
+
+    fun setStatus(text: String, statusCode: String) {
+        codeFor = text
+        code = statusCode
+        status = text
+    }
+
+    fun statusCode(): String? = code.takeIf { codeFor == status }
     @Volatile var protocol: String = "-"
     @Volatile var auth: String = "-"
     @Volatile var video: String = "-"

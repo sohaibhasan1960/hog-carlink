@@ -5,7 +5,6 @@ import android.hardware.usb.UsbManager
 import android.os.SystemClock
 import com.yegorkapomidorka.headswap.CarLifeState
 import com.yegorkapomidorka.headswap.R
-import com.yegorkapomidorka.headswap.aa.AaCreds
 import com.yegorkapomidorka.headswap.aa.AaPrefs
 import com.yegorkapomidorka.headswap.aa.AaServerCheck
 import com.yegorkapomidorka.headswap.aa.AaState
@@ -335,8 +334,8 @@ object HeadswapStatus {
             graceLeftS = left,
             graceTotalS = graceTotalS,
             usbAudio = aaPrefs.usbAudio,
-            // известный текст нет-сертификата подменяем ресурсом, остальные ошибки показываем как есть
-            setupError = AaState.setupError?.let { if (it == AaCreds.MISSING_TEXT) UiText.res(R.string.home_err_no_cert) else UiText.raw(it) },
+            // HOG (08 R2 б): нет сертификата - свой ресурс; остальное - общий ресурс и код класса, сырой текст только в журнале
+            setupError = StatusText.setupError(AaState.setupError),
             videoRes = (CarLifeState.videoMode ?: aaPrefs.videoGeometry.effective(aaPrefs.transcode)).outLabel,
             wireless = CarLifeState.wirelessSession,
             refusedForMs = AaState.serverFailures.refusedForMs,

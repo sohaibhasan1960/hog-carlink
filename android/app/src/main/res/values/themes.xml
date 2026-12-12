@@ -48,10 +48,11 @@
         <item name="android:fontFamily">@font/golos</item>
     </style>
 
-    <!-- Диалог всегда тёмный: акцент и цвет текста свои, иначе из светлой темы приложения протекают тёмные @color/acc и @color/on (заголовок и кнопки сливаются с фоном) -->
-    <style name="Theme.Headswap.Dialog" parent="android:Theme.DeviceDefault.Dialog.Alert">
-        <item name="android:colorAccent">@color/acc_dlg</item>
+    <!-- HOG (обзор 08 R14, ADR 0062): диалог следует теме приложения (system/light → светлый, medium/dark → тёмный из values-night).
+         Свой акцент: светлый @color/acc 6.4:1 на белом. Шрифт dialog_sans: Golos, в арабском интерфейсе Noto Naskh Arabic (font-ar) -->
+    <style name="Theme.Headswap.Dialog" parent="android:Theme.DeviceDefault.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/acc</item>
         <item name="android:textColor">?android:attr/textColorPrimary</item>
-        <item name="android:fontFamily">@font/golos</item>
+        <item name="android:fontFamily">@font/dialog_sans</item>
     </style>
 </resources>

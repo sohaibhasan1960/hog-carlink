@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Диалоги в арабском интерфейсе: Noto Naskh Arabic (латиница и цифры - системный шрифт). См. font/dialog_sans.xml и ADR 0060.
+     Файл noto_naskh_arabic_vf.ttf: Noto Naskh Arabic 2.021 (SIL OFL 1.1), notofonts/arabic, тег NotoNaskhArabic-v2.021,
+     unhinted/slim-variable-ttf, sha256 6d5f74a8c0e1b0e54ae876f0a287690642a1a6c3e84bdcf68ff467f24d799edd, ось wght 400–700 -->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font
+        android:font="@font/noto_naskh_arabic_vf"
+        android:fontStyle="normal"
+        android:fontVariationSettings="'wght' 400"
+        android:fontWeight="400" />
+    <font
+        android:font="@font/noto_naskh_arabic_vf"
+        android:fontStyle="normal"
+        android:fontVariationSettings="'wght' 500"
+        android:fontWeight="500" />
+    <font
+        android:font="@font/noto_naskh_arabic_vf"
+        android:fontStyle="normal"
+        android:fontVariationSettings="'wght' 600"
+        android:fontWeight="600" />
+    <font
+        android:font="@font/noto_naskh_arabic_vf"
+        android:fontStyle="normal"
+        android:fontVariationSettings="'wght' 700"
+        android:fontWeight="700" />
+</font-family>

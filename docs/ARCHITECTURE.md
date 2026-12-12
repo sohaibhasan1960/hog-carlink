@@ -247,6 +247,18 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 - **Мусхаф на ходу — только пополам с картой** (`MushafController.drivingOk`, ADR 0039); на ходу или без скорости —
   только تشغيل/إيقاف и «خروج»; раскрытая карта уходит в полосу после 15 с непрерывной стоянки (ADR 0041).
 
+## Интерфейс телефона: язык, шрифт, доступность
+
+- **Язык.** Кто не выбирал язык, начинает с арабского (`AppLocale.applyDefault` из `HeadswapApp`); русский скрыт из
+  списка (`AppLocale.pickerTags`), но остаётся у выбравших и в журнале (ADR 0061).
+- **Шрифт.** `Kit.sans()` = Golos + Noto Naskh Arabic запасным (`CustomFallbackBuilder`); диалоги — `@font/dialog_sans`,
+  в `res/font-ar/` это Naskh (ADR 0060). Межстрочный интервал новых текстов — `lineHeightSp()`, не `dp`.
+- **Состояния для пользователя.** `ui/StatusText`: код рядом с русской строкой `CarLifeState.status`
+  (`setStatus(text, code)`), на экран — ресурс из `strings_status.xml`; сырой текст и исключения — только журнал.
+- **Числа.** Показ и имена файлов — `num()` (Locale.US, цифры 0–9); формы числа — `res/values*/plurals.xml`.
+- **Диалоги и TalkBack.** `Theme.Headswap.Dialog` светлый/тёмный по теме приложения; строки Kit объявляют роль
+  через `a11yRole` (ADR 0062).
+
 ## Симптом → куда смотреть
 
 | Симптом | Куда |

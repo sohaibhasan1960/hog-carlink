@@ -96,7 +96,7 @@ class AboutScreen(host: MainActivity) : Screen(host) {
             addView(c.text("${lic.license} · ${lic.holder}", 14f, 600))
             addView(c.text(lic.url, 12f, 400, c.clr(R.color.on2), monospace = true).apply { setTextIsSelectable(true) })
             addView(c.text(text, 12f, 400, c.clr(R.color.on2), monospace = true).apply {
-                lineHeight = c.dp(18)
+                lineHeightSp(18)
                 setTextIsSelectable(true)
             })
         }
