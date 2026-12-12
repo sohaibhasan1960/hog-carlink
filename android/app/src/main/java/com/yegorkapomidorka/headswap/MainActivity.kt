@@ -302,8 +302,11 @@ class MainActivity : Activity() {
     fun showAbout() = push("about", AboutScreen(this))
 
     /** rerun = показать все шаги; checklist = сразу чеклист готовности. */
-    fun showOnboarding(rerun: Boolean = false, checklist: Boolean = false, startAt: StepId? = null) {
-        push(if (checklist) "checklist" else if (rerun) "onboarding_all" else "onboarding", OnboardingScreen(this, rerun, checklist, startAt))
+    /** HOG CarLink: [install] - режим установки для центров (01 R5 / 03 R6): все шаги, проверка пробуждения, отчёт. */
+    fun showOnboarding(rerun: Boolean = false, checklist: Boolean = false, startAt: StepId? = null, install: Boolean = false) {
+        val key = if (checklist) "checklist" else if (install) "onboarding_install" else if (startAt == StepId.CAR) "onboarding_car"
+            else if (rerun) "onboarding_all" else "onboarding"
+        push(key, OnboardingScreen(this, rerun || install, checklist, startAt, install))
     }
 
     private fun restoreScreens(saved: Bundle?) {
@@ -320,6 +323,8 @@ class MainActivity : Activity() {
                 "quran" -> showQuran()
                 "onboarding" -> showOnboarding()
                 "onboarding_all" -> showOnboarding(rerun = true)
+                "onboarding_install" -> showOnboarding(install = true)
+                "onboarding_car" -> showOnboarding(startAt = StepId.CAR)
                 "checklist" -> showOnboarding(checklist = true)
                 else -> SettingsSection.byKey(k.removePrefix("settings:"))?.let { showSettingsSection(it) }     // раздел настроек после смены темы/языка
             }

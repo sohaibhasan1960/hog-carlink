@@ -249,6 +249,9 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             addView(c.divider())
             addView(link(R.drawable.ic_check, c.getString(R.string.set_check_ready), null, false) { host.showOnboarding(checklist = true) })
             addView(c.divider())
+            // HOG CarLink (01 R5 / 03 R6 м2): режим установки для центров - все шаги, проверка пробуждения и подключения, отчёт
+            addView(link(R.drawable.ic_car, c.getString(R.string.set_install_mode), c.getString(R.string.set_install_mode_sub), false) { host.showOnboarding(install = true) })
+            addView(c.divider())
             addView(link(R.drawable.ic_share, c.getString(R.string.home_share), c.getString(R.string.home_tile_share_sub), false) { shareHogApp(c) })
             addView(c.divider())
             // HOG CarLink: согласие на общую базу машин (CarPrints) - включить или отозвать
@@ -270,6 +273,9 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             addView(link(R.drawable.ic_alert, c.getString(R.string.diag_settings_item), null, false) { host.showDiag() })
             addView(c.divider())
             addView(link(R.drawable.ic_refresh_btn, c.getString(R.string.set_rerun_setup), null, false) { host.showOnboarding(rerun = true) })
+            addView(c.divider())
+            // HOG CarLink (03 R3): машина вручную (CarChooser), если её не узнали по экрану
+            addView(link(R.drawable.ic_car, c.getString(R.string.set_car_model), c.getString(R.string.set_car_model_sub), false) { host.showOnboarding(startAt = StepId.CAR) })
             addView(c.divider())
             addView(link(R.drawable.ic_terminal, c.getString(R.string.set_for_devs), null, true) { host.showDev() })
             visibility = if (advancedOpen) View.VISIBLE else View.GONE
@@ -645,6 +651,12 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         wlCwForget = c.outlineButton(c.getString(R.string.wl_cw_forget), heightDp = 56, sp = 16f).apply {
             setOnClickListener { onCarWifiForget() }
         }.also { card.addView(it, lp(MATCH, c.dp(56))) }
+        // HOG (01 R6, ADR 0046): опыт для поездок - маяк ещё и прямо на шлюз сети машины; по умолчанию выключен
+        card.addView(ToggleRow(c, c.getString(R.string.wl_beacon_direct_title), c.getString(R.string.wl_beacon_direct_sub),
+            com.yegorkapomidorka.headswap.link.wifi.BeaconExperiment.directed(c), standalone = false) { on ->
+            com.yegorkapomidorka.headswap.link.wifi.BeaconExperiment.setDirected(c, on)
+            com.yegorkapomidorka.headswap.AppLog.i("настройка: прямой маяк на ГУ (опыт) -> $on")
+        }.view, lp(MATCH, WRAP))
         card.addView(c.linkButton(c.getString(R.string.wl_report), heightDp = 52, sp = 16f).apply { setOnClickListener { LogShare.shareReport(c) } },
             lp(MATCH, c.dp(52)))
         refreshWireless()
@@ -844,8 +856,10 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private fun applyCarWifiQr(text: String) {
         val net = WifiQr.parse(text)
         if (net == null) {
-            AppLog.i("QR Wi-Fi машины: не Wi-Fi код (${text.length} симв.)")
-            showCwResult(ctx.getString(R.string.wl_cw_qr_not_wifi, text.take(QR_SHOW_CHARS)), R.color.warn)
+            val link = WifiQrHint.isDownloadLink(text)
+            AppLog.i("QR Wi-Fi машины: не Wi-Fi код (${text.length} симв., ссылка=$link)")
+            // HOG CarLink (03 R14): ссылку на загрузку не показываем, подсказываем, где искать код точки доступа
+            showCwResult(if (link) ctx.getString(R.string.wl_cw_qr_download) else ctx.getString(R.string.wl_cw_qr_not_wifi, text.take(QR_SHOW_CHARS)), R.color.warn)
             return
         }
         wlCwSsid?.setText(net.ssid)

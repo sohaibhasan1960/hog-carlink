@@ -19,6 +19,24 @@ object WaitWake {
     const val BUDGET_MS = 20 * 60_000L
     /** Столько без удержания - машина уехала и вернулась: бюджет снова полный. */
     const val BUDGET_RESET_GAP_MS = 30 * 60_000L
+    /**
+     * HOG (обзор 12-12, 01 R8): всего за календарные сутки. 2026-12-11: 26 мин удержания за день, почти всё - появления
+     * машины без CarLife (бюджет на появление каждый раз полный). Критерий PDCA м5 (≤ 10 мин в день) не меняем до 5 поездок.
+     */
+    const val DAILY_MS = 30 * 60_000L
+}
+
+/**
+ * HOG (01 R8): суточный предел удержания процессора в ожидании ГУ поверх [WaitBudget]. Хранится снаружи (SharedPreferences
+ * сервиса): процесс между появлениями машины умирает. [day] - номер суток (LocalDate.toEpochDay), чистая логика.
+ */
+object DailyWaitCap {
+    fun remaining(today: Long, day: Long, usedMs: Long, capMs: Long = WaitWake.DAILY_MS): Long =
+        if (day != today) capMs else (capMs - usedMs).coerceAtLeast(0L)
+
+    /** Сколько потрачено за [today] после удержания [heldMs]; новые сутки начинаются с нуля. */
+    fun used(today: Long, day: Long, usedMs: Long, heldMs: Long): Long =
+        (if (day == today) usedMs else 0L) + heldMs.coerceAtLeast(0L)
 }
 
 /**

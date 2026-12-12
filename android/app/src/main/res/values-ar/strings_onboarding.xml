@@ -166,4 +166,79 @@
     </string-array>
     <string name="step_activate_hint">يضيع التفعيل بعد إعادة تشغيل الهاتف. سيطلب HOG CarLink إعادته، ويستغرق نصف دقيقة.</string>
     <string name="step_activate_short">تفعيل HOG CarLink</string>
+    <!-- HOG (مراجعة 12-12): كيف تتصل سيارتك؟ (03 R4) -->
+    <string name="step_conn_title">كيف تتصل سيارتك؟</string>
+    <string name="step_conn_body">اختر ما يناسب سيارتك. نعرض لك خطواته فقط.</string>
+    <string name="step_conn_hint">لست متأكدًا؟ إن كانت شاشة السيارة تعرض اسم شبكة وكلمة مرور فاختر «شبكة واي فاي السيارة»، وإلا فابدأ بـ«كيبل USB».</string>
+    <string name="step_conn_short">طريقة الاتصال</string>
+    <string name="conn_car_wifi_title">شبكة واي فاي السيارة</string>
+    <string name="conn_car_wifi_body">تعرض الشاشة اسم شبكة وكلمة مرور، وينضم الهاتف إليها وحده.</string>
+    <string name="conn_hotspot_title">نقطة اتصال الهاتف</string>
+    <string name="conn_hotspot_body">تنضم السيارة إلى نقطة الاتصال التي تشغّلها في هاتفك.</string>
+    <string name="conn_wifi_direct_title">بلوتوث ثم Wi-Fi Direct</string>
+    <string name="conn_wifi_direct_body">تتصل الشاشة بالهاتف عبر البلوتوث، ثم تنشئ الاتصال اللاسلكي وحدها.</string>
+    <string name="conn_cable_title">كيبل USB</string>
+    <string name="conn_cable_body">توصل الهاتف بمنفذ USB في السيارة.</string>
+
+    <!-- HOG (03 R5): إذن الشبكة المحلية على Android 17 -->
+    <string name="step_local_net_title">السماح بالشبكة المحلية</string>
+    <string-array name="step_local_net_list">
+        <item>اضغط «سماح» أسفل الشاشة</item>
+        <item>اضغط «سماح» في نافذة أندرويد</item>
+    </string-array>
+    <string name="step_local_net_hint">من دونه لا يرى الهاتف شاشة السيارة على الشبكة، فيتوقف الاتصال اللاسلكي دون أي رسالة.</string>
+    <string name="step_local_net_short">الشبكة المحلية</string>
+
+    <!-- HOG (03 R1): جرّب الاتصال -->
+    <string name="step_try_title">جرّب الاتصال</string>
+    <string name="step_try_body">نفحص أن خادم الوحدة الرئيسية في Android Auto يعمل، بجلسة قصيرة تُغلق وحدها.</string>
+    <string name="step_try_primary">افحص الآن</string>
+    <string name="step_try_short">تجربة الاتصال</string>
+    <string name="try_checking">جارٍ الفحص، قد يستغرق نصف دقيقة.</string>
+    <string name="try_ok">نجح الفحص. اذهب إلى السيارة وشغّلها: يظهر Android Auto على شاشتها وحده. في أول مرة قد تتأخر الشاشة بضع دقائق.</string>
+    <string name="try_refused">الخادم لا يعمل. افتح Android Auto واضغط ⋮ ثم «بدء خادم الوحدة الرئيسية»، ثم افحص من جديد.</string>
+    <string name="try_hung">الخادم لا يستجيب. أوقفه من Android Auto وشغّله من جديد، ثم افحص.</string>
+    <string name="try_error">تعذّر الفحص: %1$s</string>
+    <string name="try_busy_bridge">HOG CarLink متصل بالسيارة الآن، فلا حاجة إلى الفحص.</string>
+    <string name="try_busy_usb">افصل كيبل USB ثم افحص.</string>
+    <string name="try_busy_running">فحص آخر يعمل الآن. انتظر قليلًا ثم أعد المحاولة.</string>
+    <string name="try_open_aa">فتح Android Auto</string>
+
+    <!-- HOG (01 R5 و03 R6): اختبار الإيقاظ في وضع التركيب -->
+    <string name="step_wake_title">اختبار الإيقاظ</string>
+    <string-array name="step_wake_list">
+        <item>اضغط «ابدأ الاختبار»</item>
+        <item>أطفئ السيارة حتى ينقطع البلوتوث</item>
+        <item>أطفئ شاشة الهاتف واتركه دقيقتين</item>
+        <item>شغّل السيارة، وانتظر نصف دقيقة، ثم ارجع إلى هذه الشاشة</item>
+    </string-array>
+    <string name="step_wake_hint">إن لم يبدأ التطبيق وحده فراجع قائمة هذا الهاتف أدناه، ثم أعد الاختبار.</string>
+    <string name="step_wake_primary">ابدأ الاختبار</string>
+    <string name="step_wake_short">اختبار الإيقاظ</string>
+    <string name="wake_waiting">الاختبار جارٍ: أطفئ السيارة والشاشة، ثم شغّل السيارة وارجع.</string>
+    <string name="wake_ok">نجح: بدأ HOG CarLink وحده حين ظهرت السيارة.</string>
+    <string name="wake_blocked">ظهرت السيارة، لكن أندرويد منع التطبيق من البدء. راجع إعدادات البطارية أدناه.</string>
+    <string name="wake_none">لم يلتقط التطبيق ظهور السيارة. إن كان البلوتوث قد اتصل، فأندرويد أوقف التطبيق: راجع القائمة أدناه وأعد الاختبار.</string>
+    <string name="wake_vendor_title">قائمة الفنّي لهذا الهاتف</string>
+    <string name="wake_vendor_generic">ألغِ قيود البطارية عن HOG CarLink («بدون قيود»).</string>
+
+    <!-- HOG (03 R2): تخطّيت مقابل تم -->
+    <string name="onb_did_it">أنجزتها</string>
+    <string name="onb_status_skipped">تم تخطيه، اضغط لإكماله</string>
+
+    <!-- HOG (03 R7): المشغّل الخاص تحت «متقدّم» -->
+    <string name="step_mode_advanced">خيارات متقدّمة</string>
+
+    <!-- HOG (03 R11 و03 R6): الملخّص وتقرير التركيب، يشاركهما المستخدم بنفسه -->
+    <string name="onb_share_summary">مشاركة ملخّص الإعداد</string>
+    <string name="onb_share_install">مشاركة تقرير التركيب</string>
+    <string name="onb_summary_title">ملخّص إعداد HOG CarLink</string>
+    <string name="onb_install_title">تقرير تركيب HOG CarLink</string>
+
+    <!-- HOG (03 R13): تسميات حقلي الشبكة وإظهار كلمة المرور -->
+    <string name="onb_show_password">إظهار</string>
+    <string name="onb_hide_password">إخفاء</string>
+
+    <!-- HOG (03 R3): اختيار السيارة يدويًا -->
+    <string name="step_car_apply">تطبيق</string>
 </resources>

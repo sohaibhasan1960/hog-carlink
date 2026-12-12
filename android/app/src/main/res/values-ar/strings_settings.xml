@@ -329,11 +329,26 @@
     <string name="set_state_expanded">مفتوح</string>
     <string name="set_state_collapsed">مغلق</string>
     <string name="car_recognized_title">تعرّفنا على سيارتك: %1$s</string>
-    <string name="car_recognized_text">تعرّف HOG CarLink على سيارتك من شاشتها وضبط الإعدادات المناسبة لـ %1$s. تُطبَّق من الاتصال القادم. يمكنك تغيير السيارة من الإعدادات › متقدّم › إعادة تشغيل الإعداد.</string>
+    <string name="car_recognized_text">تعرّف HOG CarLink على سيارتك من شاشتها وضبط الإعدادات المناسبة لـ %1$s. تُطبَّق من الاتصال القادم. يمكنك تغيير السيارة من الإعدادات › متقدّم › نوع سيارتك.</string>
     <string name="carprint_ask_title">ساعدنا في التعرّف على سيارتك</string>
     <string name="carprint_ask_text">اتصلتَ بسيارة لا يعرفها التطبيق بعد. هل نرسل البيانات التقنية لشاشتها (رمز البرنامج والطراز)؟ لا نرسل اسمًا ولا رقم هاتف ولا موقعًا. نضيف السيارة في تحديث قادم ليضبطها التطبيق تلقائيًا لكل من يملكها.</string>
     <string name="carprint_ask_yes">شارك</string>
     <string name="carprint_ask_no">لا، شكرًا</string>
     <string name="carprint_set_title">مشاركة بيانات شاشة السيارة</string>
     <string name="carprint_set_sub">بيانات تقنية فقط، للتعرّف على سيارات أكثر</string>
+    <!-- HOG (01 R6): опыт прямого маяка -->
+    <string name="wl_beacon_direct_title">تجربة: إشارة مباشرة إلى شاشة السيارة</string>
+    <string name="wl_beacon_direct_sub">لقياس سرعة أول اتصال. يرسل الهاتف الإشارة إلى عنوان الشاشة أيضاً، إلى جانب الإشارة العامة. شغّلها في الرحلات التي تقيسها فقط.</string>
+    <!-- HOG (01 R4): التطبيق مقيّد في الخلفية -->
+    <string name="ready_restricted_title">HOG CarLink مقيّد في البطارية</string>
+    <string name="ready_restricted_text">أندرويد يقيّد التطبيق في الخلفية، فلا يبدأ وحده حين تتصل السيارة. افتح معلومات التطبيق، ثم «البطارية»، واختر «بدون قيود».</string>
+    <string name="ready_restricted_open">فتح معلومات التطبيق</string>
+    <!-- HOG (01 R10): زر في إشعار الميكروفون المكتوم -->
+    <string name="mic_enable_action">تفعيل الميكروفون</string>
+    <!-- HOG (03 R14، 03 R3، 01 R5 و03 R6) -->
+    <string name="wl_cw_qr_download">هذا رمز لتنزيل تطبيق، لا رمز شبكة. ابحث في إعدادات شاشة السيارة عن رمز نقطة الاتصال (Wi-Fi).</string>
+    <string name="set_car_model">نوع سيارتك</string>
+    <string name="set_car_model_sub">اختر سيارتك يدويًا إن لم يتعرّف عليها التطبيق</string>
+    <string name="set_install_mode">وضع التركيب (للمراكز)</string>
+    <string name="set_install_mode_sub">كل خطوات الإعداد مع اختبار الإيقاظ وتجربة الاتصال، ثم تقرير تشاركه بنفسك</string>
 </resources>

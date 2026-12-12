@@ -64,6 +64,39 @@ class CarLogicTest {
     }
 
     @Test
+    fun waitingDebounceIsLongerThanSessionDebounce() {
+        // 01 R3: пока ждём ГУ, BT может мигнуть вместе с радио ГУ; в сессии и вне ожидания - прежние 10 с
+        assertEquals(30_000L, AutoOffPolicy.debounceMs(waiting = true))
+        assertEquals(10_000L, AutoOffPolicy.debounceMs(waiting = false))
+        var now = 0L
+        val d = AutoOffDebounce(10_000L) { now }
+        d.arm(AutoOffPolicy.debounceMs(waiting = true))
+        now += 12_000L             // лог 12-11: BT вернулся через 12 с - прежний отбой уже сработал бы
+        assertFalse(d.fire())
+        now += 18_000L
+        assertTrue(d.fire())
+    }
+
+    @Test
+    fun autoOffDeferredWhileCarNetworkIsUpOrJustLost() {
+        // сеть машины выдана: машина включена, BT мигнул - перепроверить через 5 с
+        assertEquals(5_000L, AutoOffPolicy.deferMs(netAvailable = true, sinceNetLostMs = null, deferredMs = 0L))
+        // сеть пропала 10 с назад (лог 12-11: car-lost за 10 с до отбоя) - ждём остаток 30 с
+        assertEquals(20_000L, AutoOffPolicy.deferMs(netAvailable = false, sinceNetLostMs = 10_000L, deferredMs = 0L))
+        // пропала давно или не терялась и не выдана - гасим как раньше
+        assertNull(AutoOffPolicy.deferMs(netAvailable = false, sinceNetLostMs = 30_000L, deferredMs = 0L))
+        assertNull(AutoOffPolicy.deferMs(netAvailable = false, sinceNetLostMs = null, deferredMs = 0L))
+    }
+
+    @Test
+    fun autoOffDeferralIsBounded() {
+        // машина ушла, а сеть почему-то числится выданной: не дольше 5 мин
+        assertNull(AutoOffPolicy.deferMs(netAvailable = true, sinceNetLostMs = null, deferredMs = AutoOffPolicy.MAX_DEFER_MS))
+        assertEquals(1_000L, AutoOffPolicy.deferMs(netAvailable = true, sinceNetLostMs = null, deferredMs = AutoOffPolicy.MAX_DEFER_MS - 1_000L))
+        assertEquals(2_000L, AutoOffPolicy.deferMs(netAvailable = false, sinceNetLostMs = 1_000L, deferredMs = AutoOffPolicy.MAX_DEFER_MS - 2_000L))
+    }
+
+    @Test
     fun minIntervalLimitsRate() {
         var now = 5_000L
         val m = MinInterval(60_000L) { now }
@@ -255,5 +288,20 @@ class CarLogicTest {
         assertEquals(CarPresence.GONE, CarPresencePolicy.of(1))      // EVENT_BLE_DISAPPEARED
         assertEquals(CarPresence.IGNORE, CarPresencePolicy.of(6))    // EVENT_ASSOCIATION_REMOVED
         assertEquals(CarPresence.IGNORE, CarPresencePolicy.of(4))    // self-managed: не наш случай
+    }
+
+    @Test
+    fun huRebootNeedsBothRadiosWithinFiveSecondsOnce() {
+        assertTrue(HuReboot.together(btGoneAt = 10_000, netLostAt = 13_000, countedAt = 0))
+        assertTrue(HuReboot.together(btGoneAt = 15_000, netLostAt = 10_000, countedAt = 0))
+        assertFalse(HuReboot.together(btGoneAt = 10_000, netLostAt = 15_001, countedAt = 0))
+        assertFalse(HuReboot.together(btGoneAt = 0, netLostAt = 1_000, countedAt = 0))
+        // засчитанная пара второй раз не считается; новая потеря после неё - считается
+        assertFalse(HuReboot.together(btGoneAt = 10_000, netLostAt = 13_000, countedAt = 13_000))
+        assertTrue(HuReboot.together(btGoneAt = 20_000, netLostAt = 13_000 + 9_000, countedAt = 13_000))
+        // строка - только если машина вернулась: выключение зажигания в конце поездки перезагрузкой не считается
+        assertTrue(HuReboot.returned(dropAt = 10_000, nowMs = 40_000))
+        assertFalse(HuReboot.returned(dropAt = 10_000, nowMs = 10_000 + HuReboot.BACK_MS + 1))
+        assertFalse(HuReboot.returned(dropAt = 0, nowMs = 40_000))
     }
 }

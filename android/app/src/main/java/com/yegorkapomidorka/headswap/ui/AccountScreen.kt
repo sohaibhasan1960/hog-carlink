@@ -54,6 +54,8 @@ class AccountScreen(host: MainActivity) : Screen(host) {
         box.addView(c.text(c.getString(R.string.acc_title), 26f, 600).apply { gravity = Gravity.CENTER }, lp(MATCH, WRAP))
         if (AccountGate.signInRequired(c)) {
             box.addView(centered(c.getString(R.string.acc_why), 16f), lp(MATCH, WRAP))
+            // HOG CarLink (обзор 12-12, 03 R8): в центре вход делают на чужом телефоне - напоминаем, чей нужен аккаунт
+            box.addView(centered(c.getString(R.string.acc_owner), 15f), lp(MATCH, WRAP))
             box.addView(c.primaryButton(c.getString(R.string.sup_google_btn)).apply { setOnClickListener { signIn() } },
                 lp(MATCH, WRAP).apply { topMargin = c.dp(16) })
             box.addView(result, lp(MATCH, WRAP))
@@ -78,6 +80,7 @@ class AccountScreen(host: MainActivity) : Screen(host) {
                 Licensing.State.OK -> R.string.acc_lic_checking
             }
             box.addView(centered(c.getString(text), 17f), lp(MATCH, WRAP))
+            box.addView(result, lp(MATCH, WRAP))      // HOG CarLink (03 R8): подсказка «назад» видна и здесь
             if (licState != null && !busy) {
                 box.addView(c.primaryButton(c.getString(R.string.acc_retry)).apply { setOnClickListener { checkLicense() } },
                     lp(MATCH, WRAP).apply { topMargin = c.dp(8) })
@@ -99,6 +102,14 @@ class AccountScreen(host: MainActivity) : Screen(host) {
 
     private fun signIn() {
         if (busy) return
+        // HOG CarLink (03 R8): без интернета вход Google падает с непонятной ошибкой - говорим заранее. Только
+        // предупреждение: VALIDATED бывает ложным (VPN, только что подключились), второе нажатие входит всё равно
+        if (!offlineWarned && !online()) {
+            offlineWarned = true
+            AppLog.i("активация: нет интернета (VALIDATED), предупредили")
+            say(ctx.getString(R.string.acc_offline), R.color.warn)
+            return
+        }
         busy = true
         say(ctx.getString(R.string.sup_google_wait), R.color.on2)
         GoogleSignIn.start(host) { r ->
@@ -152,9 +163,33 @@ class AccountScreen(host: MainActivity) : Screen(host) {
         }
     }
 
-    /** Без активации приложением пользоваться нельзя: «назад» закрывает его. */
+    private fun online(): Boolean = try {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    } catch (e: Exception) {
+        true      // не смогли узнать - не мешаем входу
+    }
+
+    private var backAt = 0L
+    private var offlineWarned = false
+
+    /**
+     * Без активации приложением пользоваться нельзя: «назад» закрывает его. HOG CarLink (03 R8): не молча - первое
+     * нажатие объясняет, второе в течение 3 с закрывает.
+     */
     override fun onBack(): Boolean {
-        host.finish()
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - backAt < BACK_AGAIN_MS) {
+            host.finish()
+        } else {
+            backAt = now
+            say(ctx.getString(R.string.acc_back_hint), R.color.warn)
+        }
         return true
+    }
+
+    private companion object {
+        const val BACK_AGAIN_MS = 3_000L
     }
 }

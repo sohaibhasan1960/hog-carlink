@@ -171,4 +171,79 @@
     </string-array>
     <string name="step_activate_hint">Activation is lost after the phone reboots. HOG CarLink will ask you to repeat it, it takes half a minute.</string>
     <string name="step_activate_short">HOG CarLink activation</string>
+    <!-- HOG (review 12-12): how does your car connect? (03 R4) -->
+    <string name="step_conn_title">How does your car connect?</string>
+    <string name="step_conn_body">Choose what fits your car. We show only its steps.</string>
+    <string name="step_conn_hint">Not sure? If the car screen shows a network name and password, choose “Car Wi-Fi network”; otherwise start with “USB cable”.</string>
+    <string name="step_conn_short">Connection type</string>
+    <string name="conn_car_wifi_title">Car Wi-Fi network</string>
+    <string name="conn_car_wifi_body">The screen shows a network name and password, and the phone joins it by itself.</string>
+    <string name="conn_hotspot_title">Phone hotspot</string>
+    <string name="conn_hotspot_body">The car joins the hotspot you turn on on your phone.</string>
+    <string name="conn_wifi_direct_title">Bluetooth, then Wi-Fi Direct</string>
+    <string name="conn_wifi_direct_body">The screen reaches the phone over Bluetooth, then sets up the wireless link itself.</string>
+    <string name="conn_cable_title">USB cable</string>
+    <string name="conn_cable_body">You plug the phone into the car USB port.</string>
+
+    <!-- HOG (03 R5): local network permission on Android 17 -->
+    <string name="step_local_net_title">Allow the local network</string>
+    <string-array name="step_local_net_list">
+        <item>Tap “Allow” at the bottom</item>
+        <item>Tap “Allow” in the Android dialog</item>
+    </string-array>
+    <string name="step_local_net_hint">Without it the phone cannot see the car screen on the network, and the wireless link stops without any message.</string>
+    <string name="step_local_net_short">Local network</string>
+
+    <!-- HOG (03 R1): try the connection -->
+    <string name="step_try_title">Try the connection</string>
+    <string name="step_try_body">We check that the Android Auto head unit server is running, with a short session that closes by itself.</string>
+    <string name="step_try_primary">Check now</string>
+    <string name="step_try_short">Connection test</string>
+    <string name="try_checking">Checking, this can take half a minute.</string>
+    <string name="try_ok">The check passed. Go to the car and turn it on: Android Auto appears on its screen by itself. The first time, the screen may take a few minutes.</string>
+    <string name="try_refused">The server is not running. Open Android Auto, tap ⋮ and “Start head unit server”, then check again.</string>
+    <string name="try_hung">The server does not respond. Stop it in Android Auto and start it again, then check.</string>
+    <string name="try_error">The check failed: %1$s</string>
+    <string name="try_busy_bridge">HOG CarLink is connected to the car right now, no check is needed.</string>
+    <string name="try_busy_usb">Unplug the USB cable, then check.</string>
+    <string name="try_busy_running">Another check is running. Wait a little and try again.</string>
+    <string name="try_open_aa">Open Android Auto</string>
+
+    <!-- HOG (01 R5, 03 R6): wake test in install mode -->
+    <string name="step_wake_title">Wake test</string>
+    <string-array name="step_wake_list">
+        <item>Tap “Start the test”</item>
+        <item>Turn the car off so Bluetooth disconnects</item>
+        <item>Turn the phone screen off and leave it for two minutes</item>
+        <item>Turn the car on, wait half a minute, then come back to this screen</item>
+    </string-array>
+    <string name="step_wake_hint">If the app did not start by itself, go through this phone’s list below, then repeat the test.</string>
+    <string name="step_wake_primary">Start the test</string>
+    <string name="step_wake_short">Wake test</string>
+    <string name="wake_waiting">Test running: turn the car and the screen off, then turn the car on and come back.</string>
+    <string name="wake_ok">Passed: HOG CarLink started by itself when the car appeared.</string>
+    <string name="wake_blocked">The car appeared, but Android blocked the app from starting. Check the battery settings below.</string>
+    <string name="wake_none">The app did not catch the car appearing. If Bluetooth did connect, Android stopped the app: go through the list below and repeat the test.</string>
+    <string name="wake_vendor_title">Technician list for this phone</string>
+    <string name="wake_vendor_generic">Remove battery restrictions for HOG CarLink (“Unrestricted”).</string>
+
+    <!-- HOG (03 R2): skipped vs done -->
+    <string name="onb_did_it">Done</string>
+    <string name="onb_status_skipped">Skipped, tap to finish it</string>
+
+    <!-- HOG (03 R7): own launcher under advanced -->
+    <string name="step_mode_advanced">Advanced options</string>
+
+    <!-- HOG (03 R11, 03 R6): summary and install report, shared by the user -->
+    <string name="onb_share_summary">Share setup summary</string>
+    <string name="onb_share_install">Share install report</string>
+    <string name="onb_summary_title">HOG CarLink setup summary</string>
+    <string name="onb_install_title">HOG CarLink install report</string>
+
+    <!-- HOG (03 R13): network field labels and show password -->
+    <string name="onb_show_password">Show</string>
+    <string name="onb_hide_password">Hide</string>
+
+    <!-- HOG (03 R3): choose the car by hand -->
+    <string name="step_car_apply">Apply</string>
 </resources>

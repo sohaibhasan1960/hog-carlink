@@ -5,6 +5,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.net.DatagramPacket
@@ -13,14 +14,36 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class HotspotBeaconTest {
     private val wl = Collections.synchronizedList(ArrayList<String>())
+    private val savedClock = WLog.clock
+    private val savedSink = WLog.sink
+    private val savedTap = WLog.tap
+
+    /** Защёлки на строки WL: ждём событие, а не часы. */
+    private val waits = Collections.synchronizedList(ArrayList<Pair<String, CountDownLatch>>())
+
+    private fun latchFor(prefix: String) = CountDownLatch(1).also { waits += prefix to it }
 
     @Before
     fun setUp() {
-        WLog.clock = { System.currentTimeMillis() }
-        WLog.sink = { wl += it }
+        // свой sink и часы на каждый тест: WLog - общий объект (WLog.kt), чужие строки сюда не попадают
+        WLog.clock = { 0L }
+        WLog.tap = null
+        WLog.sink = { line ->
+            wl += line
+            synchronized(waits) { for ((p, l) in waits) if (line.startsWith(p)) l.countDown() }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        WLog.clock = savedClock
+        WLog.sink = savedSink
+        WLog.tap = savedTap
     }
 
     private fun v4(s: String) = InetAddress.getByName(s) as Inet4Address
@@ -92,12 +115,8 @@ class HotspotBeaconTest {
                 hu.receive(p)
                 assertEquals("CarlifeHost", String(buf, 0, p.length))
                 // опрос 8999 -> JSON готовности обратно отправителю
-                var port = -1
-                for (i in 0 until 50) {
-                    port = b.probePortBound
-                    if (port > 0) break
-                    Thread.sleep(20)
-                }
+                assertTrue(b.probeBound.await(5, TimeUnit.SECONDS))
+                val port = b.probePortBound
                 val q = """{"carlifehost":"carlife"}""".toByteArray()
                 hu.send(DatagramPacket(q, q.size, InetAddress.getLoopbackAddress(), port))
                 while (true) {
@@ -112,10 +131,49 @@ class HotspotBeaconTest {
             } finally {
                 b.stop("test")
             }
+            assertTrue(b.join(5_000))
             assertTrue(b.sent > 0)
             assertEquals(1L, b.probes)
             assertTrue(wl.any { it.startsWith("WL udp beacon-first iface=\"wlan9 127.0.0.1/30\"") })
             assertTrue(wl.any { it.startsWith("WL udp beacon-stop why=test") })
+            assertEquals(0L, b.directSent)      // без опыта прямых маяков нет
         }
+    }
+
+    @Test
+    fun directedBeaconGoesToTheGatewayAlongsideBroadcast() {
+        // 01 R6: широковещательный маяк не меняется, прямой - на адрес из directTo
+        val lo = LanIface("wlan9", v4("127.0.0.1"), 30, v4("127.0.0.1"))
+        DatagramSocket(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)).use { hu ->
+            hu.soTimeout = 3000
+            val direct = latchFor("WL udp beacon-direct ")
+            val b = HotspotBeacon(ifaces = { listOf(lo) }, intervalMs = 100, sweepMs = 60_000, beaconPort = hu.localPort, probePort = 0,
+                directTo = { listOf(InetAddress.getLoopbackAddress()) })
+            b.start()
+            try {
+                val buf = ByteArray(64)
+                repeat(2) {
+                    val p = DatagramPacket(buf, buf.size)
+                    hu.receive(p)
+                    assertEquals("CarlifeHost", String(buf, 0, p.length))
+                }
+                assertTrue(direct.await(5, TimeUnit.SECONDS))
+            } finally {
+                b.stop("test")
+            }
+            assertTrue(b.join(5_000))
+            assertTrue(b.directSent > 0)
+            assertTrue(b.sent > 0)
+            // ي1: в строке результат, но не адрес шлюза
+            assertTrue(wl.any { it.startsWith("WL udp beacon-direct res=ok targets=1") })
+            assertFalse(wl.any { it.contains("beacon-direct") && it.contains("127.0.0.1") })
+        }
+    }
+
+    @Test
+    fun directedTargetsAreIpv4GatewaysOnce() {
+        val gw = v4("192.168.49.1")
+        val out = BeaconExperiment.targets(listOf(gw, gw, InetAddress.getByName("::1"), v4("0.0.0.0")))
+        assertEquals(listOf<InetAddress>(gw), out)
     }
 }

@@ -169,7 +169,11 @@ class AapSession(
     }
 
     private fun stop(reason: String) {
-        if (stopReason == null) stopReason = reason
+        if (stopReason == null) {
+            stopReason = reason
+            // HOG (02 R1): сессия моста после срабатывания сторожа закрылась, не дойдя до видео - в WL
+            if (opts.livenessMs > 0 && !videoStarted) AaLivenessStats.onEndedBeforeVideo(reason)
+        }
     }
 
     /** action 0 DOWN, 1 UP, 2 MOVE, 5 POINTER_DOWN, 6 POINTER_UP; координаты в пикселях кадра AA. Игнорируется до готовности сессии. */
@@ -644,7 +648,10 @@ class AapSession(
                 lastPingNs = now
                 send(M.pingRequest(System.currentTimeMillis() * 1000), quiet = true)
             }
-            AaLiveness.Act.STOP -> stop("телефон молчит ${sinceRxMs / 1000} с (AA завис?)")
+            AaLiveness.Act.STOP -> {
+                AaLivenessStats.onStop(sinceRxMs, opts.livenessMs)      // HOG (02 R1): сначала измерить
+                stop("телефон молчит ${sinceRxMs / 1000} с (AA завис?)")
+            }
             AaLiveness.Act.NONE -> {}
         }
     }
@@ -767,7 +774,10 @@ class AapSession(
             }
             type == M.MEDIA_START -> {
                 sessionIds[chan] = (firstVarint(payload, 1) ?: 0L).toInt()
-                if (chan == M.CH_VIDEO) videoStarted = true
+                if (chan == M.CH_VIDEO && !videoStarted) {
+                    videoStarted = true
+                    if (opts.livenessMs > 0) AaLivenessStats.onVideoStarted()      // HOG (02 R1)
+                }
                 if (chan in M.AUDIO_CHANNELS) audioSink?.onAudioStart(chan)
             }
             type == M.MEDIA_STOP && chan in M.AUDIO_CHANNELS -> audioSink?.onAudioStop(chan)

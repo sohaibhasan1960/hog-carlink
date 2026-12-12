@@ -334,11 +334,26 @@
     <string name="set_state_expanded">Expanded</string>
     <string name="set_state_collapsed">Collapsed</string>
     <string name="car_recognized_title">Car recognized: %1$s</string>
-    <string name="car_recognized_text">HOG CarLink recognized your car from its screen and set the recommended settings for %1$s. They take effect from the next connection. You can change the car in Settings › Advanced › Re-run setup.</string>
+    <string name="car_recognized_text">HOG CarLink recognized your car from its screen and set the recommended settings for %1$s. They take effect from the next connection. You can change the car in Settings › Advanced › Your car model.</string>
     <string name="carprint_ask_title">Help us recognize your car</string>
     <string name="carprint_ask_text">You connected to a car the app does not know yet. May we send the technical details of its screen (firmware and model codes)? No name, phone number or location is sent. We add the car in a future update so the app sets it up by itself for everyone who has it.</string>
     <string name="carprint_ask_yes">Share</string>
     <string name="carprint_ask_no">No, thanks</string>
     <string name="carprint_set_title">Share car screen details</string>
     <string name="carprint_set_sub">Technical details only, to recognize more cars</string>
+    <!-- HOG (01 R6): опыт прямого маяка -->
+    <string name="wl_beacon_direct_title">Experiment: direct beacon to the head unit</string>
+    <string name="wl_beacon_direct_sub">For measuring the first connection time. The phone also sends the beacon to the head unit address, next to the broadcast one. Turn it on only for the trips you measure.</string>
+    <!-- HOG (01 R4): التطبيق مقيّد في الخلفية -->
+    <string name="ready_restricted_title">HOG CarLink is restricted by the battery settings</string>
+    <string name="ready_restricted_text">Android restricts the app in the background, so it cannot start by itself when the car connects. Open App info, then Battery, and choose Unrestricted.</string>
+    <string name="ready_restricted_open">Open App info</string>
+    <!-- HOG (01 R10): زر في إشعار الميكروفون المكتوم -->
+    <string name="mic_enable_action">Turn on microphone</string>
+    <!-- HOG (03 R14, 03 R3, 01 R5 and 03 R6) -->
+    <string name="wl_cw_qr_download">This code is a download link, not a network code. Look in the car screen settings for the hotspot (Wi-Fi) code.</string>
+    <string name="set_car_model">Your car model</string>
+    <string name="set_car_model_sub">Choose your car by hand if the app did not recognize it</string>
+    <string name="set_install_mode">Install mode (for centres)</string>
+    <string name="set_install_mode_sub">Every setup step with the wake test and the connection test, then a report you share yourself</string>
 </resources>

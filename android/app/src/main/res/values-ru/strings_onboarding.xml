@@ -159,4 +159,79 @@
     <string name="step_car_pick_hint">Когда телефон подключается к машине по Bluetooth, HOG CarLink запускается сам: ничего нажимать не нужно.</string>
     <string name="step_car_pick_primary">Выбрать машину</string>
     <string name="step_car_pick_short">Ваша машина</string>
+    <!-- HOG (обзор 12-12): как подключается машина (03 R4) -->
+    <string name="step_conn_title">Как подключается ваша машина?</string>
+    <string name="step_conn_body">Выберите, что подходит вашей машине. Покажем только её шаги.</string>
+    <string name="step_conn_hint">Не уверены? Если экран машины показывает имя сети и пароль, выберите «Wi-Fi машины», иначе начните с «Кабель USB».</string>
+    <string name="step_conn_short">Способ подключения</string>
+    <string name="conn_car_wifi_title">Wi-Fi машины</string>
+    <string name="conn_car_wifi_body">Экран показывает имя сети и пароль, телефон входит в неё сам.</string>
+    <string name="conn_hotspot_title">Точка доступа телефона</string>
+    <string name="conn_hotspot_body">Машина подключается к точке доступа, которую вы включаете на телефоне.</string>
+    <string name="conn_wifi_direct_title">Bluetooth, затем Wi-Fi Direct</string>
+    <string name="conn_wifi_direct_body">Экран находит телефон по Bluetooth и сам налаживает беспроводную связь.</string>
+    <string name="conn_cable_title">Кабель USB</string>
+    <string name="conn_cable_body">Телефон подключается к USB-порту машины.</string>
+
+    <!-- HOG (03 R5): локальная сеть на Android 17 -->
+    <string name="step_local_net_title">Разрешите локальную сеть</string>
+    <string-array name="step_local_net_list">
+        <item>Нажмите «Разрешить» внизу</item>
+        <item>Нажмите «Разрешить» в окне Android</item>
+    </string-array>
+    <string name="step_local_net_hint">Без этого телефон не видит экран машины в сети, и беспроводная связь обрывается без сообщения.</string>
+    <string name="step_local_net_short">Локальная сеть</string>
+
+    <!-- HOG (03 R1): проверить подключение -->
+    <string name="step_try_title">Проверьте подключение</string>
+    <string name="step_try_body">Проверим, что сервер головного устройства Android Auto запущен, короткой сессией, которая закроется сама.</string>
+    <string name="step_try_primary">Проверить</string>
+    <string name="step_try_short">Проверка подключения</string>
+    <string name="try_checking">Проверяем, это может занять полминуты.</string>
+    <string name="try_ok">Проверка прошла. Идите к машине и включите её: Android Auto появится на экране сам. В первый раз экран может задержаться на несколько минут.</string>
+    <string name="try_refused">Сервер не запущен. Откройте Android Auto, нажмите ⋮ и «Запустить сервер головного устройства», затем проверьте снова.</string>
+    <string name="try_hung">Сервер не отвечает. Остановите его в Android Auto и запустите снова, затем проверьте.</string>
+    <string name="try_error">Проверка не удалась: %1$s</string>
+    <string name="try_busy_bridge">HOG CarLink сейчас подключён к машине, проверка не нужна.</string>
+    <string name="try_busy_usb">Отключите кабель USB, затем проверьте.</string>
+    <string name="try_busy_running">Идёт другая проверка. Подождите и повторите.</string>
+    <string name="try_open_aa">Открыть Android Auto</string>
+
+    <!-- HOG (01 R5, 03 R6): проверка пробуждения -->
+    <string name="step_wake_title">Проверка пробуждения</string>
+    <string-array name="step_wake_list">
+        <item>Нажмите «Начать проверку»</item>
+        <item>Выключите машину, чтобы Bluetooth отключился</item>
+        <item>Выключите экран телефона и оставьте его на две минуты</item>
+        <item>Включите машину, подождите полминуты и вернитесь на этот экран</item>
+    </string-array>
+    <string name="step_wake_hint">Если приложение не запустилось само, пройдите список для этого телефона ниже и повторите проверку.</string>
+    <string name="step_wake_primary">Начать проверку</string>
+    <string name="step_wake_short">Проверка пробуждения</string>
+    <string name="wake_waiting">Проверка идёт: выключите машину и экран, затем включите машину и вернитесь.</string>
+    <string name="wake_ok">Прошла: HOG CarLink запустился сам, когда появилась машина.</string>
+    <string name="wake_blocked">Машина появилась, но Android не дал приложению запуститься. Проверьте настройки батареи ниже.</string>
+    <string name="wake_none">Приложение не заметило машину. Если Bluetooth подключился, Android остановил приложение: пройдите список ниже и повторите.</string>
+    <string name="wake_vendor_title">Список мастера для этого телефона</string>
+    <string name="wake_vendor_generic">Снимите ограничения батареи для HOG CarLink («Без ограничений»).</string>
+
+    <!-- HOG (03 R2): пропущено и сделано -->
+    <string name="onb_did_it">Сделал</string>
+    <string name="onb_status_skipped">Пропущено, нажмите, чтобы закончить</string>
+
+    <!-- HOG (03 R7) -->
+    <string name="step_mode_advanced">Дополнительно</string>
+
+    <!-- HOG (03 R11, 03 R6) -->
+    <string name="onb_share_summary">Поделиться сводкой настройки</string>
+    <string name="onb_share_install">Поделиться отчётом установки</string>
+    <string name="onb_summary_title">Сводка настройки HOG CarLink</string>
+    <string name="onb_install_title">Отчёт установки HOG CarLink</string>
+
+    <!-- HOG (03 R13) -->
+    <string name="onb_show_password">Показать</string>
+    <string name="onb_hide_password">Скрыть</string>
+
+    <!-- HOG (03 R3) -->
+    <string name="step_car_apply">Применить</string>
 </resources>

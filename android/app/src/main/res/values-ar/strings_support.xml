@@ -92,7 +92,11 @@
     <string name="lic_none">لا يوجد مشتركون بعد.</string>
     <string name="acc_lic_refused">التفعيل التلقائي غير متاح لهذا البائع بعد. تواصل مع البائع.</string>
     <string name="mic_muted_title">الأوامر الصوتية لا تسمعك</string>
-    <string name="mic_muted_text">أغلق Android ميكروفون الهاتف لأن التطبيق بدأ في الخلفية، والسيارة لا ترسل ميكروفونها. افتح التطبيق مرة والسيارة متصلة، ثم أعد المحاولة.</string>
+    <string name="mic_muted_text">أغلق Android ميكروفون الهاتف لأن التطبيق بدأ في الخلفية، والسيارة لا ترسل ميكروفونها. اضغط «تفعيل الميكروفون» هنا، ثم أعد المحاولة.</string>
     <string name="ar_first_title">أُرسل تقرير تشخيص</string>
     <string name="ar_first_text">تعذّر اتصال HOG CarLink بسيارة جديدة، فأُرسل سجل التطبيق إلى الدعم (دون أسماء الشبكات أو جهات الاتصال أو الموقع الدقيق). يمكنك إيقاف التقارير من شاشة الدعم.</string>
+    <!-- HOG (مراجعة 12-12، 03 R8) -->
+    <string name="acc_owner">سجّل بحساب صاحب الهاتف، لا بحساب الفنّي.</string>
+    <string name="acc_offline">لا يوجد اتصال بالإنترنت. اتصل بشبكة ثم اضغط زر الدخول.</string>
+    <string name="acc_back_hint">لا يعمل التطبيق قبل التفعيل. اضغط رجوع مرة أخرى للخروج.</string>
 </resources>

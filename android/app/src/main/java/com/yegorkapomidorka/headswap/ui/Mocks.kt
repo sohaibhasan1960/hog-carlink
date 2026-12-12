@@ -61,6 +61,8 @@ object Mocks {
         StepId.MODE -> ctx.vbox()
         StepId.DEVMODE -> aboutPhone(ctx)
         StepId.ACTIVATE -> developerOptions(ctx)
+        /** HOG CarLink: свои экраны (OnboardingScreen) или без схемы - карточку схемы не рисуем (NO_MOCK). */
+        StepId.CONN, StepId.LOCAL_NET, StepId.WAKE, StepId.TRY -> ctx.vbox()
     }
 
     // --- окна Android Auto ---

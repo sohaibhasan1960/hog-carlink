@@ -16,8 +16,9 @@ class AutoOffDebounce(private val delayMs: Long, private val clock: () -> Long) 
 
     val pending: Boolean get() = dueAt >= 0
 
-    fun arm() {
-        dueAt = clock() + delayMs
+    /** HOG (01 R3): срок можно задать явно - во время ожидания он длиннее ([AutoOffPolicy.debounceMs]). */
+    fun arm(ms: Long = delayMs) {
+        dueAt = clock() + ms
     }
 
     fun cancel() {
@@ -28,6 +29,39 @@ class AutoOffDebounce(private val delayMs: Long, private val clock: () -> Long) 
         if (dueAt < 0 || clock() < dueAt) return false
         dueAt = -1L
         return true
+    }
+}
+
+/**
+ * HOG CarLink (обзор 12-12, 01 R3, ADR 0044): потеря Bluetooth во время ожидания ГУ - не уход машины, пока жива её Wi-Fi.
+ * Лог 2026-12-11 21:44: BT и Wi-Fi машины упали вместе (ГУ перезапускала радио), отбой через 10 с снял ожидание и сеть
+ * машины, BT вернулся через 2 с, вход в сеть занял 28 с вместо 10. Чистая логика, время снаружи.
+ */
+object AutoOffPolicy {
+    /** Отбой во время сессии и вне ожидания: как раньше. */
+    const val DEBOUNCE_MS = 10_000L
+    /** Отбой, пока ждём ГУ без сессии. */
+    const val WAIT_DEBOUNCE_MS = 30_000L
+    /** Сеть машины пропала недавно (ГУ перезапускает радио): ещё столько не гасим. */
+    const val NET_GRACE_MS = 30_000L
+    /** Пока сеть машины выдана, перепроверяем так часто. */
+    const val RECHECK_MS = 5_000L
+    /** Предел откладывания от первого срока отбоя: дальше гасим как раньше, что бы ни было с сетью. */
+    const val MAX_DEFER_MS = 5 * 60_000L
+
+    fun debounceMs(waiting: Boolean): Long = if (waiting) WAIT_DEBOUNCE_MS else DEBOUNCE_MS
+
+    /**
+     * Срок отбоя вышел, сессии нет, идёт ожидание. null - гасить сейчас; иначе через сколько перепроверить.
+     * [netAvailable] - сеть машины выдана; [sinceNetLostMs] - сколько прошло с её потери (null - не терялась в это ожидание);
+     * [deferredMs] - сколько уже откладываем.
+     */
+    fun deferMs(netAvailable: Boolean, sinceNetLostMs: Long?, deferredMs: Long): Long? {
+        if (deferredMs >= MAX_DEFER_MS) return null
+        val left = MAX_DEFER_MS - deferredMs
+        if (netAvailable) return minOf(RECHECK_MS, left)
+        if (sinceNetLostMs != null && sinceNetLostMs in 0 until NET_GRACE_MS) return minOf(NET_GRACE_MS - sinceNetLostMs, left)
+        return null
     }
 }
 
@@ -223,4 +257,22 @@ object CarPresencePolicy {
         1, 3 -> CarPresence.GONE
         else -> CarPresence.IGNORE
     }
+}
+
+/**
+ * HOG (ADR 0040, сводка поездки): «ГУ перезагрузилась» - Wi-Fi машины и Bluetooth пропали почти одновременно
+ * (ГУ гасит оба радио разом) **и машина вернулась** в течение [BACK_MS]. Без возвращения это обычное выключение
+ * зажигания в конце поездки. По отдельности потери - обычные всплески. Чистая логика.
+ */
+object HuReboot {
+    const val WINDOW_MS = 5_000L
+    const val BACK_MS = 3 * 60_000L
+
+    /** Машина снова здесь (ACL или сеть машины) через [nowMs] - [dropAt] после пары потерь: это перезагрузка. */
+    fun returned(dropAt: Long, nowMs: Long): Boolean = dropAt != 0L && nowMs >= dropAt && nowMs - dropAt <= BACK_MS
+
+    /** Обе потери известны (не 0), разнесены не больше [WINDOW_MS] и эта пара ещё не засчитана (позже [countedAt]). */
+    fun together(btGoneAt: Long, netLostAt: Long, countedAt: Long): Boolean =
+        btGoneAt != 0L && netLostAt != 0L && kotlin.math.abs(btGoneAt - netLostAt) <= WINDOW_MS &&
+            maxOf(btGoneAt, netLostAt) > countedAt
 }

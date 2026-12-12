@@ -338,4 +338,16 @@
     <string name="carprint_ask_no">Нет, спасибо</string>
     <string name="carprint_set_title">Отправлять данные ГУ</string>
     <string name="carprint_set_sub">Только технические данные, чтобы опознавать больше машин</string>
+    <!-- HOG (обзор 12-12: 01 R6, 01 R4, 01 R10, 03 R14, 03 R3, 01 R5/03 R6) -->
+    <string name="wl_beacon_direct_title">Адресный маяк (эксперимент)</string>
+    <string name="wl_beacon_direct_sub">Кроме широковещательного, слать маяк на шлюз сети машины. Для проверки в поездке.</string>
+    <string name="ready_restricted_title">Android ограничивает HOG CarLink</string>
+    <string name="ready_restricted_text">Приложение может не запуститься само, когда появится машина. Снимите ограничения батареи.</string>
+    <string name="ready_restricted_open">Открыть настройки</string>
+    <string name="mic_enable_action">Включить микрофон</string>
+    <string name="wl_cw_qr_download">Это ссылка на загрузку приложения, а не код сети. Найдите в настройках экрана машины код точки доступа (Wi-Fi).</string>
+    <string name="set_car_model">Ваша машина</string>
+    <string name="set_car_model_sub">Выберите машину вручную, если приложение её не узнало</string>
+    <string name="set_install_mode">Режим установки (для центров)</string>
+    <string name="set_install_mode_sub">Все шаги настройки с проверкой пробуждения и подключения, затем отчёт, которым вы делитесь сами</string>
 </resources>

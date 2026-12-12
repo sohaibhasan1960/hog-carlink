@@ -46,6 +46,18 @@ enum class StepId(val key: String) {
 
     /** HOG CarLink: машина по Bluetooth (CDM) и «Устройства поблизости»: автозапуск, когда машина включилась. */
     CAR_PICK("car_pick"),
+
+    /** HOG CarLink (03 R4): как машина подключается - сеть машины, хотспот телефона, Wi-Fi Direct или кабель (ConnKind). */
+    CONN("conn"),
+
+    /** HOG CarLink (03 R5): ACCESS_LOCAL_NETWORK на Android 17+, до шага сети машины. */
+    LOCAL_NET("local_net"),
+
+    /** HOG CarLink (01 R5 / 03 R6 м2): проверка пробуждения в режиме установки - экран погашен, Bluetooth переподключён, приложение встало само. */
+    WAKE("wake"),
+
+    /** HOG CarLink (03 R1): «Проверить подключение» - полное рукопожатие с сервером ГУ (AaServerCheck, ADR 0003). */
+    TRY("try"),
 }
 
 /**
@@ -77,15 +89,15 @@ object Readiness {
     val STEPS: List<StepInfo> = listOf(
         StepInfo(
             StepId.AA_DEV, R.string.step_aa_dev_title, R.array.step_aa_dev_list, null, null,
-            R.string.step_aa_dev_primary, null, R.string.onb_already_done, R.string.step_aa_dev_short,
+            R.string.step_aa_dev_primary, null, R.string.onb_skip, R.string.step_aa_dev_short,
         ),
         StepInfo(
             StepId.AA_UNKNOWN, R.string.step_aa_unknown_title, R.array.step_aa_unknown_list, null, R.string.step_aa_unknown_hint,
-            R.string.step_aa_unknown_primary, null, R.string.onb_already_done, R.string.step_aa_unknown_short,
+            R.string.step_aa_unknown_primary, null, R.string.onb_skip, R.string.step_aa_unknown_short,
         ),
         StepInfo(
             StepId.AUTOSTART, R.string.step_autostart_title, R.array.step_autostart_list, null, R.string.step_autostart_hint,
-            R.string.step_autostart_primary, null, R.string.onb_got_it, R.string.step_autostart_short,
+            R.string.step_autostart_primary, null, R.string.onb_skip, R.string.step_autostart_short,
         ),
         StepInfo(
             StepId.NOTIF, R.string.step_notif_title, R.array.step_notif_list, null, R.string.step_notif_hint,
@@ -107,8 +119,17 @@ object Readiness {
             StepId.LOCATION, R.string.step_location_title, R.array.step_location_list, null, R.string.step_location_hint,
             R.string.step_location_primary, null, R.string.onb_already_done, R.string.step_location_short,
         ),
-        // HOG CarLink: только беспровод на одной машине - шаги «Первое подключение по USB» и «Какая у вас машина» убраны
-        // (настройки по умолчанию уже под ГУ 800x480), вместо них - сеть машины и выбор машины по Bluetooth.
+        // HOG CarLink (обзор 12-12, 03 R4, ADR 0045): вопрос «как подключается машина» и шаги этого способа. Кабель снова
+        // со своим шагом «Первое подключение по USB»; «Какая у вас машина» - в Настройках › Дополнительно (03 R3).
+        // Видео по умолчанию - под ГУ ID.6 (ADR 0018), а не 800x480, как было написано здесь раньше.
+        StepInfo(
+            StepId.CONN, R.string.step_conn_title, null, R.string.step_conn_body, R.string.step_conn_hint,
+            R.string.onb_next, null, R.string.onb_back, R.string.step_conn_short,
+        ),
+        StepInfo(
+            StepId.LOCAL_NET, R.string.step_local_net_title, R.array.step_local_net_list, null, R.string.step_local_net_hint,
+            R.string.onb_allow, null, R.string.onb_later, R.string.step_local_net_short,
+        ),
         StepInfo(
             StepId.CAR_WIFI, R.string.step_car_wifi_title, null, R.string.step_car_wifi_body, R.string.step_car_wifi_hint,
             R.string.step_car_wifi_primary, null, R.string.onb_later, R.string.step_car_wifi_short,
@@ -116,6 +137,18 @@ object Readiness {
         StepInfo(
             StepId.CAR_PICK, R.string.step_car_pick_title, R.array.step_car_pick_list, null, R.string.step_car_pick_hint,
             R.string.step_car_pick_primary, null, R.string.onb_later, R.string.step_car_pick_short,
+        ),
+        StepInfo(
+            StepId.FIRST, R.string.step_first_title, R.array.step_first_list, null, R.string.step_first_hint,
+            R.string.step_first_primary, null, R.string.onb_back, R.string.step_first_short,
+        ),
+        StepInfo(
+            StepId.WAKE, R.string.step_wake_title, R.array.step_wake_list, null, R.string.step_wake_hint,
+            R.string.step_wake_primary, null, R.string.onb_later, R.string.step_wake_short,
+        ),
+        StepInfo(
+            StepId.TRY, R.string.step_try_title, null, R.string.step_try_body, null,
+            R.string.step_try_primary, null, R.string.onb_later, R.string.step_try_short,
         ),
     )
 
@@ -133,6 +166,11 @@ object Readiness {
         StepInfo(
             StepId.ACTIVATE, R.string.pa_title, R.array.step_activate_list, null, R.string.step_activate_hint,
             R.string.pa_button, null, R.string.onb_later, R.string.step_activate_short,
+        ),
+        // HOG CarLink (03 R3): выбор машины вручную - только из Настроек (не в пути онбординга)
+        StepInfo(
+            StepId.CAR, R.string.step_car_title, null, R.string.step_car_body, null,
+            R.string.step_car_apply, null, R.string.onb_back, R.string.step_car_short,
         ),
     )
 
@@ -164,6 +202,10 @@ object Readiness {
         StepId.CAR -> if (AaPrefs(ctx).carPreset != null) true else null      // пропуск - ручная отметка
         StepId.CAR_WIFI -> CarWifi(ctx).isSet
         StepId.CAR_PICK -> CarProfile(ctx).isSet && carBtGranted(ctx)
+        StepId.LOCAL_NET -> localNetGranted(ctx)
+        StepId.TRY -> SetupPrefs(ctx).tryOk.takeIf { it }      // не проверяли или не прошло - отметки вручную нет, только проверка
+        StepId.WAKE -> SetupPrefs(ctx).wakeOk.takeIf { it }
+        StepId.CONN -> SetupPrefs(ctx).connAnswered.takeIf { it }
         StepId.DEVMODE -> devSettingsEnabled(ctx)
         StepId.ACTIVATE -> DelegatedDesktopAccess.isReady(ctx)
         StepId.LOCATION -> try {
@@ -173,6 +215,14 @@ object Readiness {
         }
         else -> null
     }
+
+    /** ACCESS_LOCAL_NETWORK (Android 17+); ниже - разрешения нет, сеть открыта. */
+    fun localNetGranted(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < OnboardingPath.LOCAL_NET_SDK ||
+            ctx.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+
+    /** Шаги Android Auto, у которых «Пропустить» - не «Сделано» (03 R2): их выполнение проверить нельзя. */
+    val AA_MANUAL = setOf(StepId.AA_DEV, StepId.AA_UNKNOWN, StepId.AUTOSTART)
 
     fun carBtGranted(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 31 || ctx.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
@@ -295,4 +345,112 @@ object Readiness {
             AppLog.e("не открыть $action", e)
         }
     }
+}
+
+/**
+ * HOG CarLink (обзор 12-12, 01 R4): проверка готовности при каждом появлении машины ([com.yegorkapomidorka.headswap.link.car.CarTrigger.near]).
+ * Состояние «Ограничено» в батарее (isBackgroundRestricted) не даёт поднять основную службу из фона, будильники и
+ * BOOT_COMPLETED - а приложение его не видело. Строка `WL trigger readiness …` на каждое появление (не чаще раза в
+ * [MIN_GAP_MS]: ACL и CDM приходят вместе), и одно уведомление, пока приложение ограничено.
+ */
+object BackgroundCheck {
+    /** android.app.usage.UsageStatsManager.STANDBY_BUCKET_RESTRICTED. */
+    const val BUCKET_RESTRICTED = 45
+    const val MIN_GAP_MS = 60_000L
+    const val NOTIF_ID = 7330
+
+    class State(val batteryExempt: Boolean, val restricted: Boolean, val bucket: Int, val cdm: Boolean?)
+
+    /** «Ограничено»: сам флаг или корзина RESTRICTED. Чистая логика. */
+    fun limited(s: State): Boolean = s.restricted || s.bucket >= BUCKET_RESTRICTED
+
+    /** Имя корзины для WL. */
+    fun bucketName(b: Int): String = when {
+        b <= 0 -> "unknown"
+        b <= 5 -> "exempted"
+        b <= 10 -> "active"
+        b <= 20 -> "working"
+        b <= 30 -> "frequent"
+        b <= 40 -> "rare"
+        b <= 45 -> "restricted"
+        else -> "never"
+    }
+
+    /** Уведомлять ли: ограничено и в этот раз ещё не уведомляли ([notified] сбрасывается, когда ограничение снято). */
+    fun shouldNotify(s: State, notified: Boolean): Boolean = limited(s) && !notified
+
+    @Volatile private var lastAt = 0L
+
+    fun read(ctx: android.content.Context): State {
+        val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+        val usm = ctx.getSystemService(android.app.usage.UsageStatsManager::class.java)
+        val cdm: Boolean? = try {
+            val m = ctx.getSystemService(android.companion.CompanionDeviceManager::class.java)
+            if (Build.VERSION.SDK_INT >= 33) m.myAssociations.isNotEmpty() else @Suppress("DEPRECATION") m.associations.isNotEmpty()
+        } catch (_: Exception) {
+            null
+        }
+        return State(
+            batteryExempt = try { Readiness.batteryOk(ctx) } catch (_: Exception) { false },
+            restricted = try { am.isBackgroundRestricted } catch (_: Exception) { false },
+            bucket = try { usm.appStandbyBucket } catch (_: Exception) { 0 },
+            cdm = cdm,
+        )
+    }
+
+    /** Машина рядом: записать в WL и, если ограничено, один раз сказать человеку. */
+    fun onCarNear(ctx: android.content.Context, source: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (lastAt != 0L && now - lastAt < MIN_GAP_MS) return
+        lastAt = now
+        try {
+            val s = read(ctx)
+            com.yegorkapomidorka.headswap.link.diag.WLog.ev(
+                com.yegorkapomidorka.headswap.link.diag.WLog.TRIGGER, "readiness", "src" to source,
+                "battery" to if (s.batteryExempt) "exempt" else "optimized", "restricted" to s.restricted,
+                "bucket" to bucketName(s.bucket), "cdm" to (s.cdm?.toString() ?: "?"),
+            )
+            // HOG (ADR 0040): та же готовность в формате сводки поездки (только числа и 0/1)
+            com.yegorkapomidorka.headswap.link.diag.WLog.ev(
+                "trip", "ready", "batOpt" to if (s.batteryExempt) 0 else 1, "bgRestricted" to if (s.restricted) 1 else 0,
+                "bucket" to s.bucket, "cdm" to if (s.cdm == true) 1 else 0,
+            )
+            val sp = ctx.applicationContext.getSharedPreferences("hog_readiness", android.content.Context.MODE_PRIVATE)
+            val notified = sp.getBoolean("restricted_notified", false)
+            if (!limited(s)) {
+                if (notified) sp.edit().putBoolean("restricted_notified", false).apply()
+                return
+            }
+            if (!shouldNotify(s, notified)) return
+            notifyRestricted(ctx)
+            sp.edit().putBoolean("restricted_notified", true).apply()
+        } catch (e: Exception) {
+            AppLog.e("проверка готовности при появлении машины", e)
+        }
+    }
+
+    private fun notifyRestricted(ctx: android.content.Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        // тот же канал, что у службы моста: служба могла ни разу не подняться (ограничение как раз мешает)
+        nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL, ctx.getString(R.string.notif_channel_bridge), NotificationManager.IMPORTANCE_LOW))
+        val open = android.app.PendingIntent.getActivity(
+            ctx, NOTIF_ID,
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = ctx.getString(R.string.ready_restricted_text)
+        val n = android.app.Notification.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_headswap)
+            .setContentTitle(ctx.getString(R.string.ready_restricted_title))
+            .setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .addAction(android.app.Notification.Action.Builder(null, ctx.getString(R.string.ready_restricted_open), open).build())
+            .setAutoCancel(true)
+            .build()
+        nm.notify(NOTIF_ID, n)
+        com.yegorkapomidorka.headswap.link.diag.WLog.ev(com.yegorkapomidorka.headswap.link.diag.WLog.TRIGGER, "readiness-notify", "why" to "restricted")
+    }
+
+    private const val CHANNEL = "bridge"
 }

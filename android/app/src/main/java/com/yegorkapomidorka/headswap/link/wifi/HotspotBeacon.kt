@@ -11,6 +11,8 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.SocketException
 import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** IPv4-интерфейс локальной сети, куда шлём маяк: хотспот телефона (ветка B) или сеть ГУ, куда вошёл телефон (C′). */
@@ -88,11 +90,18 @@ object BeaconCodec {
     fun isProbe(data: ByteArray, len: Int): Boolean = String(data, 0, len, Charsets.ISO_8859_1).contains("carlifehost")
 }
 
-/** HOG: темп маяка: после [SLOW_AFTER_MS] без подключения ГУ - в [FACTOR] раз реже. */
+/**
+ * HOG: темп маяка: после [SLOW_AFTER_MS] без подключения ГУ - в [FACTOR] раз реже.
+ * Обзор 12-12 (01 R7): раньше время считалось от начала круга ожидания, а круг (10 мин) не длиннее порога - замедление
+ * не наступало никогда. Теперь от начала ожидания машины (waitSince сервиса), а порог - бюджет удержания процессора
+ * ([WaitWake.BUDGET_MS]): пока процессор держим ради маяка, маяк полный; бюджет кончился - реже.
+ */
 object BeaconPace {
-    const val SLOW_AFTER_MS = 10 * 60_000L
+    const val SLOW_AFTER_MS = WaitWake.BUDGET_MS
     const val FACTOR = 3
     fun slow(runningMs: Long): Boolean = runningMs >= SLOW_AFTER_MS
+    /** От начала ожидания [sinceMs], а не от начала круга. */
+    fun slowAt(nowMs: Long, sinceMs: Long): Boolean = slow(nowMs - sinceMs)
     fun intervalMs(base: Long, slow: Boolean): Long = if (slow) base * FACTOR else base
     fun sweepMs(base: Long, slow: Boolean): Long = if (slow) base * FACTOR else base
 }
@@ -117,6 +126,10 @@ class HotspotBeacon(
      * интерфейсе. Список [ifaces] вызывающий сужает до интерфейса этой сети сам. null - как раньше.
      */
     private val bindNetwork: Network? = null,
+    /** HOG (01 R7): начало ожидания машины для [BeaconPace]; null - начало этого маяка (как раньше). */
+    private val paceSince: (() -> Long)? = null,
+    /** HOG (01 R6, опыт [BeaconExperiment]): кому ещё слать маяк напрямую каждый круг (шлюз сети машины); пусто - как раньше. */
+    private val directTo: () -> List<InetAddress> = { emptyList() },
 ) {
     private val running = AtomicBoolean(false)
     private var sender: Thread? = null
@@ -130,6 +143,12 @@ class HotspotBeacon(
         private set
     @Volatile var probes = 0L
         private set
+    /** HOG (01 R6): маяков, отправленных напрямую ([directTo]). */
+    @Volatile var directSent = 0L
+        private set
+
+    /** Ответчик 8999 открыт и привязан (для тестов: ждать защёлкой, а не часами). */
+    internal val probeBound = CountDownLatch(1)
 
     /** Фактический порт ответчика (в тестах 0 = любой). -1, пока не открыт. */
     val probePortBound: Int get() = probeSocket?.localPort ?: -1
@@ -148,7 +167,15 @@ class HotspotBeacon(
         if (!running.compareAndSet(true, false)) return
         probeSocket?.close()
         sender?.interrupt()
-        WLog.ev("udp", "beacon-stop", "why" to why, "sent" to sent, "failed" to failed, "probes" to probes)
+        responder?.interrupt()
+        WLog.ev("udp", "beacon-stop", "why" to why, "sent" to sent, "failed" to failed, "probes" to probes, "direct" to directSent)
+    }
+
+    /** Дождаться конца обеих нитей после [stop] (тесты: проверять состояние только после остановки). */
+    internal fun join(timeoutMs: Long): Boolean {
+        sender?.join(timeoutMs)
+        responder?.join(timeoutMs)
+        return sender?.isAlive != true && responder?.isAlive != true
     }
 
     private fun refresh(): List<LanIface> {
@@ -183,6 +210,7 @@ class HotspotBeacon(
         var lastSummary = clock()
         val started = clock()
         var slowLogged = false
+        val firstDirect = HashSet<String>()
         try {
             openSender().use { s ->
                 s.broadcast = true
@@ -191,10 +219,11 @@ class HotspotBeacon(
                     val list = refresh()
                     // HOG: долго никто не отвечает (сидим в машине без CarLife, ГУ выключена) - маяк реже: радио и
                     // процессор не будятся каждые 2 с часами (ревью 2026-12-03, п.12)
-                    val slow = BeaconPace.slow(now - started)
+                    val since = paceSince?.invoke()?.takeIf { it > 0L } ?: started
+                    val slow = BeaconPace.slowAt(now, since)
                     if (slow && !slowLogged) {
                         slowLogged = true
-                        WLog.ev("udp", "beacon-slow", "afterMs" to now - started)
+                        WLog.ev("udp", "beacon-slow", "afterMs" to now - since, "roundMs" to now - started)
                     }
                     val sweep = bindNetwork == null && now - lastSweep >= BeaconPace.sweepMs(sweepMs, slow)
                     if (sweep) lastSweep = now
@@ -217,9 +246,10 @@ class HotspotBeacon(
                             WLog.ev("udp", "sweep", "iface" to i.name, "hosts" to i.hosts().size)
                         }
                     }
+                    sendDirect(s, firstDirect)
                     if (now - lastSummary >= SUMMARY_MS) {
                         lastSummary = now
-                        WLog.ev("udp", "beacon", "sent" to sent, "failed" to failed, "probes" to probes, "ifaces" to list.joinToString(",") { it.name })
+                        WLog.ev("udp", "beacon", "sent" to sent, "failed" to failed, "probes" to probes, "direct" to directSent, "ifaces" to list.joinToString(",") { it.name })
                     }
                     Thread.sleep(BeaconPace.intervalMs(intervalMs, slow))
                 }
@@ -227,6 +257,27 @@ class HotspotBeacon(
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
             WLog.ev("udp", "beacon-dead", "err" to "${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    /** HOG (01 R6): маяк напрямую на адреса [directTo], рядом с широковещательным (тот не меняется). */
+    // Адрес шлюза в журнал не пишем (обзор G2, ي1): только что отправка была и чем кончилась.
+    private fun sendDirect(s: DatagramSocket, first: MutableSet<String>) {
+        val targets = try {
+            directTo()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        for (t in targets) {
+            if (!running.get()) return
+            try {
+                s.send(DatagramPacket(BeaconCodec.BEACON, BeaconCodec.BEACON.size, t, beaconPort))
+                if (first.add("direct-ok")) WLog.ev("udp", "beacon-direct", "res" to "ok", "targets" to targets.size)
+                directSent++      // после строки: тест, увидевший счётчик, видит и строку
+            } catch (e: Exception) {
+                if (first.add("direct-err:" + e.javaClass.simpleName)) WLog.ev("udp", "beacon-direct-fail", "err" to e.javaClass.simpleName)
+                failed++
+            }
         }
     }
 
@@ -255,6 +306,7 @@ class HotspotBeacon(
             if (bindNetwork != null) bindToNetwork(s, bindNetwork, "probe")
             s.reuseAddress = true
             s.bind(InetSocketAddress(probePort))
+            probeBound.countDown()
             WLog.ev("udp", "probe-listen", "port" to s.localPort)
             val buf = ByteArray(1500)
             s.use {

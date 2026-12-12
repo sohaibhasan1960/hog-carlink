@@ -69,6 +69,8 @@ import com.yegorkapomidorka.headswap.link.TransportCaps
 import com.yegorkapomidorka.headswap.link.bt.CarBtState
 import com.yegorkapomidorka.headswap.link.bt.CarlifeBtProbe
 import com.yegorkapomidorka.headswap.link.car.AutoOffDebounce
+import com.yegorkapomidorka.headswap.link.car.AutoOffPolicy
+import com.yegorkapomidorka.headswap.link.car.HuReboot
 import com.yegorkapomidorka.headswap.link.car.BT_HINT_MS
 import com.yegorkapomidorka.headswap.link.car.BtReconnectHint
 import com.yegorkapomidorka.headswap.link.car.CAR_NET_DELAY_MS
@@ -87,6 +89,7 @@ import com.yegorkapomidorka.headswap.link.diag.WLog
 import com.yegorkapomidorka.headswap.link.wifi.HotspotBeacon
 import com.yegorkapomidorka.headswap.link.wifi.WaitWake
 import com.yegorkapomidorka.headswap.link.wifi.WaitBudget
+import com.yegorkapomidorka.headswap.link.wifi.DailyWaitCap
 import com.yegorkapomidorka.headswap.link.wifi.LanIface
 import com.yegorkapomidorka.headswap.ui.HeadswapNotification
 import java.util.concurrent.Executors
@@ -146,12 +149,12 @@ class BridgeService : Service() {
     /** USB-сессия кончилась при машине рядом: через [USB_TO_AIR_MS] начнём ждать по воздуху. Только главная нить. */
     private var usbToAirPending = false
     private val usbToAirTick = Runnable { usbToAir() }
-    private val autoOff = AutoOffDebounce(AUTO_OFF_DEBOUNCE_MS) { SystemClock.elapsedRealtime() }
+    private val autoOff = AutoOffDebounce(AutoOffPolicy.DEBOUNCE_MS) { SystemClock.elapsedRealtime() }
     /** HOG: срок ещё не наступил (тик пришёл раньше часов debounce) - не теряем отбой, а ждём ещё (лог 2026-11-25 11:14). */
     private val autoOffTick: Runnable = object : Runnable {
         override fun run() {
             when {
-                autoOff.fire() -> applyAutoOff()
+                autoOff.fire() -> onAutoOffDue()
                 autoOff.pending -> main.postDelayed(this, AUTO_OFF_RECHECK_MS)
             }
         }
@@ -309,10 +312,24 @@ class BridgeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_MIC_FG) {
             // HOG: приложение на экране - сейчас Android даст тип microphone (из фона - нет, и AA слышит тишину)
+            val fromNotif = intent.getBooleanExtra(EXTRA_FROM_NOTIF, false)
+            if (fromNotif) WLog.ev(WLog.LINK, "mic-fg-notif", "session" to (session != null || host != null), "waiting" to linkWaiting)
             if (session != null || host != null || linkWaiting) {
                 startForegroundTyped(HeadswapNotification.build(this, CHANNEL, NOTIF_ID))
                 if (micTyped) getSystemService(NotificationManager::class.java).cancel(MIC_NOTIF_ID)
+                if (fromNotif) WLog.ev(WLog.LINK, "mic-fg-notif-result", "micTyped" to micTyped)
             } else {
+                // HOG (01 R10): кнопка уведомления стартует службу через startForegroundService - без startForeground
+                // за 5 с Android роняет приложение. Сессии уже нет: выйти на передний план и сразу уйти
+                if (fromNotif) {
+                    try {
+                        startForegroundTyped(HeadswapNotification.build(this, CHANNEL, NOTIF_ID))
+                    } catch (e: Exception) {
+                        WLog.ev(WLog.LINK, "mic-fg-notif-fail", "err" to e.javaClass.simpleName)
+                    }
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    getSystemService(NotificationManager::class.java).cancel(MIC_NOTIF_ID)
+                }
                 stopSelfResult(startId)
             }
             return stickiness()
@@ -596,6 +613,13 @@ class BridgeService : Service() {
                 }
             } },
             bindNetwork = carNetwork,
+            paceSince = { waitSince },      // HOG (01 R7): замедление от начала ожидания машины, а не круга
+            // HOG (01 R6, ADR 0046): опыт, по умолчанию выключен - маяк ещё и на шлюз сети машины (адрес ГУ)
+            directTo = if (carNetwork != null && com.yegorkapomidorka.headswap.link.wifi.BeaconExperiment.directed(this)) {
+                val gw = com.yegorkapomidorka.headswap.link.wifi.BeaconExperiment.gateways(this, carNetwork)
+                WLog.ev(WLog.LINK, "beacon-direct-on", "targets" to gw.size)
+                ({ gw })
+            } else ({ emptyList() }),
             onIfaces = { list ->
                 // Wi-Fi Direct-машине хотспот не нужен, а включённый он занимает Wi-Fi Direct (h214): не просим его включить
                 CarLifeState.wireless = if (list.isEmpty()) {
@@ -628,6 +652,7 @@ class BridgeService : Service() {
         staOpenLogged.set(false)
         notePrevWaitP2p()
         waitSince = SystemClock.elapsedRealtime()
+        netStageLogged = false
         carBtNear = false
         carNetRetries = 0
         carNetInstantRetries = 0
@@ -788,6 +813,12 @@ class BridgeService : Service() {
 
     private fun onCarNetAvailable(@Suppress("UNUSED_PARAMETER") network: Network) {
         markCarSeen()
+        carBack()
+        // HOG (ADR 0040): этап «телефон в сети ГУ» для сводки поездки - раз за ожидание (P2P - по `WL p2p joined`)
+        if (!netStageLogged) {
+            netStageLogged = true
+            WLog.ev("trip", "stage", "name" to "net", "via" to "car-wifi")
+        }
         carNetRetries = 0
         carNetInstantRetries = 0
         carNetRotations = 0
@@ -860,6 +891,8 @@ class BridgeService : Service() {
 
     private fun onCarNetLost() {
         markCarSeen()
+        carNetLostAt = SystemClock.elapsedRealtime()      // HOG (01 R3): недавняя потеря сети машины откладывает отбой
+        checkHuReboot()
         if (!wifiBMode || stopRequested || session != null) return
         restartForCarNet()
         scheduleCarNet()
@@ -870,6 +903,7 @@ class BridgeService : Service() {
 
     /** ACL_CONNECTED выбранной машины: ждать по Wi-Fi, пока она рядом. Идущую сессию (USB или воздух) не трогаем. */
     private fun onCarAuto() {
+        carBack()
         if (!BuildConfig.WIRELESS_BETA) {
             AppLog.i("сервис: беспровод в этой сборке выключен")
             failStart()
@@ -899,7 +933,7 @@ class BridgeService : Service() {
         WLog.ev(WLog.TRIGGER, "auto-start")
     }
 
-    /** ACL_DISCONNECTED выбранной машины: гасим не сразу (всплески ACL у ГУ), а через [AUTO_OFF_DEBOUNCE_MS]. */
+    /** ACL_DISCONNECTED выбранной машины: гасим не сразу (всплески ACL у ГУ), а через [AutoOffPolicy.debounceMs]. */
     private fun onCarAutoOff() {
         if (session == null && host == null && !linkWaiting && !wifiBMode) {
             // сервис поднят с нуля только ради отбоя (процесс убит, ресивер дошёл до пустого сервиса): гасить нечего
@@ -907,20 +941,88 @@ class BridgeService : Service() {
             finish()
             return
         }
-        autoOff.arm()
+        btGoneAt = SystemClock.elapsedRealtime()
+        checkHuReboot()
+        // HOG (01 R3, ADR 0044): пока ждём ГУ без сессии, BT мигает вместе с радио ГУ - отбой дольше
+        val ms = AutoOffPolicy.debounceMs(waiting = session == null && wifiBMode && autoStarted)
+        autoOffDeferSince = 0L
+        autoOff.arm(ms)
         main.removeCallbacks(autoOffTick)
-        main.postDelayed(autoOffTick, AUTO_OFF_DEBOUNCE_MS)
-        // HOG: Handler считает uptime, а в глубоком сне он стоит - с выключенным экраном отбой мог сильно опоздать.
-        // Короткий частичный wake lock на время отбоя (сам отпускается через AUTO_OFF_WAKE_MS), ревью п.5
+        main.postDelayed(autoOffTick, ms)
+        holdAutoOffWake(ms)
+        WLog.ev(WLog.TRIGGER, "auto-off-armed", "ms" to ms)
+    }
+
+    /**
+     * HOG: Handler считает uptime, а в глубоком сне он стоит - с выключенным экраном отбой мог сильно опоздать.
+     * Короткий частичный wake lock на время отбоя (сам отпускается через [ms] + [AUTO_OFF_WAKE_MARGIN_MS]), ревью п.5
+     */
+    private fun holdAutoOffWake(ms: Long) {
         try {
             autoOffWake = (autoOffWake ?: getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:auto-off").apply { setReferenceCounted(false) })
-                .also { it.acquire(AUTO_OFF_WAKE_MS) }
+                .also { it.acquire(ms + AUTO_OFF_WAKE_MARGIN_MS) }
         } catch (e: Exception) {
             // HOG: без этого замка автоотключение может проспать (п.5): отказ - в журнал, а не молча (ревью п.96)
             WLog.ev(WLog.TRIGGER, "auto-off-wake-fail", "err" to e.javaClass.simpleName)
         }
-        WLog.ev(WLog.TRIGGER, "auto-off-armed", "ms" to AUTO_OFF_DEBOUNCE_MS)
+    }
+
+    /** HOG (01 R3): начало откладывания отбоя (elapsedRealtime); 0 - не откладываем. Только главная нить. */
+    private var autoOffDeferSince = 0L
+    /** HOG (01 R3): когда сеть машины последний раз пропала; 0 - не пропадала. Только главная нить. */
+    private var carNetLostAt = 0L
+
+    /** HOG (ADR 0040): BT машины пропал (ACL_DISCONNECTED), пара потерь уже засчитана как перезагрузка ГУ. Главная нить. */
+    private var btGoneAt = 0L
+    private var huRebootAt = 0L
+
+    /** Этап `trip stage name=net` уже записан в этом ожидании. */
+    private var netStageLogged = false
+
+    /** Пара потерь BT + сеть машины: запоминаем; `trip hu-reboot` - только если машина вернётся ([carBack]). */
+    private fun checkHuReboot() {
+        if (!HuReboot.together(btGoneAt, carNetLostAt, huRebootAt)) return
+        huRebootAt = maxOf(btGoneAt, carNetLostAt)
+        huDropGapMs = kotlin.math.abs(btGoneAt - carNetLostAt)
+    }
+
+    private var huDropGapMs = 0L
+
+    /** Машина снова рядом (ACL или сеть машины): если недавно пропали оба радио - ГУ перезагрузилась. */
+    private fun carBack() {
+        val now = SystemClock.elapsedRealtime()
+        if (!HuReboot.returned(huRebootAt, now)) return
+        WLog.ev("trip", "hu-reboot", "gapMs" to huDropGapMs, "backMs" to now - huRebootAt)
+        huRebootAt = now      // одна строка на перезагрузку
+    }
+
+    /**
+     * HOG (01 R3, ADR 0044): срок отбоя вышел. Во время ожидания без сессии сеть машины жива или пропала только что -
+     * машина не ушла, BT мигнул вместе с радио ГУ: откладываем ([AutoOffPolicy.deferMs], не дольше 5 мин), иначе как раньше.
+     */
+    private fun onAutoOffDue() {
+        if (session == null && wifiBMode && autoStarted && !stopRequested) {
+            val now = SystemClock.elapsedRealtime()
+            if (autoOffDeferSince == 0L) autoOffDeferSince = now
+            val deferred = now - autoOffDeferSince
+            val lost = carNetLostAt.takeIf { it != 0L && it >= waitSince }?.let { now - it }
+            val net = carNetImpl?.state
+            val d = AutoOffPolicy.deferMs(net == CarNetState.AVAILABLE, lost, deferred)
+            if (d != null) {
+                WLog.ev(WLog.TRIGGER, "auto-off-defer", "net" to net?.label, "lostMs" to lost, "deferredMs" to deferred, "ms" to d)
+                autoOff.arm(d)
+                main.removeCallbacks(autoOffTick)
+                main.postDelayed(autoOffTick, d)
+                holdAutoOffWake(d)
+                return
+            }
+            // ADR 0044: why=max - упёрлись в потолок откладывания, why=net - сеть машины пропала давно
+            if (deferred > 0L) WLog.ev(WLog.TRIGGER, "auto-off-defer-end", "why" to if (deferred >= AutoOffPolicy.MAX_DEFER_MS) "max" else "net",
+                "net" to net?.label, "lostMs" to lost, "deferredMs" to deferred)
+        }
+        autoOffDeferSince = 0L
+        applyAutoOff()
     }
 
     private var autoOffWake: PowerManager.WakeLock? = null
@@ -933,6 +1035,10 @@ class BridgeService : Service() {
     }
 
     private fun cancelAutoOff() {
+        if (autoOffDeferSince != 0L) {
+            WLog.ev(WLog.TRIGGER, "auto-off-defer-cancel", "deferredMs" to SystemClock.elapsedRealtime() - autoOffDeferSince)
+            autoOffDeferSince = 0L
+        }
         autoOff.cancel()
         main.removeCallbacks(autoOffTick)
         releaseAutoOffWake()
@@ -1819,6 +1925,29 @@ class BridgeService : Service() {
     /** Сервис закрывается (finish/onDestroy): новых блокировок ожидания не брать, даже если поток ожидания ещё в open(). */
     private var waitWakeClosed = false
 
+    /** HOG (01 R8): суточный учёт удержания (DailyWaitCap) в своих настройках: переживает смерть процесса. */
+    private fun dailyPrefs() = getSharedPreferences("hog_wait_wake", MODE_PRIVATE)
+
+    private fun today(): Long = java.time.LocalDate.now().toEpochDay()
+
+    private fun dailyWaitLeft(): Long = try {
+        val p = dailyPrefs()
+        DailyWaitCap.remaining(today(), p.getLong("day", -1L), p.getLong("used_ms", 0L))
+    } catch (_: Exception) {
+        WaitWake.DAILY_MS
+    }
+
+    private fun dailyWaitSpent(heldMs: Long) {
+        try {
+            val p = dailyPrefs()
+            val t = today()
+            val used = DailyWaitCap.used(t, p.getLong("day", -1L), p.getLong("used_ms", 0L), heldMs)
+            p.edit().putLong("day", t).putLong("used_ms", used).apply()
+            if (used >= WaitWake.DAILY_MS) WLog.ev(WLog.LINK, "wait-wake-daily", "usedMs" to used, "capMs" to WaitWake.DAILY_MS)
+        } catch (_: Exception) {
+        }
+    }
+
     /** HOG: процессор не спит, пока в сети машины ждём ГУ; срок - не дольше одного круга ожидания (WaitWake.timeoutMs). */
     private fun holdWaitWake(waitMs: Long) {
         try {
@@ -1826,11 +1955,18 @@ class BridgeService : Service() {
                 // ревью: Стоп или onDestroy, пока поток был в open() - pendingTcp6 ещё null, abort его не достал
                 if (waitWakeClosed || !alive) return
                 val now = SystemClock.elapsedRealtime()
-                val left = waitBudget.remaining(now)
-                if (left <= 0L) {
+                val perCar = waitBudget.remaining(now)
+                if (perCar <= 0L) {
                     WLog.ev(WLog.LINK, "wait-wake-skip", "why" to "budget", "capMs" to WaitWake.BUDGET_MS)
                     return
                 }
+                // HOG (01 R8): и суточный предел поверх бюджета на появление
+                val daily = dailyWaitLeft()
+                if (daily <= 0L) {
+                    WLog.ev(WLog.LINK, "wait-wake-skip", "why" to "daily", "capMs" to WaitWake.DAILY_MS)
+                    return
+                }
+                val left = minOf(perCar, daily)
                 val ms = minOf(WaitWake.timeoutMs(waitMs), left)
                 val w = waitWake ?: getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "headswap:wait-car")
@@ -1857,6 +1993,7 @@ class BridgeService : Service() {
                 if (waitWakeAt != 0L) {
                     heldMs = minOf(now - waitWakeAt, waitWakeMs)
                     waitBudget.spent(heldMs, now)
+                    dailyWaitSpent(heldMs)
                     waitWakeAt = 0L
                 }
                 if (w != null && w.isHeld) w.release()
@@ -2151,11 +2288,22 @@ class BridgeService : Service() {
             }
         }
 
-        /** AA просит микрофон, ГУ не шлёт звук, а телефонный заглушен системой: сказать, как включить. */
+        /** HOG (01 R10): ACTION_MIC_FG пришёл с кнопки уведомления (startForegroundService), а не из MainActivity. */
+        private const val EXTRA_FROM_NOTIF = "from_notif"
+
+        /**
+         * AA просит микрофон, ГУ не шлёт звук, а телефонный заглушен системой: сказать, как включить.
+         * HOG (обзор 12-12, 01 R10): кнопка «تفعيل الميكروفون» - нажатие на уведомление само даёт право на тип microphone
+         * (исключение while-in-use), открывать приложение за рулём не нужно. Касание текста по-прежнему открывает приложение.
+         */
         fun micMutedHint(ctx: Context) {
             if (micTyped) return
             val open = PendingIntent.getActivity(
                 ctx, 7, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val enable = PendingIntent.getForegroundService(
+                ctx, 17, Intent(ctx, BridgeService::class.java).setAction(ACTION_MIC_FG).putExtra(EXTRA_FROM_NOTIF, true),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val n = Notification.Builder(ctx, CHANNEL)
@@ -2164,6 +2312,7 @@ class BridgeService : Service() {
                 .setContentText(ctx.getString(R.string.mic_muted_text))
                 .setStyle(Notification.BigTextStyle().bigText(ctx.getString(R.string.mic_muted_text)))
                 .setContentIntent(open)
+                .addAction(Notification.Action.Builder(null, ctx.getString(R.string.mic_enable_action), enable).build())
                 .setAutoCancel(true)
                 .build()
             ctx.getSystemService(NotificationManager::class.java).notify(MIC_NOTIF_ID, n)
@@ -2179,10 +2328,9 @@ class BridgeService : Service() {
         /** Пауза перед новым ожиданием после обрыва беспроводной сессии. */
         private const val WIFI_B_REARM_MS = 1_500L
         /** Авторежим: сколько ждать нового ACL_CONNECTED после ACL_DISCONNECTED, прежде чем гасить ожидание. */
-        private const val AUTO_OFF_DEBOUNCE_MS = 10_000L
         private const val AUTO_OFF_RECHECK_MS = 1_000L
-        /** HOG: потолок wake lock на время отбоя (с запасом к AUTO_OFF_DEBOUNCE_MS). */
-        private const val AUTO_OFF_WAKE_MS = 20_000L
+        /** HOG: запас wake lock сверх срока отбоя ([AutoOffPolicy.debounceMs] или откладывания). */
+        private const val AUTO_OFF_WAKE_MARGIN_MS = 10_000L
         private const val SESSION_WAKE_MS = 4 * 60 * 60 * 1000L
         private const val SESSION_WAKE_RENEW_MS = 60 * 60 * 1000L
         /** Авторежим: через сколько ожидания без 6/6 показать подсказку про Wi-Fi. */
