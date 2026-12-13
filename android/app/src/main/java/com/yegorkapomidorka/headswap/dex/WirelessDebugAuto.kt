@@ -6,6 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.edit
@@ -38,6 +40,9 @@ internal object WirelessDebugAuto {
     const val OFF_DELAY_MS = 35_000L
     /** Сбоев автозапуска подряд, после которых машина его больше не запускает - до ручной активации или успеха. */
     const val MAX_AUTO_FAILS = 3
+    /** Сколько живёт просьба «включите беспроводную отладку» с кнопки активации. */
+    const val REQUEST_MS = 10 * 60_000L
+    private const val MAX_NETS = 8
 
     enum class Off { TURN_OFF, NOT_OURS, KEEP_REQUIRED, NO_PERMISSION, ALREADY_OFF }
 
@@ -58,13 +63,19 @@ internal object WirelessDebugAuto {
     fun forgetMark(decision: Off, oursAt: Long, now: Long): Boolean =
         decision == Off.ALREADY_OFF && (now - oursAt >= STALE_MS || now < oursAt)
 
-    fun mayAutoStart(enabled: Boolean, canWrite: Boolean, paired: Boolean, busy: Boolean, now: Long, lastAuto: Long, fails: Int = 0): Boolean =
-        enabled && canWrite && paired && !busy && fails < MAX_AUTO_FAILS &&
+    fun mayAutoStart(enabled: Boolean, canWrite: Boolean, paired: Boolean, busy: Boolean, now: Long, lastAuto: Long,
+                     fails: Int = 0, knownNet: Boolean = true): Boolean =
+        enabled && canWrite && paired && !busy && knownNet && fails < MAX_AUTO_FAILS &&
             (lastAuto <= 0 || now - lastAuto >= COOLDOWN_MS || now < lastAuto)
 
-    /** Первое сопряжение (или после сброса ключа): человек включил отладку для нас - отметить как нашу. */
-    fun claim(enabled: Boolean, debugOn: Boolean, firstPairing: Boolean, alreadyOurs: Boolean): Boolean =
-        enabled && debugOn && firstPairing && !alreadyOurs
+    /**
+     * Человек включил отладку по нашей просьбе - отметить как нашу: первое сопряжение (или после сброса ключа), либо
+     * мы недавно ([REQUEST_MS]) показали «включите беспроводную отладку».
+     */
+    fun claim(enabled: Boolean, debugOn: Boolean, firstPairing: Boolean, alreadyOurs: Boolean, requested: Boolean = false): Boolean =
+        enabled && debugOn && (firstPairing || requested) && !alreadyOurs
+
+    fun requestedRecently(requestedAt: Long, now: Long): Boolean = requestedAt > 0 && now >= requestedAt && now - requestedAt < REQUEST_MS
 
     fun stale(oursAt: Long, now: Long): Boolean = oursAt > 0 && (now - oursAt >= STALE_MS || now < oursAt)
 
@@ -98,6 +109,41 @@ internal object WirelessDebugAuto {
         if (!on) Thread({ turnOffIfOurs(app, "switch-off", force = true) }, "wda-off").start()
     }
 
+    /** Кнопка «Активировать» может не вести в настройки: отладку включит сама активация. */
+    fun selfSwitch(ctx: Context): Boolean = enabled(ctx) && canWrite(ctx)
+
+    /** Кнопка показала «включите беспроводную отладку»: включённое в ответ - наше. */
+    fun requested(ctx: Context) = prefs(ctx).edit { putLong(PREF_REQUESTED_AT, System.currentTimeMillis()) }
+
+    /** Отладка уже включена ради нас (сопряжение прошло): отметить как нашу, если ещё не отмечена. */
+    fun claimNow(ctx: Context, why: String) {
+        if (!claim(enabled(ctx), debugOn(ctx), firstPairing = true, alreadyOurs = ours(ctx))) return
+        prefs(ctx).edit(commit = true) { putLong(PREF_OURS_AT, System.currentTimeMillis()) }
+        scheduleSweep(ctx)
+        AppLog.i("WDA claimed why=$why")
+    }
+
+    /**
+     * Сеть Wi-Fi без имени и без геолокации: хеш шлюза и своего префикса. Нужен только чтобы автозапуск из машины шёл
+     * в сети, где активация с телефона уже удалась: в новой сети Android спрашивает «разрешить отладку в этой сети».
+     * Совпадение хешей у разных сетей возможно - тогда диалог покажется один раз, и счётчик остановит повторы.
+     */
+    private fun netKey(ctx: Context): String? = runCatching {
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val net = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+            ?: return null
+        val lp = cm.getLinkProperties(net) ?: return null
+        val gw = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway != null }?.gateway?.hostAddress
+        val own = lp.linkAddresses.firstOrNull { it.address is java.net.Inet4Address }?.let { "${it.address.hostAddress}/${it.prefixLength}" }
+        val raw = "wda|$gw|${own?.substringBeforeLast('.')}|${own?.substringAfter('/')}"
+        if (gw == null && own == null) null
+        else java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    private fun knownNet(ctx: Context): Boolean = netKey(ctx)?.let { it in nets(ctx) } ?: false
+
+    private fun nets(ctx: Context): List<String> = prefs(ctx).getString(PREF_NETS, "").orEmpty().split(',').filter { it.isNotEmpty() }
+
     private fun oursAt(ctx: Context): Long = prefs(ctx).getLong(PREF_OURS_AT, 0L)
 
     fun ours(ctx: Context): Boolean = oursAt(ctx) > 0
@@ -105,10 +151,11 @@ internal object WirelessDebugAuto {
     /** Перед поиском портов активации (рабочая нить). Отметку пишем до самой записи: процесс может смениться в любой момент. */
     fun turnOnForActivation(ctx: Context, firstPairing: Boolean = false): Boolean {
         val debugOn = debugOn(ctx)
-        if (claim(enabled(ctx), debugOn, firstPairing, ours(ctx))) {
-            prefs(ctx).edit(commit = true) { putLong(PREF_OURS_AT, System.currentTimeMillis()) }
+        val requested = requestedRecently(prefs(ctx).getLong(PREF_REQUESTED_AT, 0L), System.currentTimeMillis())
+        if (claim(enabled(ctx), debugOn, firstPairing, ours(ctx), requested)) {
+            prefs(ctx).edit(commit = true) { putLong(PREF_OURS_AT, System.currentTimeMillis()); remove(PREF_REQUESTED_AT) }
             scheduleSweep(ctx)
-            AppLog.i("WDA claimed first pairing")
+            AppLog.i("WDA claimed firstPairing=$firstPairing requested=$requested")
             return true
         }
         if (!shouldTurnOn(enabled(ctx), canWrite(ctx), debugOn, PhoneAdb.wifiAvailable(ctx))) {
@@ -150,6 +197,11 @@ internal object WirelessDebugAuto {
     /** Доступ получен (новый процесс): сбросить счётчик сбоев, выключить, когда запускатель доработает. */
     fun accessReady(ctx: Context) {
         prefs(ctx).edit { putInt(PREF_AUTO_FAILS, 0) }
+        // беспроводная отладка сейчас включена в этой сети - значит, Android её здесь разрешил: сеть известна
+        if (debugOn(ctx)) netKey(ctx)?.let { key ->
+            val list = (listOf(key) + nets(ctx).filter { it != key }).take(MAX_NETS)
+            prefs(ctx).edit { putString(PREF_NETS, list.joinToString(",")) }
+        }
         turnOffLater(ctx, "ready")
     }
 
@@ -177,11 +229,8 @@ internal object WirelessDebugAuto {
     /** Ручная активация снимает запрет автозапуска после сбоев. */
     fun manualAttempt(ctx: Context) = prefs(ctx).edit { putInt(PREF_AUTO_FAILS, 0) }
 
-    fun autoFailed(ctx: Context) {
-        val n = prefs(ctx).getInt(PREF_AUTO_FAILS, 0) + 1
-        prefs(ctx).edit { putInt(PREF_AUTO_FAILS, n) }
-        AppLog.i("WDA auto-start failed count=$n/$MAX_AUTO_FAILS")
-    }
+    /** Только для подписи в журнале: попыток автозапуска без успеха подряд. */
+    fun autoAttempts(ctx: Context): Int = prefs(ctx).getInt(PREF_AUTO_FAILS, 0)
 
     /** Машина пришла, а доступа нет: запустить активацию самим. true - запущена, человеку писать «подождите». */
     fun autoStart(ctx: Context, why: String): Boolean {
@@ -189,17 +238,21 @@ internal object WirelessDebugAuto {
         val state = PhoneActivationState(ctx)
         val paired = state.paired && PhoneAdb.hasIdentity(ctx)
         val fails = prefs(ctx).getInt(PREF_AUTO_FAILS, 0)
-        if (!mayAutoStart(enabled(ctx), canWrite(ctx), paired, PhoneActivation.busy, now, prefs(ctx).getLong(PREF_LAST_AUTO, 0L), fails)) {
-            if (fails >= MAX_AUTO_FAILS) AppLog.i("WDA auto-start off: $fails failures, manual activation needed")
+        val known = knownNet(ctx)
+        if (!mayAutoStart(enabled(ctx), canWrite(ctx), paired, PhoneActivation.busy, now, prefs(ctx).getLong(PREF_LAST_AUTO, 0L), fails, known)) {
+            if (fails >= MAX_AUTO_FAILS) AppLog.i("WDA auto-start off: $fails attempts without success, manual activation needed")
+            else if (!known) AppLog.i("WDA auto-start off: new network, activate once by hand here")
             return false
         }
         if (!PhoneAdb.wifiAvailable(ctx)) {
             AppLog.i("WDA auto-start skipped why=$why: no Wi-Fi")
             return false
         }
+        // считаем до запуска и на диск: сбой после отправки команды случается уже в другом процессе и сам себя не посчитает.
+        // Успех (accessReady) и ручная активация обнуляют.
+        prefs(ctx).edit(commit = true) { putInt(PREF_AUTO_FAILS, fails + 1); putLong(PREF_LAST_AUTO, now) }
         val started = runCatching { PhoneActivation.start(ctx, auto = true) }
             .onFailure { AppLog.i("WDA auto-start failed ${it.javaClass.simpleName}") }.isSuccess
-        if (started) prefs(ctx).edit { putLong(PREF_LAST_AUTO, now) }
         AppLog.i("WDA auto-start why=$why started=$started")
         return started
     }
@@ -233,4 +286,6 @@ internal object WirelessDebugAuto {
     private const val PREF_OURS_AT = "ours_at"
     private const val PREF_LAST_AUTO = "last_auto"
     private const val PREF_AUTO_FAILS = "auto_fails"
+    private const val PREF_REQUESTED_AT = "requested_at"
+    private const val PREF_NETS = "nets"
 }

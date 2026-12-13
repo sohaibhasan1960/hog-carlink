@@ -14,7 +14,8 @@ public final class PhoneActivationLauncher {
 
     public static void main(String[] args) {
         int exit = ManualAccessLauncher.run(args);
-        if (exit != 0) openApp(args);
+        // HOG (ADR 0071): попытка из машины - приложение на экран телефона не выводим
+        if (exit != 0 && !"1".equals(System.getenv(PhoneActivationPolicy.QUIET_ENV))) openApp(args);
         System.exit(exit);
     }
 

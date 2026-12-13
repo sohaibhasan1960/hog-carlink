@@ -81,4 +81,18 @@ class WirelessDebugAutoTest {
         assertFalse(WirelessDebugAuto.offExpected(ours = true, keepRequired = false, busy = false, stale = false))
         assertTrue(WirelessDebugAuto.offExpected(ours = true, keepRequired = false, busy = false, stale = true))
     }
+
+    @Test fun carStartsOnlyOnANetworkWhereActivationWorkedBefore() {
+        assertFalse(WirelessDebugAuto.mayAutoStart(true, true, true, false, 10_000_000L, 0, fails = 0, knownNet = false))
+        assertTrue(WirelessDebugAuto.mayAutoStart(true, true, true, false, 10_000_000L, 0, fails = 0, knownNet = true))
+    }
+
+    @Test fun debuggingTurnedOnAtOurRequestIsOurs() {
+        val now = 90_000_000L
+        assertTrue(WirelessDebugAuto.claim(true, true, firstPairing = false, alreadyOurs = false, requested = true))
+        assertTrue(WirelessDebugAuto.requestedRecently(now - 60_000, now))
+        assertFalse(WirelessDebugAuto.requestedRecently(now - WirelessDebugAuto.REQUEST_MS, now))
+        assertFalse(WirelessDebugAuto.requestedRecently(0, now))
+        assertFalse("clock went back", WirelessDebugAuto.requestedRecently(now + 1, now))
+    }
 }

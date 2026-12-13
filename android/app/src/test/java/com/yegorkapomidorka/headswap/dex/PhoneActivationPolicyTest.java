@@ -29,6 +29,9 @@ public final class PhoneActivationPolicyTest {
 
     @Test public void dispatchDetachesFromTheAdbStreamAndEchoesTheNonce() {
         String[] lines = PhoneActivationPolicy.dispatchCommand(APK, options(false), NONCE).split("\n");
+        // HOG (ADR 0071): попытка из машины помечает запускатель тихим, ручная - нет
+        assertTrue(PhoneActivationPolicy.dispatchCommand(APK, options(false), NONCE, true).split("\n")[2].startsWith("HOG_QUIET=1 CLASSPATH='"));
+        assertTrue(lines[2].startsWith("CLASSPATH='"));
         assertEquals(4, lines.length);
         assertEquals("rm -f /data/local/tmp/headswap-phone-*.log", lines[0]);
         // HOG (ADR 0071): one-time grant for the automatic wireless-debugging switch; its failure never stops the launch

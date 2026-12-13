@@ -149,6 +149,7 @@ class PhoneActivationService : Service() {
                     else waitFor(PAIRING_WAIT_MS) { pairing } ?: throw AdbAccessException(AdbStage.PAIR_CONNECT, AdbReason.NO_PAIRING_PORT)
                 withHosts(endpoint) { host -> PhoneAdb.pair(this, host, endpoint.port, typed) }
                 state.paired = true
+                WirelessDebugAuto.claimNow(this, "paired")   // HOG (ADR 0071): включённое ради сопряжения - наше
                 manager.cancel(ID_CODE)
                 return
             } catch (e: AdbAccessException) {
@@ -171,7 +172,7 @@ class PhoneActivationService : Service() {
         var usedHost = LocalAddressPolicy.LOOPBACK
         val nonce = withHosts(endpoint) { host ->
             usedHost = host
-            PhoneAdb.activate(this, host, endpoint.port, audio, state)
+            PhoneAdb.activate(this, host, endpoint.port, audio, state, quiet = auto)
         }
         state.paired = true // the phone accepted the key
         manager.cancel(ID_CODE)
@@ -193,7 +194,7 @@ class PhoneActivationService : Service() {
             PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.IDLE)
         } else {
             PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.FAILED, AdbReason.DISPATCH_UNCONFIRMED, failure)
-            postResult(failure ?: getString(AdbReason.DISPATCH_UNCONFIRMED.messageRes))
+            if (!auto) postResult(failure ?: getString(AdbReason.DISPATCH_UNCONFIRMED.messageRes))
         }
     }
 
@@ -218,8 +219,8 @@ class PhoneActivationService : Service() {
     private fun fail(reason: AdbReason) {
         PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.FAILED, reason)
         AppLog.i("PHONE activation failed reason=$reason auto=$auto")
-        // HOG (ADR 0071): автопопытка из машины - без уведомления; счётчик сбоев останавливает повторы
-        if (auto) WirelessDebugAuto.autoFailed(this) else postResult(getString(reason.messageRes))
+        // HOG (ADR 0071): автопопытка из машины - без уведомления; повторы ограничивает счётчик в autoStart
+        if (!auto) postResult(getString(reason.messageRes))
     }
 
     private fun finishWork() {
@@ -372,7 +373,7 @@ class PhoneActivationService : Service() {
          * spinning otherwise. Replace it with the result, only when an on-phone attempt was pending.
          */
         fun onAccessReady(context: Context) {
-            // HOG (ADR 0071): доступ в новом процессе; лаунчер ещё дорабатывает в группе adbd - выключаем через 20 с
+            // HOG (ADR 0071): доступ в новом процессе; запускатель ещё дорабатывает в группе adbd - выключаем с задержкой
             runCatching { WirelessDebugAuto.accessReady(context) }
             val state = PhoneActivationState(context)
             if (state.nonce == null) return

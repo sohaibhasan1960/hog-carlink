@@ -219,7 +219,10 @@ class PhoneActivationBlock(
             "usbMissing=${VdmDesktop.usbDebugMissing(c)} notif=${c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()}")
         // Android сам гасит «Отладку по Wi-Fi» при смене сети и перезагрузке: сопряжённый телефон тогда стучится в
         // старый порт и за секунду падает с REFUSED (лог 2026-11-03) - ведём на экран отладки и говорим, что включить
-        if (!needsCode && Settings.Global.getInt(c.contentResolver, ADB_WIFI_ENABLED, 1) == 0) {
+        // HOG (ADR 0071): с правом и переключателем отладку включит сама активация - человека никуда не ведём
+        val wda = com.yegorkapomidorka.headswap.dex.WirelessDebugAuto
+        if (!needsCode && Settings.Global.getInt(c.contentResolver, ADB_WIFI_ENABLED, 1) == 0 && !wda.selfSwitch(c)) {
+            wda.requested(c)   // включит по нашей просьбе - после активации выключим сами
             status.text = c.getString(R.string.pa_need_wifi_debug)
             status.setTextColor(c.clr(R.color.warn))
             status.visibility = View.VISIBLE

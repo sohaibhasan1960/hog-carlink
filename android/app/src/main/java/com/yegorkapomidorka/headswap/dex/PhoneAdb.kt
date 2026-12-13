@@ -111,7 +111,7 @@ internal object PhoneAdb {
      * (it restarts this app), so everything after the dispatch line is only confirmed by the app's own state.
      * Returns the launch nonce.
      */
-    fun activate(context: Context, host: String, port: Int, audio: Boolean, state: PhoneActivationState): String {
+    fun activate(context: Context, host: String, port: Int, audio: Boolean, state: PhoneActivationState, quiet: Boolean = false): String {
         var submitted = false
         var nonce = ""
         try {
@@ -127,7 +127,7 @@ internal object PhoneAdb {
                     throw AdbAccessException(AdbStage.SHELL, AdbReason.UNSUPPORTED_SHELL)
                 nonce = PhoneActivationPolicy.newNonce()
                 val options = ActivationToken(context).options(audio)
-                val command = PhoneActivationPolicy.dispatchCommand(apk, options, nonce)
+                val command = PhoneActivationPolicy.dispatchCommand(apk, options, nonce, quiet)
                 state.connectPort = port
                 state.begin(nonce) // on disk before the app is restarted
                 submitted = true

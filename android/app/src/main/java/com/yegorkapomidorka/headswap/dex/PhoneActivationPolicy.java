@@ -54,13 +54,20 @@ public final class PhoneActivationPolicy {
      * setsid + nohup + closed descriptors keep the launcher alive when the app (and the ADB stream) dies.
      */
     public static String dispatchCommand(String apkPath, ManualAccessPolicy.Options options, String nonce) {
+        return dispatchCommand(apkPath, options, nonce, false);
+    }
+
+    /** HOG (ADR 0071): an attempt started by the car must not open the app on the phone screen when it fails. */
+    public static final String QUIET_ENV = "HOG_QUIET";
+
+    public static String dispatchCommand(String apkPath, ManualAccessPolicy.Options options, String nonce, boolean quiet) {
         ManualAccessPolicy.requireApkPath(apkPath);
         if (options == null || options.help) throw new IllegalArgumentException("Некорректные параметры активации");
         ManualAccessPolicy.arguments(options); // validates package and token
         String log = logPath(nonce);
         return REMOVE_LOGS + "\n"
             + grantCommand(options.packageName) + "\n"
-            + "CLASSPATH='" + apkPath + "' /system/bin/setsid /system/bin/nohup /system/bin/app_process / " + ENTRY
+            + (quiet ? QUIET_ENV + "=1 " : "") + "CLASSPATH='" + apkPath + "' /system/bin/setsid /system/bin/nohup /system/bin/app_process / " + ENTRY
             + " --package " + options.packageName + " --token " + options.token + (options.audio ? " --audio" : "")
             + " </dev/null >" + log + " 2>&1 &\n"
             + "echo " + DISPATCHED + nonce;
