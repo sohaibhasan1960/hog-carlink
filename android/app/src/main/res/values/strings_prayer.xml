@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- HOG CarLink: намаз, азан, икама, азкары (prayer/, ui/PrayerScreen) -->
-    <string name="pr_title">Prayer and adhkar</string>
+    <string name="pr_title">Prayer</string>
     <string name="pr_adhan_of">%1$s adhan</string>
     <string name="pr_iqama_of">%1$s iqama</string>
     <string name="pr_morning">Morning adhkar</string>
@@ -9,7 +9,7 @@
     <string name="pr_dhikr">Remembrance</string>
     <string name="pr_no_voice">The phone has no Arabic voice for reading aloud. Install the Arabic voice of Google Speech Services; the text stays in the notification.</string>
     <string name="pr_stop">Stop</string>
-    <string name="pr_ch_play">Adhan and adhkar playing</string>
+    <string name="pr_ch_play">Adhan and recitation playing</string>
     <string name="pr_ch_info">Prayer reminders</string>
     <string name="pr_ch_adhan">Adhan notification</string>
     <string name="pr_fajr">Fajr</string>
@@ -23,7 +23,7 @@
     <string name="pr_listen">Listen</string>
     <string name="pr_locate">Find my location</string>
     <string name="pr_enable">Adhan and reminders</string>
-    <string name="pr_enable_sub">Adhan, iqama and adhkar by local time, with sound in the car. Outside the car there is no alert unless “Play sound outside the car too” is on.</string>
+    <string name="pr_enable_sub">Adhan and iqama by local time, with sound in the car. Outside the car there is no alert unless “Play sound outside the car too” is on.</string>
     <string name="pr_listen_now">Listen now</string>
     <string name="pr_test_adhan">Test the adhan</string>
     <string name="pr_read_text">Read the adhkar text</string>

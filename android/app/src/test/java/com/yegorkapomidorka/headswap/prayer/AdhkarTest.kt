@@ -48,4 +48,16 @@ class AdhkarTest {
             assertEquals(t, item!!.audio, url)
         }
     }
+
+    // ADR 0072: азкары приостановлены; фраза перед азаном (DHIKR с намазом), азан и икама - нет
+    @Test
+    fun parkedAdhkarKeepAdhanIqamaAndPreAdhan() {
+        assertFalse(Adhkar.enabled)
+        assertTrue(Adhkar.parked(PrayerPlayer.What.MORNING, null))
+        assertTrue(Adhkar.parked(PrayerPlayer.What.EVENING, null))
+        assertTrue(Adhkar.parked(PrayerPlayer.What.DHIKR, null))
+        assertFalse(Adhkar.parked(PrayerPlayer.What.DHIKR, Prayer.ASR))
+        for (w in listOf(PrayerPlayer.What.ADHAN, PrayerPlayer.What.TEST_ADHAN, PrayerPlayer.What.IQAMA, PrayerPlayer.What.QURAN, PrayerPlayer.What.HIFZ, PrayerPlayer.What.BOOK))
+            assertFalse(w.name, Adhkar.parked(w, Prayer.FAJR))
+    }
 }

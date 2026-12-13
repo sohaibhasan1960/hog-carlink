@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- HOG CarLink: намаз, азан, икама, азкары (prayer/, ui/PrayerScreen) -->
-    <string name="pr_title">Намаз и азкары</string>
+    <string name="pr_title">Намаз</string>
     <string name="pr_adhan_of">Азан: %1$s</string>
     <string name="pr_iqama_of">Икама: %1$s</string>
     <string name="pr_morning">Утренние азкары</string>
@@ -9,7 +9,7 @@
     <string name="pr_dhikr">Зикр</string>
     <string name="pr_no_voice">На телефоне нет арабского голоса для чтения вслух. Установите арабский голос «Синтезатора речи Google»; текст остаётся в уведомлении.</string>
     <string name="pr_stop">Стоп</string>
-    <string name="pr_ch_play">Азан и азкары</string>
+    <string name="pr_ch_play">Азан и чтение</string>
     <string name="pr_ch_info">Напоминания о намазе</string>
     <string name="pr_ch_adhan">Уведомление азана</string>
     <string name="pr_fajr">Фаджр</string>
@@ -23,7 +23,7 @@
     <string name="pr_listen">Слушать</string>
     <string name="pr_locate">Определить место</string>
     <string name="pr_enable">Азан и напоминания</string>
-    <string name="pr_enable_sub">Азан, икама и азкары по местному времени, со звуком в машине. Вне машины оповещений нет, если не включено «Звук и вне машины».</string>
+    <string name="pr_enable_sub">Азан и икама по местному времени, со звуком в машине. Вне машины оповещений нет, если не включено «Звук и вне машины».</string>
     <string name="pr_listen_now">Слушать сейчас</string>
     <string name="pr_test_adhan">Проверить азан</string>
     <string name="pr_read_text">Текст азкаров</string>

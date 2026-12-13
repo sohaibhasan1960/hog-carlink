@@ -85,15 +85,18 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
         // --- слушать сейчас ---
         body.addView(c.sectionTitle(c.getString(R.string.pr_listen_now)))
         val listen = c.vbox(8)
-        listen.addView(c.containerButton(c.getString(R.string.pr_morning)).apply { setOnClickListener { PrayerPlayer.start(c, PrayerPlayer.What.MORNING) } })
-        listen.addView(c.containerButton(c.getString(R.string.pr_evening)).apply { setOnClickListener { PrayerPlayer.start(c, PrayerPlayer.What.EVENING) } })
+        // HOG (ADR 0072): азкары приостановлены - кнопок утра, вечера и текста нет
+        if (Adhkar.enabled) {
+            listen.addView(c.containerButton(c.getString(R.string.pr_morning)).apply { setOnClickListener { PrayerPlayer.start(c, PrayerPlayer.What.MORNING) } })
+            listen.addView(c.containerButton(c.getString(R.string.pr_evening)).apply { setOnClickListener { PrayerPlayer.start(c, PrayerPlayer.What.EVENING) } })
+        }
         val row = c.hbox(8)
         row.addView(c.tonalButton(c.getString(R.string.pr_test_adhan)).apply { setOnClickListener { PrayerPlayer.start(c, PrayerPlayer.What.TEST_ADHAN, Prayer.DHUHR) } }, lp(0, c.dp(52), 1f))
         row.addView(c.tonalButton(c.getString(R.string.pr_stop)).apply {
             setOnClickListener { c.startService(Intent(c, PrayerPlayer::class.java).setAction(PrayerPlayer.ACTION_STOP)) }
         }, lp(0, c.dp(52), 1f))
         listen.addView(row, lp(MATCH, WRAP))
-        listen.addView(c.linkButton(c.getString(R.string.pr_read_text)).apply { setOnClickListener { showText() } })
+        if (Adhkar.enabled) listen.addView(c.linkButton(c.getString(R.string.pr_read_text)).apply { setOnClickListener { showText() } })
         voiceHint = c.vbox(6).apply {
             addView(c.text(c.getString(R.string.pr_no_voice), 14f, 400, c.clr(R.color.warn)))
             addView(c.tonalButton(c.getString(R.string.pr_install_voice)).apply { setOnClickListener { installVoice() } })
@@ -301,37 +304,42 @@ class PrayerScreen(host: MainActivity) : Screen(host) {
             })
         }
 
-        box.addView(c.sectionTitle(c.getString(R.string.pr_sec_adhkar)))
-        box.addView(ToggleRow(c, c.getString(R.string.pr_morning), c.resources.getQuantityString(R.plurals.pr_minutes_after_fajr_pl, prefs.morningAfterFajr, prefs.morningAfterFajr), prefs.morningOn) {
-            prefs.morningOn = it; PrayerAlarms.reschedule(c)
-        }.view, lp(MATCH, WRAP))
-        box.addView(ToggleRow(c, c.getString(R.string.pr_evening), c.resources.getQuantityString(R.plurals.pr_minutes_after_asr_pl, prefs.eveningAfterAsr, prefs.eveningAfterAsr), prefs.eveningOn) {
-            prefs.eveningOn = it; PrayerAlarms.reschedule(c)
-        }.view, lp(MATCH, WRAP))
-        box.addView(ToggleRow(c, c.getString(R.string.pr_autoplay), c.getString(R.string.pr_autoplay_sub), prefs.adhkarAutoPlay) {
-            prefs.adhkarAutoPlay = it
-        }.view, lp(MATCH, WRAP))
+        // HOG (ADR 0072): азкары приостановлены - их настроек на экране нет (сохранённый выбор не меняется)
+        if (Adhkar.enabled) {
+            box.addView(c.sectionTitle(c.getString(R.string.pr_sec_adhkar)))
+            box.addView(ToggleRow(c, c.getString(R.string.pr_morning), c.resources.getQuantityString(R.plurals.pr_minutes_after_fajr_pl, prefs.morningAfterFajr, prefs.morningAfterFajr), prefs.morningOn) {
+                prefs.morningOn = it; PrayerAlarms.reschedule(c)
+            }.view, lp(MATCH, WRAP))
+            box.addView(ToggleRow(c, c.getString(R.string.pr_evening), c.resources.getQuantityString(R.plurals.pr_minutes_after_asr_pl, prefs.eveningAfterAsr, prefs.eveningAfterAsr), prefs.eveningOn) {
+                prefs.eveningOn = it; PrayerAlarms.reschedule(c)
+            }.view, lp(MATCH, WRAP))
+            box.addView(ToggleRow(c, c.getString(R.string.pr_autoplay), c.getString(R.string.pr_autoplay_sub), prefs.adhkarAutoPlay) {
+                prefs.adhkarAutoPlay = it
+            }.view, lp(MATCH, WRAP))
+        }
 
         // HOG (дизайн «تبسيط»): ежедневное - выше; реже нужное - в свёрнутых «المزيد» и «متقدّم» (ничего не убрано)
         val more = fold(box, c.getString(R.string.pr_more), moreOpen) { moreOpen = it }
-        more.addView(c.sectionTitle(c.getString(R.string.pr_sec_adhkar)))
-        more.addView(valueRow(c.getString(R.string.pr_morning_time), c.resources.getQuantityString(R.plurals.pr_minutes_after_fajr_pl, prefs.morningAfterFajr, prefs.morningAfterFajr)) {
-            pickNumber(c.getString(R.string.pr_morning_time), 0, 180, prefs.morningAfterFajr) { prefs.morningAfterFajr = it }
-        })
-        more.addView(valueRow(c.getString(R.string.pr_evening_time), c.resources.getQuantityString(R.plurals.pr_minutes_after_asr_pl, prefs.eveningAfterAsr, prefs.eveningAfterAsr)) {
-            pickNumber(c.getString(R.string.pr_evening_time), 0, 180, prefs.eveningAfterAsr) { prefs.eveningAfterAsr = it }
-        })
-        more.addView(ToggleRow(c, c.getString(R.string.pr_full_repeat), c.getString(R.string.pr_full_repeat_sub), prefs.fullRepeat) {
-            prefs.fullRepeat = it
-        }.view, lp(MATCH, WRAP))
-        more.addView(valueRow(c.getString(R.string.pr_dhikr_every), dhikrLabel(prefs.dhikrEvery)) { pickDhikr() })
-        more.addView(ToggleRow(c, c.getString(R.string.pr_human), c.getString(R.string.pr_human_sub), prefs.adhkarHuman) {
-            prefs.adhkarHuman = it
-            buildSettings()
-        }.view, lp(MATCH, WRAP))
-        more.addView(valueRow(c.getString(R.string.pr_morning_audio), prefs.adhkarName(true).ifBlank { c.getString(if (prefs.adhkarHuman) R.string.pr_audio_human else R.string.pr_audio_tts) }) { pickAdhkarAudio(true) })
-        more.addView(valueRow(c.getString(R.string.pr_evening_audio), prefs.adhkarName(false).ifBlank { c.getString(if (prefs.adhkarHuman) R.string.pr_audio_human else R.string.pr_audio_tts) }) { pickAdhkarAudio(false) })
-        more.addView(c.text(c.getString(R.string.pr_audio_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
+        if (Adhkar.enabled) {
+            more.addView(c.sectionTitle(c.getString(R.string.pr_sec_adhkar)))
+            more.addView(valueRow(c.getString(R.string.pr_morning_time), c.resources.getQuantityString(R.plurals.pr_minutes_after_fajr_pl, prefs.morningAfterFajr, prefs.morningAfterFajr)) {
+                pickNumber(c.getString(R.string.pr_morning_time), 0, 180, prefs.morningAfterFajr) { prefs.morningAfterFajr = it }
+            })
+            more.addView(valueRow(c.getString(R.string.pr_evening_time), c.resources.getQuantityString(R.plurals.pr_minutes_after_asr_pl, prefs.eveningAfterAsr, prefs.eveningAfterAsr)) {
+                pickNumber(c.getString(R.string.pr_evening_time), 0, 180, prefs.eveningAfterAsr) { prefs.eveningAfterAsr = it }
+            })
+            more.addView(ToggleRow(c, c.getString(R.string.pr_full_repeat), c.getString(R.string.pr_full_repeat_sub), prefs.fullRepeat) {
+                prefs.fullRepeat = it
+            }.view, lp(MATCH, WRAP))
+            more.addView(valueRow(c.getString(R.string.pr_dhikr_every), dhikrLabel(prefs.dhikrEvery)) { pickDhikr() })
+            more.addView(ToggleRow(c, c.getString(R.string.pr_human), c.getString(R.string.pr_human_sub), prefs.adhkarHuman) {
+                prefs.adhkarHuman = it
+                buildSettings()
+            }.view, lp(MATCH, WRAP))
+            more.addView(valueRow(c.getString(R.string.pr_morning_audio), prefs.adhkarName(true).ifBlank { c.getString(if (prefs.adhkarHuman) R.string.pr_audio_human else R.string.pr_audio_tts) }) { pickAdhkarAudio(true) })
+            more.addView(valueRow(c.getString(R.string.pr_evening_audio), prefs.adhkarName(false).ifBlank { c.getString(if (prefs.adhkarHuman) R.string.pr_audio_human else R.string.pr_audio_tts) }) { pickAdhkarAudio(false) })
+            more.addView(c.text(c.getString(R.string.pr_audio_note), 14f, 400, c.clr(R.color.on2)).apply { lineHeightSp(20) })
+        }
 
         // аудиокниги: файлы с главами с телефона (в машине - список глав, «вперёд/назад» по главам)
         more.addView(c.sectionTitle(c.getString(R.string.ab_title)))
