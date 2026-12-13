@@ -231,7 +231,14 @@ internal object WirelessDebugAuto {
     fun resumePending(ctx: Context): Boolean = resumeFresh(prefs(ctx).getLong(PREF_RESUME_AT, 0L), System.currentTimeMillis())
 
     /** Почему автозапуск не пошёл - для честного текста водителю (фп 5). */
-    enum class Auto { STARTED, BUSY, NO_WIFI, STOPPED, NEW_NET, OFF }
+    enum class Auto { STARTED, BUSY, COOLDOWN, NO_WIFI, STOPPED, NEW_NET, OFF }
+
+    /** Сколько осталось до конца паузы между автопопытками (0 - пауза прошла). */
+    fun cooldownLeftMs(ctx: Context): Long {
+        val last = prefs(ctx).getLong(PREF_LAST_AUTO, 0L)
+        val now = System.currentTimeMillis()
+        return if (last <= 0 || now < last) 0L else (COOLDOWN_MS - (now - last)).coerceAtLeast(0L)
+    }
 
     /**
      * Выключить через [OFF_DELAY_MS] на своей нити. Новая попытка в этом процессе за это время - не трогаем, её закроет
@@ -293,7 +300,7 @@ internal object WirelessDebugAuto {
                 !(enabled(ctx) && canWrite(ctx) && paired) -> Auto.OFF
                 fails >= MAX_AUTO_FAILS -> Auto.STOPPED
                 !known -> Auto.NEW_NET
-                else -> Auto.BUSY      // пауза между попытками: прошлая только что была
+                else -> Auto.COOLDOWN      // пауза между попытками: прошлая только что была (ревью 2, ж1)
             }
         }
         if (!PhoneAdb.wifiAvailable(ctx)) {

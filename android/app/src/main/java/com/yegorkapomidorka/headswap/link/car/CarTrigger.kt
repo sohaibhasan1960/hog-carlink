@@ -14,15 +14,16 @@ import com.yegorkapomidorka.headswap.link.diag.WLog
  * path actually woke the app.
  */
 object CarTrigger {
-    fun near(ctx: Context, source: String) {
-        if (!BuildConfig.WIRELESS_BETA) return
+    /** true - служба запущена (ревью 2: возобновление гасит свою отметку только при успехе). */
+    fun near(ctx: Context, source: String): Boolean {
+        if (!BuildConfig.WIRELESS_BETA) return false
         WLog.ev(WLog.TRIGGER, "car-near", "src" to source)
         // HOG (01 R4): батарея, «Ограничено», корзина ожидания, привязка CDM - до старта службы: ограничение как раз ему мешает
         com.yegorkapomidorka.headswap.ui.BackgroundCheck.onCarNear(ctx, source)
         if (com.yegorkapomidorka.headswap.support.AccountGate.required(ctx)) {      // не активировано: нет входа Google
             AppLog.i("$source: машина рядом, но нет входа Google - мост не запускаю")
             WLog.ev(WLog.TRIGGER, "no-account", "src" to source)
-            return
+            return false
         }
         var started = false
         try {
@@ -34,6 +35,7 @@ object CarTrigger {
         }
         // HOG (01 R5 / 03 R6): для проверки пробуждения в режиме установки - машина появилась, служба поднялась ли
         com.yegorkapomidorka.headswap.ui.SetupPrefs.noteCarNear(ctx, source, started)
+        return started
     }
 
     fun gone(ctx: Context, source: String) {

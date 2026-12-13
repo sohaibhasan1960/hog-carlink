@@ -225,7 +225,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         this.generation = 0
         retiringGeneration = 0
         displayId = -1
-        if (!stopping.get()) status("Ожидаю повторного подключения USB CarLife…")
+        if (!stopping.get()) status("Ожидаю повторного подключения USB CarLife…", false)      // только журнал: не на экран машины
     }
 
     override fun onFirstFrame(generation: Long) {
@@ -351,7 +351,9 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
                 DexState.error = failure
                 AppLog.i("DEX: ${failure ?: "Рабочий стол остановлен"}")
                 // фп 10: на экран машины - на языке телефона, причина по-русски только в журнал
-                status(context.getString(com.yegorkapomidorka.headswap.R.string.home_desk_title_error))
+                // ревью 2, ж3: обычная остановка и восстановление - не ошибка
+                if (failure != null) status(context.getString(com.yegorkapomidorka.headswap.R.string.home_desk_title_error))
+                else status(context.getString(com.yegorkapomidorka.headswap.R.string.home_desk_sub_starting), false)
                 finished.countDown()
             }
         }

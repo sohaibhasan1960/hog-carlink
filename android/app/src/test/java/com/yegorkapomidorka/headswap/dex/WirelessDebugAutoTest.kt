@@ -119,5 +119,6 @@ class WirelessDebugAutoTest {
         assertNull(UserText.shown(" "))
         assertNull(UserText.shown(null))
         assertEquals("لا يوجد Wi-Fi", UserText.shown("لا يوجد Wi-Fi"))
+        assertNull(UserText.shown("IllegalStateException: Activation requires the main app process"))
     }
 }

@@ -270,8 +270,6 @@ class BridgeService : Service() {
         // HOG (ADR 0071): запись в Settings - не на главном потоке
         Thread({
             runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.sweep(this) }
-            // фп 8: доступ мог пропасть и без перезагрузки (HONOR выгрузил процесс, «Остановить») - тот же один тап
-            runCatching { com.yegorkapomidorka.headswap.dex.ActivationPrompt.check(this, "service") }
         }, "wda-sweep").start()
         AaBridgeCore.localizeTexts(
             getString(R.string.banner_connecting), getString(R.string.banner_start_server),
@@ -421,6 +419,7 @@ class BridgeService : Service() {
     }
 
     private fun command(intent: Intent?) {
+        if (intent?.action == ACTION_STOP) runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.clearResume(this) }      // ревью 2, ж2
         if (intent?.action == ACTION_STOP) {
             AppLog.i("сервис: стоп по команде")
             stopRequested = true
@@ -1483,6 +1482,7 @@ class BridgeService : Service() {
         if (wireless && auto != WdaAuto.STARTED && auto != WdaAuto.BUSY) wda.clearResume(this)
         val msg = getString(when (auto) {
             WdaAuto.STARTED, WdaAuto.BUSY -> R.string.wda_auto_starting
+            WdaAuto.COOLDOWN -> R.string.wda_auto_retry
             WdaAuto.NO_WIFI -> R.string.wda_auto_no_wifi
             WdaAuto.STOPPED -> R.string.wda_auto_stopped
             else -> R.string.desk_not_activated
@@ -1511,6 +1511,15 @@ class BridgeService : Service() {
             main.postDelayed({
                 if (wifiBMode && !stopRequested && session == null && !linkWaiting) startWifiB()
             }, WIFI_B_REARM_MS)
+            return true
+        }
+        if (wireless && auto == WdaAuto.COOLDOWN) {
+            // ревью 2, ж1: не дёргать машину каждые 1,5 с - ждём снова, когда пауза между попытками кончится
+            val left = wda.cooldownLeftMs(this) + WIFI_B_REARM_MS
+            WLog.ev(WLog.LINK, "rearm", "after" to "cooldown", "ms" to left)
+            main.postDelayed({
+                if (wifiBMode && !stopRequested && session == null && !linkWaiting) startWifiB()
+            }, left)
             return true
         }
         failStart()

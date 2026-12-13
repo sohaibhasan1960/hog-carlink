@@ -450,7 +450,8 @@ class MainActivity : Activity() {
         }
         // HOG (фп 1): после активации из беспроводного ожидания запускатель открывает приложение - с переднего плана
         // запуск службы разрешён, даже если из процесса инструментации он не прошёл
-        runCatching { com.yegorkapomidorka.headswap.dex.PhoneActivationService.resumeWireless(this, "app-open") }
+        // и после неудачи (ревью 2, ж4): машина переподключится и покажет, почему не вышло
+        runCatching { com.yegorkapomidorka.headswap.dex.PhoneActivationService.resumeWireless(this, "app-open", requireReady = false) }
         Actions.scan(this, reason)
     }
 

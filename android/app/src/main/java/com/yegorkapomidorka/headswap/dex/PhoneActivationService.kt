@@ -178,7 +178,9 @@ class PhoneActivationService : Service() {
         var usedHost = LocalAddressPolicy.LOOPBACK
         val nonce = withHosts(endpoint) { host ->
             usedHost = host
-            PhoneAdb.activate(this, host, endpoint.port, audio, state, quiet = auto)
+            // ревью 2, ж4: при неудаче после отправки процесс уже убит; если ждали машину по воздуху - пусть запускатель
+            // откроет приложение, оно возобновит ожидание, и машина покажет честный текст
+            PhoneAdb.activate(this, host, endpoint.port, audio, state, quiet = auto && !WirelessDebugAuto.resumePending(this))
         }
         state.paired = true // the phone accepted the key
         manager.cancel(ID_CODE)
@@ -399,12 +401,15 @@ class PhoneActivationService : Service() {
                 .build())
         }
 
-        /** Возобновить ожидание машины по воздуху, если активация началась из него (отметка свежая). */
-        fun resumeWireless(context: Context, source: String) {
+        /**
+         * Возобновить ожидание машины по воздуху, если активация началась из него (отметка свежая). Отметка гасится сразу:
+         * второй вызов (инструментация и открытие приложения) и «Стоп» её уже не увидят (ревью 2, ж2).
+         */
+        fun resumeWireless(context: Context, source: String, requireReady: Boolean = true) {
             if (!WirelessDebugAuto.resumePending(context) || com.yegorkapomidorka.headswap.BridgeService.alive) return
-            if (!DelegatedDesktopAccess.isReady(context)) return
-            AppLog.i("WDA resume wireless wait src=$source")
-            com.yegorkapomidorka.headswap.link.car.CarTrigger.near(context, source)
+            if (requireReady && !DelegatedDesktopAccess.isReady(context)) return
+            AppLog.i("WDA resume wireless wait src=$source ready=${DelegatedDesktopAccess.isReady(context)}")
+            if (com.yegorkapomidorka.headswap.link.car.CarTrigger.near(context, source)) WirelessDebugAuto.clearResume(context)
         }
 
         fun intent(context: Context, action: String): Intent =
