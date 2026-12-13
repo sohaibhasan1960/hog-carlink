@@ -49,7 +49,11 @@ class MushafPainter(font: Typeface) {
         val size = min(byWidth, pitchAll * 0.62f)
         val pitch = if (p.lineCount == 15) pitchAll else min(pitchAll, size * 2.1f)
         val top = r.top + (r.height() - pitch * p.lineCount) / 2f
-        return Geometry(r, size, pitch, top, r.left + pad, w)
+        // Широкое и низкое окно (экран машины 1142x688): шрифт ограничен высотой, и строки, растянутые на всю
+        // ширину, рассыпаются мелкими словами с огромными промежутками (фото صهيب 13.12). Ширину страницы
+        // подгоняем под шрифт: самая длинная строка плюс 12 % на промежутки, страница по центру.
+        val fit = if (need > 0 && size < byWidth) min(w, need * size / 100f * 1.12f) else w
+        return Geometry(r, size, pitch, top, r.left + pad + (w - fit) / 2f, fit)
     }
 
     /** Слова строки с левым и правым краем (x), справа налево. */
