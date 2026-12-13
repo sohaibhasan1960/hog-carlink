@@ -32,6 +32,9 @@ public final class PhoneActivationPolicyTest {
         // HOG (ADR 0071): попытка из машины помечает запускатель тихим, ручная - нет
         assertTrue(PhoneActivationPolicy.dispatchCommand(APK, options(false), NONCE, true).split("\n")[2].startsWith("HOG_QUIET=1 CLASSPATH='"));
         assertTrue(lines[2].startsWith("CLASSPATH='"));
+        assertTrue(PhoneActivationPolicy.dispatchCommand(APK, options(false), NONCE, true, true).split("\n")[2]
+            .startsWith("HOG_QUIET=1 HOG_WDA_OFF=1 CLASSPATH='"));
+        assertEquals("settings put global adb_wifi_enabled 0", PhoneActivationPolicy.WDA_OFF_COMMAND);
         assertEquals(4, lines.length);
         assertEquals("rm -f /data/local/tmp/headswap-phone-*.log", lines[0]);
         // HOG (ADR 0071): one-time grant for the automatic wireless-debugging switch; its failure never stops the launch

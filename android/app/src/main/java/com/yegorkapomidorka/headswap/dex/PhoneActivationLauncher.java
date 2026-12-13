@@ -16,7 +16,18 @@ public final class PhoneActivationLauncher {
         int exit = ManualAccessLauncher.run(args);
         // HOG (ADR 0071): попытка из машины - приложение на экран телефона не выводим
         if (exit != 0 && !"1".equals(System.getenv(PhoneActivationPolicy.QUIET_ENV))) openApp(args);
+        if (exit != 0 && "1".equals(System.getenv(PhoneActivationPolicy.WDA_OFF_ENV))) wirelessDebugOff();
         System.exit(exit);
+    }
+
+    /** Последний шаг неудачной активации: отладку включало приложение, выключить её больше некому (ADR 0071). */
+    private static void wirelessDebugOff() {
+        try {
+            java.lang.Process process = new ProcessBuilder(PhoneActivationPolicy.WDA_OFF_COMMAND.split(" "))
+                .redirectErrorStream(true).start();
+            process.getOutputStream().close();
+            if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly();
+        } catch (Exception ignored) { }
     }
 
     private static void openApp(String[] args) {

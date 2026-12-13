@@ -60,14 +60,27 @@ public final class PhoneActivationPolicy {
     /** HOG (ADR 0071): an attempt started by the car must not open the app on the phone screen when it fails. */
     public static final String QUIET_ENV = "HOG_QUIET";
 
+    /**
+     * HOG (ADR 0071): wireless debugging was switched on for this activation. If the activation fails, the launcher
+     * (shell uid) switches it off as its very last step: the app's own delayed switch-off dies with the
+     * instrumentation process, and its alarm is cancelled by the force-stop that follows.
+     */
+    public static final String WDA_OFF_ENV = "HOG_WDA_OFF";
+    public static final String WDA_OFF_COMMAND = "settings put global adb_wifi_enabled 0";
+
     public static String dispatchCommand(String apkPath, ManualAccessPolicy.Options options, String nonce, boolean quiet) {
+        return dispatchCommand(apkPath, options, nonce, quiet, false);
+    }
+
+    public static String dispatchCommand(String apkPath, ManualAccessPolicy.Options options, String nonce, boolean quiet,
+                                         boolean offOnFailure) {
         ManualAccessPolicy.requireApkPath(apkPath);
         if (options == null || options.help) throw new IllegalArgumentException("Некорректные параметры активации");
         ManualAccessPolicy.arguments(options); // validates package and token
         String log = logPath(nonce);
         return REMOVE_LOGS + "\n"
             + grantCommand(options.packageName) + "\n"
-            + (quiet ? QUIET_ENV + "=1 " : "") + "CLASSPATH='" + apkPath + "' /system/bin/setsid /system/bin/nohup /system/bin/app_process / " + ENTRY
+            + (quiet ? QUIET_ENV + "=1 " : "") + (offOnFailure ? WDA_OFF_ENV + "=1 " : "") + "CLASSPATH='" + apkPath + "' /system/bin/setsid /system/bin/nohup /system/bin/app_process / " + ENTRY
             + " --package " + options.packageName + " --token " + options.token + (options.audio ? " --audio" : "")
             + " </dev/null >" + log + " 2>&1 &\n"
             + "echo " + DISPATCHED + nonce;

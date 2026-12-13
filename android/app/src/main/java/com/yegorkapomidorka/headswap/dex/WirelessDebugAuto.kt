@@ -130,8 +130,10 @@ internal object WirelessDebugAuto {
      */
     private fun netKey(ctx: Context): String? = runCatching {
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
-        val net = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-            ?: return null
+        fun wifi(n: android.net.Network?) = n != null && cm.getNetworkCapabilities(n)?.let {
+            it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) } == true
+        // сеть по умолчанию, если она Wi-Fi; иначе единственная Wi-Fi. Две разные Wi-Fi сразу - не угадываем
+        val net = cm.activeNetwork?.takeIf { wifi(it) } ?: cm.allNetworks.filter { wifi(it) }.singleOrNull() ?: return null
         val lp = cm.getLinkProperties(net) ?: return null
         val gw = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway != null }?.gateway?.hostAddress
         val own = lp.linkAddresses.firstOrNull { it.address is java.net.Inet4Address }?.let { "${it.address.hostAddress}/${it.prefixLength}" }
@@ -228,6 +230,22 @@ internal object WirelessDebugAuto {
 
     /** Ручная активация снимает запрет автозапуска после сбоев. */
     fun manualAttempt(ctx: Context) = prefs(ctx).edit { putInt(PREF_AUTO_FAILS, 0) }
+
+    /** Запускателю: при неудаче выключить отладку самому - она наша, и не Android 17 с живым доступом. */
+    fun offOnFailure(ctx: Context): Boolean = ours(ctx) && !keepNow(ctx)
+
+    /**
+     * Автопопытка: мы записали 1, а через полторы секунды стоит 0 - система не разрешила (новая точка доступа той же
+     * сети, «разрешить» без «всегда»). Больше из машины не пробуем, пока человек не активирует сам.
+     */
+    fun revertedBySystem(ctx: Context): Boolean {
+        if (!ours(ctx)) return false
+        runCatching { Thread.sleep(1_500) }
+        if (debugOn(ctx)) return false
+        prefs(ctx).edit(commit = true) { putInt(PREF_AUTO_FAILS, MAX_AUTO_FAILS) }
+        AppLog.i("WDA auto-start blocked: system kept wireless debugging off, manual activation needed")
+        return true
+    }
 
     /** Только для подписи в журнале: попыток автозапуска без успеха подряд. */
     fun autoAttempts(ctx: Context): Int = prefs(ctx).getInt(PREF_AUTO_FAILS, 0)

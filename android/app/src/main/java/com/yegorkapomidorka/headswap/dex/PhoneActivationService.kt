@@ -99,6 +99,9 @@ class PhoneActivationService : Service() {
             if (!PhoneAdb.wifiAvailable(this)) throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NO_WIFI)
             // HOG (ADR 0071): после первой активации право есть - включаем отладку сами, выключит finishWork/onAccessReady
             WirelessDebugAuto.turnOnForActivation(this, firstPairing = !(state.paired && PhoneAdb.hasIdentity(this)))
+            // HOG (ADR 0071): система вернула 0 - скорее всего спросила «разрешить отладку в этой сети». За рулём один
+            // такой вопрос уже лишний: автозапуск выключаем до ручной активации
+            if (auto && WirelessDebugAuto.revertedBySystem(this)) throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NO_CONNECT_PORT)
             startDiscovery()
             if (state.paired && PhoneAdb.hasIdentity(this)) {
                 try {

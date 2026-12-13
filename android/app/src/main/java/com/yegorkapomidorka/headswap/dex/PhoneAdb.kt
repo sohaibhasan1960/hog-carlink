@@ -127,7 +127,7 @@ internal object PhoneAdb {
                     throw AdbAccessException(AdbStage.SHELL, AdbReason.UNSUPPORTED_SHELL)
                 nonce = PhoneActivationPolicy.newNonce()
                 val options = ActivationToken(context).options(audio)
-                val command = PhoneActivationPolicy.dispatchCommand(apk, options, nonce, quiet)
+                val command = PhoneActivationPolicy.dispatchCommand(apk, options, nonce, quiet, WirelessDebugAuto.offOnFailure(context))
                 state.connectPort = port
                 state.begin(nonce) // on disk before the app is restarted
                 submitted = true
