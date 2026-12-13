@@ -126,14 +126,10 @@ class HifzTimedTest {
         assertEquals(5, segs[1].first)
     }
 
-    // ADR 0072 (решение владельца 2026-12-13): план всегда слитный - чтец только из VOICES, «المعلّم» и прочие - аль-Хусари
-    @Test fun planVoiceIsAlwaysAContinuousReciter() {
-        assertEquals(QuranPages.Voice.HUSARY, HifzPrefs.continuous(null))
-        assertEquals(QuranPages.Voice.HUSARY, HifzPrefs.continuous(QuranPages.Voice.HUSARY_MUALLIM))
-        assertEquals(QuranPages.Voice.HUSARY, HifzPrefs.continuous(QuranPages.Voice.ALAFASY))
-        assertEquals(QuranPages.Voice.MINSHAWI, HifzPrefs.continuous(QuranPages.Voice.MINSHAWI))
-        assertEquals(HifzTimed.VOICES, HifzPrefs.VOICES.toSet())
-        for (v in HifzPrefs.VOICES) assertNotNull(v.name, HifzTimed.reciter(v))
+    // ADR 0076: страница звучит у любого из 33 чтецов сур - у каждого есть адрес mp3quran для времени аятов
+    @Test fun everySurahReciterHasATimingsCode() {
+        for (r in com.yegorkapomidorka.headswap.quran.Quran.Reciter.values())
+            assertTrue(r.name, HifzTimed.code(r).contains('/'))
     }
 
     @Test fun recitersAboveOnePercentAreExcluded() {

@@ -80,7 +80,6 @@ class QuranScreen(host: MainActivity) : Screen(host) {
         }
     }
 
-    private fun voiceName(v: QuranPages.Voice) = if (ctx.resources.configuration.locales[0].language == "ar") v.nameAr else v.nameEn
 
     private fun pageNames(page: Int) = QuranPages.surahs(page).joinToString("، ") { Quran.name(it) }
 
@@ -104,7 +103,7 @@ class QuranScreen(host: MainActivity) : Screen(host) {
             if (PrayerPlayer.quranActive) PrayerPlayer.control(c, PrayerPlayer.ACTION_Q_SPEED_SET)
             buildHifz()
         }, lp(MATCH, WRAP))
-        hifzBox.addView(valueRow(c.getString(R.string.hf_voice), voiceName(hifz.voice)) { pickVoice() }, lp(MATCH, WRAP))
+        hifzBox.addView(valueRow(c.getString(R.string.hf_voice), reciterName(hifz.reciter)) { pickVoice() }, lp(MATCH, WRAP))
         // HOG: продолжать Коран сам при подключении к машине
         hifzBox.addView(ToggleRow(c, c.getString(R.string.qr_auto_resume), c.getString(R.string.qr_auto_resume_sub), QuranPrefs(c).autoResume) {
             QuranPrefs(c).autoResume = it
@@ -200,11 +199,11 @@ class QuranScreen(host: MainActivity) : Screen(host) {
 
 
     private fun pickVoice() {
-        // HOG (ADR 0072): только чтецы со слитной записью суры - страница без пауз между аятами
-        val all = HifzPrefs.VOICES
+        // HOG (ADR 0076): все 33 чтеца сур, как в разделе «القرآن»
+        val all = com.yegorkapomidorka.headswap.quran.Quran.Reciter.values().toList()
         AlertDialog.Builder(host).setTitle(R.string.hf_voice)
-            .setSingleChoiceItems(all.map { voiceName(it) }.toTypedArray(), all.indexOf(hifz.voice)) { d, i ->
-                hifz.voice = all[i]
+            .setSingleChoiceItems(all.map { reciterName(it) }.toTypedArray(), all.indexOf(hifz.reciter)) { d, i ->
+                hifz.reciter = all[i]
                 d.dismiss()
                 buildHifz()
             }.show()

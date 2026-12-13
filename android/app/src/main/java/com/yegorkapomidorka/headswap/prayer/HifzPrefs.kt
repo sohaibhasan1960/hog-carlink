@@ -1,6 +1,7 @@
 package com.yegorkapomidorka.headswap.prayer
 
 import android.content.Context
+import com.yegorkapomidorka.headswap.quran.Quran
 import com.yegorkapomidorka.headswap.quran.QuranPages
 
 /**
@@ -33,12 +34,18 @@ class HifzPrefs(ctx: Context) {
     val pagesPerSession: Int get() = if (repeatPage) 1 else CHUNK
 
     /**
-     * HOG (ADR 0072): только чтецы со слитной записью суры и проверенным временем аятов ([HifzTimed.VOICES]); сохранённый
-     * прежде другой чтец (в том числе «المعلّم» с паузами на повтор) - муратталь аль-Хусари. Сохранённое значение не стирается.
+     * HOG (ADR 0076, решение صهيب 2026-12-14: «اريد كافة القراء»): чтец страницы - любой из 33 чтецов сур
+     * ([Quran.Reciter], тот же список, что в разделе «القرآن»). Не выбран - прежний голос плана с тем же именем, иначе
+     * аль-Хусари.
      */
-    var voice: QuranPages.Voice
-        get() = continuous(sp.getString("voice", null)?.let { n -> QuranPages.Voice.values().firstOrNull { it.name == n } })
-        set(v) = sp.edit().putString("voice", v.name).apply()
+    var reciter: Quran.Reciter
+        get() = (sp.getString("pageReciter", null) ?: sp.getString("voice", null))
+            ?.let { n -> Quran.Reciter.values().firstOrNull { it.name == n } } ?: Quran.Reciter.HUSARY
+        set(v) = sp.edit().putString("pageReciter", v.name).apply()
+
+    /** Запасной путь, если время аятов не загрузилось: файлы аятов everyayah того же чтеца, иначе аль-Хусари. */
+    val fallbackVoice: QuranPages.Voice
+        get() = QuranPages.Voice.values().firstOrNull { it.name == reciter.name } ?: QuranPages.Voice.HUSARY
 
     /** Дослушанных до конца страниц всего (прогресс плана). */
     var done: Int
@@ -62,11 +69,6 @@ class HifzPrefs(ctx: Context) {
     val reviewPages: Int get() = 0
 
     companion object {
-        /** Чтец плана: из [HifzTimed.VOICES], иначе (не выбран или без слитной записи) - муратталь аль-Хусари. */
-        fun continuous(v: QuranPages.Voice?): QuranPages.Voice = if (v != null && v in HifzTimed.VOICES) v else QuranPages.Voice.HUSARY
-
-        /** Выбор чтеца плана на экране: только слитные, в порядке списка. */
-        val VOICES: List<QuranPages.Voice> get() = QuranPages.Voice.values().filter { it in HifzTimed.VOICES }
         /** Страниц в одной очереди непрерывного чтения (время аятов качается на эти суры). */
         const val CHUNK = 5
     }
