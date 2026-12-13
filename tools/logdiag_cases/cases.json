@@ -23,5 +23,7 @@
   {"log": "miui_screen_off_kill.log", "version": "2.6.0", "has": ["process_killed"],
    "facts": {"m.low_memory": 1}},
   {"log": "cert_rejected.log", "version": "2.6.0", "top": "aa_cert_rejected",
-   "facts": {"m.cert_rejected": 3, "m.cert_switched": 1}}
+   "facts": {"m.cert_rejected": 3, "m.cert_switched": 1}},
+  {"log": "secure_black.log", "version": "4.1.1-hog.58", "top": "secure_window_black",
+   "facts": {"m.secure_black": 1}}
 ]

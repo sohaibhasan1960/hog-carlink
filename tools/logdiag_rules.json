@@ -15,7 +15,7 @@
     "aa_established": "AA сессия установлена",
     "aa_phone_eof": "AA телефон закрыл соединение",
     "certs_missing": "нет сертификата head unit",
-    "wifi_wait": "сервис: \\S+, слушаю 6 портов",
+    "wifi_wait": "сервис: \\S+, слушаю 6 портов", "secure_black": "кадр рабочего стола целиком чёрный",
     "tcp_timeout0": "WL tcp timeout ready=0/6",
     "p2p_no_perm": "Wi-Fi Direct: нет разрешения",
     "p2p_busy": "Wi-Fi Direct занят \\(BUSY\\)",
@@ -129,6 +129,27 @@
         {"text": "Если повторяется — перезагрузите телефон", "text_en": "If it keeps happening, restart the phone", "text_ar": "إن تكرّر فأعد تشغيل الجوال"}
       ],
       "suppresses": ["aoa_not_started"]
+    },
+    {
+      "id": "secure_window_black",
+      "title": "Чёрный экран: приложение защитило свой экран",
+      "title_en": "Black screen: an app protected its screen",
+      "title_ar": "شاشة سوداء: تطبيق حمى صفحته",
+      "phase": "feature",
+      "category": "phone_limit",
+      "score": 55,
+      "all": [["m.secure_black", ">=", 1]],
+      "evidence": ["secure_black"],
+      "advice": "Открытая в окне страница приложения запрещает показ на внешнем экране (например, «Сведения о контакте» в WhatsApp), и телефон гасит весь кадр. С версии 4.1.1-hog.59 приложение само возвращается на главный через несколько секунд. Обновите приложение; если экран чёрный, закройте эту страницу или приложение на телефоне.",
+      "advice_en": "A page open in the window forbids showing on an external screen (for example WhatsApp contact info), and the phone blanks the whole frame. From 4.1.1-hog.59 the app returns home by itself within a few seconds. Update the app; if the screen is black, close that page or app on the phone.",
+      "advice_ar": "صفحة مفتوحة في النافذة تمنع عرضها على شاشة خارجية (مثل معلومات جهة الاتصال في واتساب)، فيحجب الجوال الصورة كلها. من الإصدار 4.1.1-hog.59 يعود التطبيق إلى الشاشة الرئيسية وحده خلال ثوانٍ. حدّث التطبيق، وإن اسودّت الشاشة فأغلق تلك الصفحة أو التطبيق من الجوال.",
+      "what": "Страница приложения запрещает показ на внешнем экране, телефон гасит весь кадр.",
+      "what_en": "An app page forbids showing on an external screen, so the phone blanks the whole frame.",
+      "what_ar": "صفحة تطبيق تمنع عرضها على شاشة خارجية، فيحجب الجوال الصورة كلها.",
+      "steps": [
+        {"text": "Обновите приложение", "text_en": "Update the app", "text_ar": "حدّث التطبيق", "action": "update"},
+        {"text": "Если экран чёрный — закройте эту страницу или приложение на телефоне", "text_en": "If the screen is black, close that page or app on the phone", "text_ar": "إن اسودّت الشاشة فأغلق تلك الصفحة أو التطبيق من الجوال"}
+      ]
     },
     {
       "id": "hu_silent",
