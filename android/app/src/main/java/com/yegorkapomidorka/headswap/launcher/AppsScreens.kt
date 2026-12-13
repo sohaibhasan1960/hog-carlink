@@ -22,6 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -50,7 +55,33 @@ fun PillButton(text: String, onTap: () -> Unit, modifier: Modifier = Modifier, i
     }
 }
 
-/** Шапка постраничного экрана: слева кнопки, справа «1 / 3» и стрелки ‹ ›. Скролла нигде нет. */
+/**
+ * Листание страниц сдвигом пальца (просьба صهيب 2026-12-14 вместо стрелок в шапке). Сдвиг дальше [SWIPE_PX] по
+ * горизонтали - соседняя страница: в RTL «следующая» - сдвиг вправо, в LTR - влево. Тап по ячейке не мешает:
+ * жест начинается только после порога касания.
+ */
+const val SWIPE_PX = 60f
+
+@Composable
+fun Modifier.pageSwipe(page: Int, pages: Int, onPage: (Int) -> Unit): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val cur by rememberUpdatedState(page)
+    val count by rememberUpdatedState(pages)
+    val go by rememberUpdatedState(onPage)
+    return pointerInput(rtl) {
+        var dx = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { dx = 0f },
+            onDragEnd = {
+                val forward = if (rtl) dx > SWIPE_PX else dx < -SWIPE_PX
+                val back = if (rtl) dx < -SWIPE_PX else dx > SWIPE_PX
+                if (forward && cur < count - 1) go(cur + 1) else if (back && cur > 0) go(cur - 1)
+            },
+        ) { change, amount -> change.consume(); dx += amount }
+    }
+}
+
+/** Шапка постраничного экрана: слева кнопки, справа «1 / 3». Страницы листаются сдвигом ([pageSwipe]). */
 @Composable
 fun PagerHeader(page: Int, pages: Int, onPage: (Int) -> Unit, leading: @Composable () -> Unit) {
     val m = LocalMetrics.current
@@ -59,20 +90,8 @@ fun PagerHeader(page: Int, pages: Int, onPage: (Int) -> Unit, leading: @Composab
         horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) { leading() }
-        // в RTL «назад» справа и шевроны зеркальны (PageArrow); счётчик остаётся «1 / 3» ([Txt] читает его слева направо)
-        Txt("${page + 1} / $pages", s.f2, color = Pal.SEC, weight = FontWeight.SemiBold, mono = true)
-        PageArrow(Ico.CHEV_L, stringResource(R.string.l_prev_page), enabled = page > 0) { onPage(page - 1) }
-        PageArrow(Ico.CHEV_R, stringResource(R.string.l_next_page), enabled = page < pages - 1) { onPage(page + 1) }
-    }
-}
-
-@Composable
-private fun PageArrow(icon: List<String>, description: String, enabled: Boolean, onTap: () -> Unit) {
-    val m = LocalMetrics.current
-    val s = m.spec
-    RoundButton(s.t, description, onTap, enabled = enabled,
-        background = if (enabled) Pal.SURFACE_HI else Pal.SURFACE) {
-        SvgIcon(icon, s.ic, if (enabled) Pal.TEXT else LocalPalette.current.backOff, Modifier.mirrorRtl(), stroke = 2.6f)
+        // счётчик остаётся «1 / 3» ([Txt] читает его слева направо)
+        if (pages > 1) Txt("${page + 1} / $pages", s.f2, color = Pal.SEC, weight = FontWeight.SemiBold, mono = true)
     }
 }
 
@@ -102,7 +121,7 @@ internal fun <T> PagedApps(
         Column(Modifier.fillMaxSize().padding(start = m.dp(padStart), top = m.dp(padTop), end = m.dp(padEnd), bottom = m.dp(padBottom)),
             verticalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
             PagerHeader(current, pages, onPage, leading)
-            Column(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.weight(1f).fillMaxWidth().pageSwipe(current, pages, onPage)) {
                 for (r in 0 until plan.rows) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         for (c in 0 until plan.cols) {
