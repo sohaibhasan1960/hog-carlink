@@ -385,6 +385,25 @@ internal object EmbedHost {
         }
     }
 
+    /**
+     * HOG (ADR 0074): закрыть задачи приложения окна (защищённое окно держит кадр ГУ чёрным и Back не принимает).
+     * Окно слота при этом остаётся; следующее открытие запустит приложение заново. [onDone] на главном потоке.
+     */
+    fun removeTasks(slot: EmbedSlot, onDone: () -> Unit) {
+        worker.post {
+            if (slot.handle > 0) try {
+                cancelTouch(slot)
+                val n = timed(slot, "remove") { EmbeddedSessionRegistry.removeTasks(uid, slot.handle) }
+                AppLog.i("EMBED ${slot.name}: закрыто задач $n pkg=${slot.pkg}", false)
+                slot.launchedKey = null
+                slot.seenTop = false
+            } catch (e: Exception) {
+                AppLog.i("EMBED ${slot.name}: закрыть задачи не удалось: ${e.javaClass.simpleName}: ${e.message}", false)
+            }
+            main.post(onDone)
+        }
+    }
+
     private fun checkAfterBack(slot: EmbedSlot, attempt: Int, onClosed: () -> Unit) {
         val state = queryState(slot, "back#$attempt", strict = true)
         val last = attempt >= TaskCheck.BACK_CHECKS.size - 1

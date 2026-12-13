@@ -123,6 +123,12 @@ internal object EmbeddedSessionRegistry {
         val lease = active(uid, handle)
         activeCall(lease) { it.injectChildBack(lease.token) }
     }
+    /** HOG (ADR 0074): закрыть задачи запущенного в окно приложения; сколько закрыто. */
+    fun removeTasks(uid: Int, handle: Int): Int {
+        val lease = active(uid, handle)
+        val pkg = lease.packageName ?: return 0
+        return activeCall(lease) { it.removeChildTasks(lease.token, pkg) }
+    }
     fun key(uid: Int, handle: Int, keycode: Int) {
         val lease = active(uid, handle)
         activeCall(lease) { it.injectChildKey(lease.token, keycode) }

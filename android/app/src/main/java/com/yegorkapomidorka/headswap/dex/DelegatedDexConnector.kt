@@ -241,7 +241,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
     override fun onDesktopBlack(generation: Long, black: Boolean) {
         if (stopping.get() || this.generation != generation) return
         AppLog.i("DEX: кадр рабочего стола ${if (black) "целиком чёрный (защищённое окно?)" else "снова виден"}", false)
-        if (black) main.post { com.yegorkapomidorka.headswap.launcher.LauncherActions.protectedScreen() }
+        main.post { com.yegorkapomidorka.headswap.launcher.LauncherActions.desktopBlack(black) }
     }
 
     override fun sendTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) {

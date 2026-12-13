@@ -39,6 +39,9 @@ interface IDexUserService {
     int childFullscreen(IBinder childToken, String packageName) = 21;
     /** Press (DOWN+UP) of a navigation key (DPAD, Enter, Tab) on this child's own display: head unit knob in a windowed app. */
     void injectChildKey(IBinder childToken, int keycode) = 22;
+    /** HOG (ADR 0074): remove the launched package's tasks on this child's own display (a FLAG_SECURE window keeps
+     * the head unit frame black and ignores Back). Returns how many tasks were removed. */
+    int removeChildTasks(IBinder childToken, String packageName) = 23;
     // Terminal shutdown. The delegated backend releases its producers and keeps its process.
     void destroy() = 16777114;
 }

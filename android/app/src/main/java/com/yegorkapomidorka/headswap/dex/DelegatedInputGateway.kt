@@ -213,6 +213,32 @@ internal class DelegatedInputGateway(context: Context) : IDelegatedInputGateway.
     }
     private var lastVisibleTypes: String? = null
 
+    /**
+     * HOG (ADR 0074): закрыть задачи пакета на этом дочернем экране. Окно с FLAG_SECURE (WhatsApp «Сведения о контакте»)
+     * держит кадр ГУ чёрным, пока активность жива, и Back на экране ГУ не принимает (стенд 13.12); `am stack remove`
+     * вернул картинку за 2 с. Только задачи этого экрана, этого пользователя и этого пакета.
+     */
+    @Suppress("DEPRECATION")
+    @Synchronized override fun removeChildTasks(displayId: Int, token: IBinder, packageName: String): Int {
+        requireActive()
+        check(registry.requireDisplay(displayId, token).parent != null) { "Ожидался экран виджета" }
+        requireTrustedDisplay(displayId)
+        EmbeddedDisplayPolicy.requirePackage(packageName)
+        if (!DelegatedDesktopAccess.hasPermissions(context)) return 0
+        val userId = context.applicationInfo.uid / 100000
+        val ids = context.getSystemService(ActivityManager::class.java).getRunningTasks(100).mapNotNull {
+            val identity = FrameworkTaskIdentityReader.read(it) ?: return@mapNotNull null
+            val pkg = it.baseActivity?.packageName ?: it.topActivity?.packageName
+            if (identity.displayId == displayId && identity.userId == userId && pkg == packageName) identity.taskId else null
+        }
+        if (ids.isEmpty()) return 0
+        val service = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)
+        val remove = service.javaClass.getMethod("removeTask", Int::class.javaPrimitiveType)
+        val removed = ids.count { id -> runCatching { remove.invoke(service, id) as? Boolean ?: false }.getOrDefault(false) }
+        AppLog.i("TASKS экран $displayId: закрыты задачи $packageName $removed из ${ids.size}", false)
+        return removed
+    }
+
     @Suppress("DEPRECATION")
     private fun readTasks(permitted: Boolean): List<DelegatedDesktopPolicy.Task>? {
         var tasks: List<DelegatedDesktopPolicy.Task>? = null

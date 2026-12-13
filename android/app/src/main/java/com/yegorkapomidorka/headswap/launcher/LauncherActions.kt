@@ -459,20 +459,49 @@ object LauncherActions {
     /**
      * HOG (ADR 0074): кадр рабочего стола целиком чёрный: приложение открыло окно с FLAG_SECURE, Android не выводит его
      * на ГУ, а рейка под ним не видна. Back в это окно (из корня - на главный) и короткое объяснение. Полноэкранное
-     * видео не трогаем: тёмная сцена ролика тоже даёт чёрный кадр.
+     * видео не трогаем: тёмная сцена ролика тоже даёт чёрный кадр. WhatsApp «Сведения о контакте» Back не принял
+     * (стенд 13.12: окно в фокусе и resumed, KEYCODE_BACK и `input -d` без эффекта) - если кадр через
+     * [PROTECTED_HOME_MS] всё ещё чёрный, убираем слой приложения и уходим на главный.
      */
-    fun protectedScreen() {
+    fun desktopBlack(black: Boolean) {
+        frameBlack = black
+        if (black) protectedScreen()
+    }
+
+    /** Последнее, что сообщил сторож кадра рабочего стола. Только главный поток. */
+    private var frameBlack = false
+    private const val PROTECTED_HOME_MS = 3_000L
+
+    private fun protectedScreen() {
         val a = model.area
-        val slot = when {
+        val shown = when {
             model.foreign != null -> null
             a is Area.App && !EmbedHost.app.fullscreen -> EmbedHost.app
             a == Area.Navigator -> EmbedHost.nav
             else -> null
         }
-        AppLog.i("LAUNCHER чёрный кадр: экран=$a${if (slot != null) ", Back в ${slot.name} и подсказка" else ", не трогаю"}", false)
+        // Окно приложения скрыто (главный, настройки), а его защищённая активность жива: кадр чёрный и здесь (стенд
+        // 13.12, 19:11). Навигатор так не трогаем: закрыть его задачу - потерять маршрут.
+        val hidden = if (shown == null && model.foreign == null && a !is Area.App && EmbedHost.app.handle > 0) EmbedHost.app else null
+        val slot = shown ?: hidden
+        AppLog.i("LAUNCHER чёрный кадр: экран=$a" + when {
+            shown != null -> ", Back в ${shown.name} и подсказка"
+            hidden != null -> ", скрытое окно ${hidden.name}: закрою задачи, если не пройдёт"
+            else -> ", не трогаю"
+        }, false)
         if (slot == null) return
         model.showNotice(model.context.getString(com.yegorkapomidorka.headswap.R.string.l_protected_screen))
-        EmbedHost.back(slot) { backClosed(slot) }
+        if (shown != null) EmbedHost.back(shown) { backClosed(shown) }
+        hiddenHandler.postDelayed({
+            if (!frameBlack || model.area != a) return@postDelayed
+            AppLog.i("LAUNCHER чёрный кадр держится: закрываем задачи ${slot.name}", false)
+            // Кадр остаётся чёрным, пока защищённая активность жива, и на главном, и на экране телефона (стенд 13.12);
+            // её задачу закрываем, приложение запустится заново, когда его откроют.
+            EmbedHost.removeTasks(slot) {
+                model.showNotice(model.context.getString(com.yegorkapomidorka.headswap.R.string.l_protected_screen))
+                if (shown != null) backClosed(shown)
+            }
+        }, PROTECTED_HOME_MS)
     }
 
     /** Аппаратный Back ГУ - то же, что «Назад» на рейке (в режиме чужого лаунчера - ◀ панели). */

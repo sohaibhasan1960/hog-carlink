@@ -16,6 +16,8 @@ internal interface DesktopRuntimeAccess {
     fun childTaskPackages(id: Int): List<String>?
     /** Приложение дочернего экрана прячет строку состояния: 1 да, 0 нет, -1 не удалось узнать. */
     fun childFullscreen(id: Int, packageName: String): Int
+    /** HOG (ADR 0074): закрыть задачи пакета на дочернем экране; сколько закрыто. */
+    fun removeChildTasks(id: Int, packageName: String): Int = 0
     fun registerParentDisplay(id: Int, token: IBinder, width: Int, height: Int) {}
     fun registerChildDisplay(parentId: Int, id: Int, token: IBinder, width: Int, height: Int) {}
     fun resizeRegisteredDisplay(id: Int, token: IBinder, width: Int, height: Int) {}
