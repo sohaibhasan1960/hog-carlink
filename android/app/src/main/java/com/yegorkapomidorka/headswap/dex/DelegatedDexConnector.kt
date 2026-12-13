@@ -108,7 +108,7 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
                 core.peer = this
                 core.enableDesktopSurface(this)
                 core.desktopMedia = DesktopMediaControl(context)
-                status("Запускаю рабочий стол…")
+                status(context.getString(com.yegorkapomidorka.headswap.R.string.home_desk_sub_starting))      // HOG: на экране машины - язык телефона
             } catch (e: Exception) { fail(e.message ?: "Не удалось подготовить рабочий стол"); return }
         }
         main.post {
@@ -169,7 +169,8 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
                 DexState.displayId = id
                 EmbeddedSessionRegistry.activate(this, remote, id, this.input)
             }
-            status("Рабочий стол ${input.width}×${input.height} готов, ожидаю видео…")
+            AppLog.i("DEX: рабочий стол ${input.width}×${input.height} готов, ожидаю видео")
+            status(context.getString(com.yegorkapomidorka.headswap.R.string.home_desk_sub_starting))
             AppLog.i("DESKTOP mode=$desktopMode delegated display=$id generation=$generation native=${input.width}x${input.height} density=$density preview=false singleEncode=true", false)
         } catch (e: Exception) {
             if (!stopping.get()) {
