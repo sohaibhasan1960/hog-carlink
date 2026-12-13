@@ -491,6 +491,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
     private var actHost: LinearLayout? = null
     private var phoneCardNote: TextView? = null
     private var phoneActivation: PhoneActivationBlock? = null
+    private var wirelessAutoRow: ToggleRow? = null
     private var transcodeSeg: Segmented? = null
     private var transcodeDesc: View? = null
     private var directDesc: View? = null
@@ -954,6 +955,19 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         box.visibility = View.VISIBLE
         if (box.childCount == 0) buildActivation(box)      // токен создаётся только когда блок впервые понадобился
         phoneActivation?.refresh()
+        wirelessAutoRow?.subView?.let { sub -> wirelessAutoSub().let { if (sub.text != it) sub.text = it } }
+    }
+
+    /** Подпись строки автоотладки: есть ли уже право (выдаёт активация) и честная оговорка о его ширине. */
+    private fun wirelessAutoSub(): String {
+        val c = ctx
+        val wda = com.yegorkapomidorka.headswap.dex.WirelessDebugAuto
+        val head = c.getString(when {
+            !wda.canWrite(c) -> R.string.wda_sub_no_perm
+            wda.keepRequired() -> R.string.wda_sub_keep
+            else -> R.string.wda_sub_on
+        })
+        return head + "\n" + c.getString(R.string.wda_sub_note)
     }
 
     /** Блок раздела «Режим» для своего лаунчера: выбор лаунчера, под ним разрешения карточки «Телефон» (только у Headswap), активация. */
@@ -969,6 +983,11 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             .also { permBox.addView(it, lp(WRAP, WRAP).margins(c, 8, 2, 8, 0)) }
         box.addView(permBox, lp(MATCH, WRAP))
         phoneActivation = PhoneActivationBlock(host).also { box.addView(it.view, lp(MATCH, WRAP)) }
+        // HOG (ADR 0071): после первой активации отладку включает и выключает само приложение
+        wirelessAutoRow = ToggleRow(c, c.getString(R.string.wda_title), wirelessAutoSub(),
+            com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.enabled(c)) { on ->
+            com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.setEnabled(c, on)
+        }.also { box.addView(it.view, lp(MATCH, WRAP).margins(c, 0, 12, 0, 0)) }
         refreshPhoneCardPermissions()
     }
 

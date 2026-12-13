@@ -265,6 +265,8 @@ class BridgeService : Service() {
         alive = true
         AppLog.init(this)
         com.yegorkapomidorka.headswap.support.TripRecorder.install(this)      // HOG: ملخص الرحلة
+        // HOG (ADR 0071): попытка активации прошлого процесса оборвалась - не оставлять беспроводную отладку открытой
+        runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.sweep(this) }
         AaBridgeCore.localizeTexts(
             getString(R.string.banner_connecting), getString(R.string.banner_start_server),
             getString(R.string.banner_wait_frame), getString(R.string.banner_aa_lost),
@@ -1465,7 +1467,9 @@ class BridgeService : Service() {
      */
     private fun desktopNotActivated(transport: CarTransport): Boolean {
         if (DesktopAccess.isReady(this)) return false
-        val msg = getString(R.string.desk_not_activated)
+        // HOG (ADR 0071): сопряжение уже было и право есть - активируем сами; машина подключится снова, когда доступ будет
+        val auto = runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.autoStart(this, "car") }.getOrDefault(false)
+        val msg = getString(if (auto) R.string.wda_auto_starting else R.string.desk_not_activated)
         AppLog.i("DESKTOP: сессия не стартует, доступ не активирован (${DelegatedDesktopAccess.status(this)}): $msg")
         DexState.error = msg
         CarLifeState.status = msg

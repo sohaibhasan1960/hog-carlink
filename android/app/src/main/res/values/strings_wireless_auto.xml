@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- HOG (ADR 0071): wireless debugging switched on for an activation and off after it -->
+    <string name="wda_title">Turn wireless debugging on and off automatically</string>
+    <string name="wda_sub_on">After the one pairing, HOG CarLink turns wireless debugging on when the car needs the launcher, and off about half a minute after activation ends.</string>
+    <string name="wda_sub_keep">On Android 17 wireless debugging stays on after activation: the launcher needs it to come back after any drop. Switch this off to turn it off.</string>
+    <string name="wda_sub_no_perm">Activate once from the phone (not from a computer) so HOG CarLink can switch it. Until then, turn it on by hand.</string>
+    <string name="wda_sub_note">This uses a system permission that Android does not limit to one setting. HOG CarLink only changes wireless debugging with it, and only turns off what it turned on.</string>
+    <string name="wda_auto_starting">Activating the HOG CarLink launcher automatically. The car will try to connect again shortly.</string>
+</resources>

@@ -1,0 +1,65 @@
+package com.yegorkapomidorka.headswap.dex
+
+import com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.Off
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** ADR 0071: правила автоматической беспроводной отладки. */
+class WirelessDebugAutoTest {
+    @Test fun turnsOnOnlyWhenAllowedOffAndOnWifi() {
+        assertTrue(WirelessDebugAuto.shouldTurnOn(enabled = true, canWrite = true, debugOn = false, wifi = true))
+        assertFalse("switched off by the user", WirelessDebugAuto.shouldTurnOn(false, true, false, true))
+        assertFalse("no grant yet: first activation is manual", WirelessDebugAuto.shouldTurnOn(true, false, false, true))
+        assertFalse("already on: not ours, never touched", WirelessDebugAuto.shouldTurnOn(true, true, true, true))
+        assertFalse("no Wi-Fi: Android keeps it off anyway", WirelessDebugAuto.shouldTurnOn(true, true, false, false))
+    }
+
+    @Test fun turnsOffOnlyWhatItTurnedOn() {
+        assertEquals(Off.TURN_OFF, WirelessDebugAuto.offDecision(ours = true, canWrite = true, debugOn = true, keepRequired = false))
+        assertEquals(Off.NOT_OURS, WirelessDebugAuto.offDecision(false, true, true, false))
+        assertEquals(Off.ALREADY_OFF, WirelessDebugAuto.offDecision(true, true, false, false))
+        assertEquals("Samsung 17 host needs it (ADR 0033)", Off.KEEP_REQUIRED, WirelessDebugAuto.offDecision(true, true, true, true))
+        assertEquals(Off.NO_PERMISSION, WirelessDebugAuto.offDecision(true, false, true, false))
+    }
+
+    @Test fun autoStartNeedsPairingGrantAndCooldown() {
+        val now = 10_000_000L
+        assertTrue(WirelessDebugAuto.mayAutoStart(true, true, paired = true, busy = false, now = now, lastAuto = 0))
+        assertFalse("never paired: the code is the user's step", WirelessDebugAuto.mayAutoStart(true, true, false, false, now, 0))
+        assertFalse(WirelessDebugAuto.mayAutoStart(true, true, true, busy = true, now = now, lastAuto = 0))
+        assertFalse(WirelessDebugAuto.mayAutoStart(true, false, true, false, now, 0))
+        assertFalse(WirelessDebugAuto.mayAutoStart(false, true, true, false, now, 0))
+        assertFalse("inside cooldown", WirelessDebugAuto.mayAutoStart(true, true, true, false, now, now - WirelessDebugAuto.COOLDOWN_MS + 1))
+        assertTrue(WirelessDebugAuto.mayAutoStart(true, true, true, false, now, now - WirelessDebugAuto.COOLDOWN_MS))
+        assertTrue("clock went back", WirelessDebugAuto.mayAutoStart(true, true, true, false, now, now + 5_000))
+    }
+
+    @Test fun markKeptThroughLateNetworkApproval() {
+        val now = 50_000_000L
+        assertFalse("system reset it, user may still allow", WirelessDebugAuto.forgetMark(Off.ALREADY_OFF, now - 10_000, now))
+        assertTrue(WirelessDebugAuto.forgetMark(Off.ALREADY_OFF, now - WirelessDebugAuto.STALE_MS, now))
+        assertFalse("kept for the reminder", WirelessDebugAuto.forgetMark(Off.NO_PERMISSION, now - WirelessDebugAuto.STALE_MS, now))
+        assertFalse("kept for the switch", WirelessDebugAuto.forgetMark(Off.KEEP_REQUIRED, now - WirelessDebugAuto.STALE_MS, now))
+    }
+
+    @Test fun staleMarkOnlyWhenOld() {
+        val now = 50_000_000L
+        assertFalse(WirelessDebugAuto.stale(0, now))
+        assertFalse(WirelessDebugAuto.stale(now - 1_000, now))
+        assertTrue(WirelessDebugAuto.stale(now - WirelessDebugAuto.STALE_MS, now))
+        assertTrue("clock went back", WirelessDebugAuto.stale(now + 1_000, now))
+    }
+
+    @Test fun failedAutoOffIsShownEvenInLauncherModeAndAfterDismiss() {
+        assertTrue(WirelessDebugAuto.offExpected(ours = true, keepRequired = false, busy = false))
+        assertFalse("user's own: no nagging", WirelessDebugAuto.offExpected(ours = false, keepRequired = false, busy = false))
+        assertFalse(WirelessDebugAuto.offExpected(true, false, busy = true))
+        assertFalse(WirelessDebugAuto.offExpected(true, keepRequired = true, busy = false))
+        assertEquals(AdbExposure.Notice.WIFI_REMINDER, AdbExposure.notice(tcpOpen = false, adbWifi = true, samsungA17 = false,
+            desktopMode = true, reminderDismissed = true, offExpected = true))
+        assertEquals(AdbExposure.Notice.NONE, AdbExposure.notice(false, true, false, desktopMode = true, reminderDismissed = false, offExpected = false))
+        assertEquals(AdbExposure.Notice.NONE, AdbExposure.notice(false, false, false, true, false, offExpected = true))
+    }
+}

@@ -59,10 +59,24 @@ public final class PhoneActivationPolicy {
         ManualAccessPolicy.arguments(options); // validates package and token
         String log = logPath(nonce);
         return REMOVE_LOGS + "\n"
+            + grantCommand(options.packageName) + "\n"
             + "CLASSPATH='" + apkPath + "' /system/bin/setsid /system/bin/nohup /system/bin/app_process / " + ENTRY
             + " --package " + options.packageName + " --token " + options.token + (options.audio ? " --audio" : "")
             + " </dev/null >" + log + " 2>&1 &\n"
             + "echo " + DISPATCHED + nonce;
+    }
+
+    /**
+     * HOG (ADR 0071): the same adb shell grants WRITE_SECURE_SETTINGS once, so the app can switch wireless debugging on
+     * for a later activation and off when it is done ([WirelessDebugAuto]). Android cannot narrow this permission to one
+     * setting: only the app's own code limits it to adb_wifi_enabled. A firmware that refuses the grant is not an error:
+     * the app stays in the manual mode, so the outcome is not checked here but by the app itself.
+     */
+    public static final String SECURE_SETTINGS = "android.permission.WRITE_SECURE_SETTINGS";
+
+    public static String grantCommand(String packageName) {
+        ManualAccessPolicy.requirePackage(packageName);
+        return "pm grant " + packageName + " " + SECURE_SETTINGS + " >/dev/null 2>&1";
     }
 
     public static boolean dispatchAccepted(int exitCode, String output, String nonce) {

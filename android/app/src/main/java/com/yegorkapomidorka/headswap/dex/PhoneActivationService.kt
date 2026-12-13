@@ -93,6 +93,8 @@ class PhoneActivationService : Service() {
         try {
             step(PhoneActivation.Step.SEARCHING)
             if (!PhoneAdb.wifiAvailable(this)) throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NO_WIFI)
+            // HOG (ADR 0071): после первой активации право есть - включаем отладку сами, выключит finishWork/onAccessReady
+            WirelessDebugAuto.turnOnForActivation(this)
             startDiscovery()
             if (state.paired && PhoneAdb.hasIdentity(this)) {
                 try {
@@ -214,6 +216,7 @@ class PhoneActivationService : Service() {
 
     private fun finishWork() {
         stopDiscovery()
+        WirelessDebugAuto.turnOffIfOurs(this, PhoneActivation.status.step.name)
         manager.cancel(ID_CODE)
         if (PhoneActivation.status.step != PhoneActivation.Step.FAILED) PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.IDLE)
         main.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -359,6 +362,8 @@ class PhoneActivationService : Service() {
          * spinning otherwise. Replace it with the result, only when an on-phone attempt was pending.
          */
         fun onAccessReady(context: Context) {
+            // HOG (ADR 0071): доступ в новом процессе; лаунчер ещё дорабатывает в группе adbd - выключаем через 20 с
+            runCatching { WirelessDebugAuto.turnOffAfterReady(context) }
             val state = PhoneActivationState(context)
             if (state.nonce == null) return
             state.clear()

@@ -29,12 +29,14 @@ public final class PhoneActivationPolicyTest {
 
     @Test public void dispatchDetachesFromTheAdbStreamAndEchoesTheNonce() {
         String[] lines = PhoneActivationPolicy.dispatchCommand(APK, options(false), NONCE).split("\n");
-        assertEquals(3, lines.length);
+        assertEquals(4, lines.length);
         assertEquals("rm -f /data/local/tmp/headswap-phone-*.log", lines[0]);
+        // HOG (ADR 0071): one-time grant for the automatic wireless-debugging switch; its failure never stops the launch
+        assertEquals("pm grant " + APP + " android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1", lines[1]);
         assertEquals("CLASSPATH='" + APK + "' /system/bin/setsid /system/bin/nohup /system/bin/app_process / "
             + PhoneActivationPolicy.ENTRY + " --package " + APP + " --token " + TOKEN
-            + " </dev/null >/data/local/tmp/headswap-phone-" + NONCE + ".log 2>&1 &", lines[1]);
-        assertEquals("echo HEADSWAP_PHONE_DISPATCHED=" + NONCE, lines[2]);
+            + " </dev/null >/data/local/tmp/headswap-phone-" + NONCE + ".log 2>&1 &", lines[2]);
+        assertEquals("echo HEADSWAP_PHONE_DISPATCHED=" + NONCE, lines[3]);
         assertTrue(PhoneActivationPolicy.ENTRY.endsWith(".dex.PhoneActivationLauncher"));
     }
 

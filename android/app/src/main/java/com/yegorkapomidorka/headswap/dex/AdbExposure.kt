@@ -12,7 +12,8 @@ import java.net.Socket
  * - [Notice.TCP_OPEN]: adbd слушает TCP 5555 ([VdmHostRestart.FIXED_TCP_PORT], Samsung с Android 17 закрепляет его
  *   до перезагрузки). Пока порт открыт, на главном экране приложения карточка - всегда, её не закрыть.
  * - [Notice.WIFI_REMINDER]: вне этой связки и вне режима «Свой лаунчер» включена «Беспроводная отладка» - напоминание
- *   выключить её, если не нужна (можно скрыть).
+ *   выключить её, если не нужна (можно скрыть). Если её включило само приложение (ADR 0071) и выключить не вышло -
+ *   напоминание и в режиме лаунчера, и после «скрыть» ([WirelessDebugAuto.offExpected]).
  */
 internal object AdbExposure {
     enum class Notice { NONE, TCP_OPEN, WIFI_REMINDER }
@@ -20,8 +21,16 @@ internal object AdbExposure {
     /** service.adb.tcp.port: открыт, если там порт 1..65535. */
     fun tcpPortOpen(prop: String?): Boolean = prop?.trim()?.toIntOrNull()?.let { it in 1..65535 } == true
 
-    fun notice(tcpOpen: Boolean, adbWifi: Boolean, samsungA17: Boolean, desktopMode: Boolean, reminderDismissed: Boolean): Notice = when {
+    /**
+     * [offExpected] (ADR 0071): автоуправление отладкой включено и попытки нет - отладка должна быть выключена, значит
+     * выключить не вышло. Тогда напоминаем и в режиме лаунчера, и после «скрыть»: молча открытой её не оставляем.
+     */
+    fun notice(
+        tcpOpen: Boolean, adbWifi: Boolean, samsungA17: Boolean, desktopMode: Boolean, reminderDismissed: Boolean,
+        offExpected: Boolean = false,
+    ): Notice = when {
         tcpOpen -> Notice.TCP_OPEN
+        adbWifi && !samsungA17 && offExpected -> Notice.WIFI_REMINDER
         adbWifi && !samsungA17 && !desktopMode && !reminderDismissed -> Notice.WIFI_REMINDER
         else -> Notice.NONE
     }
@@ -34,7 +43,7 @@ internal object AdbExposure {
         val tcp = tcpPortOpen(prop("service.adb.tcp.port")) || probe(VdmHostRestart.FIXED_TCP_PORT)
         val wifi = runCatching { Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled", 0) == 1 }.getOrDefault(false)
         val samsungA17 = Build.MANUFACTURER.equals("samsung", ignoreCase = true) && VdmDesktop.supported
-        return notice(tcp, wifi, samsungA17, desktopMode, reminderDismissed(ctx))
+        return notice(tcp, wifi, samsungA17, desktopMode, reminderDismissed(ctx), WirelessDebugAuto.offExpected(ctx))
     }
 
     fun reminderDismissed(ctx: Context): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
