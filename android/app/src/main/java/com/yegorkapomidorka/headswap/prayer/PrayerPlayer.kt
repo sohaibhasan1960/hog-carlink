@@ -541,6 +541,7 @@ class PrayerPlayer : Service() {
         val page = page0.coerceIn(1, QuranPages.PAGES)
         hifzPage = page
         hifzPlan = plan
+        hifzLoop = 1
         hifzSavedPage = page
         hifzRetries = 0
         val gen = ++hifzGen
@@ -634,11 +635,16 @@ class PrayerPlayer : Service() {
                         androidx.media3.common.Player.STATE_ENDED -> {
                             // ورد дослушан: план идёт дальше со следующей страницы (страницы повторения не считаются)
                             val pages = queue.filter { it.rep > 0 }.map { it.page }.distinct()
-                            val goOn = !HifzPrefs(this@PrayerPlayer).repeatPage
+                            // ADR 0076: «تكرار الصفحة» - та же страница с начала. Не REPEAT_MODE_ALL: на телефоне 2026-12-14
+                            // ExoPlayer с ним вставал в буферизацию в конце отрезка, который кончается концом файла суры
+                            if (HifzPrefs(this@PrayerPlayer).repeatPage) {
+                                hifzContinue(hifzPage, hifzPlan, hifzLoop + 1)
+                                return
+                            }
                             if (!hifzPlan) {
                                 // ADR 0076: «قراءة مستمرة» идёт дальше сама, со следующей страницы
                                 val nextPage = pages.last() + 1
-                                if (goOn && nextPage <= QuranPages.PAGES) hifzContinue(nextPage, plan = false)
+                                if (nextPage <= QuranPages.PAGES) hifzContinue(nextPage, plan = false)
                                 else finish("حفظ: страница дослушана (без плана)")
                                 return
                             }
@@ -657,7 +663,7 @@ class PrayerPlayer : Service() {
                             // сводка поездки (ADR 0040): по строке на дослушанную страницу плана
                             for (pg in donePages) tripPageDone(pg)
                             // ADR 0076: «قراءة مستمرة» - без остановки дальше, до хатма
-                            if (goOn && !khatm) {
+                            if (!khatm) {
                                 hifzContinue(p.page, plan = true)
                                 return
                             }
@@ -709,8 +715,8 @@ class PrayerPlayer : Service() {
             e.setMediaItems(items, m, pos)
             main.removeCallbacks(hifzTick)
             if (segs.any { it.offsets.size > 1 }) main.postDelayed(hifzTick, 250)
-            // «без конца»: одна страница по кругу
-            e.repeatMode = if (repeat == 0) androidx.media3.common.Player.REPEAT_MODE_ALL else androidx.media3.common.Player.REPEAT_MODE_OFF
+            // ADR 0076: круг страницы делает hifzContinue по STATE_ENDED, не плеер
+            e.repeatMode = androidx.media3.common.Player.REPEAT_MODE_OFF
             e.setPlaybackSpeed(QuranPrefs(this).speed)
             e.playWhenReady = !quranPaused
             e.prepare()
@@ -739,13 +745,18 @@ class PrayerPlayer : Service() {
         com.yegorkapomidorka.headswap.link.diag.WLog.ev("trip", "hifz", "ev" to "page-done", "page" to page)
 
     /** ADR 0076: «قراءة مستمرة» - очередь дослушана, следующая очередь с [page] тем же сервисом (после колбэка плеера). */
-    private fun hifzContinue(page: Int, plan: Boolean) = main.post {
+    private fun hifzContinue(page: Int, plan: Boolean, loop: Int = 1) = main.post {
         if (current != What.HIFZ) return@post
         main.removeCallbacks(savePos)
         exo?.release()
         exo = null
-        playHifz(page, plan = plan)
+        // manual: с начала страницы, а не с сохранённого места (оно - конец только что дослушанной)
+        playHifz(page, plan = plan, manual = true)
+        hifzLoop = loop
     }
+
+    /** Какой раз звучит страница в «تكرار الصفحة» (для уведомления). */
+    private var hifzLoop = 1
 
     /** Другая страница тем же сервисом («следующая/предыдущая» в машине); план запоминает её. */
     private fun hifzSwitch(page: Int) {
@@ -817,7 +828,7 @@ class PrayerPlayer : Service() {
         val head = getString(R.string.hf_page_title, item.page, names)
         val rep = when {
             item.rep == 0 -> getString(R.string.hf_review_now)
-            repeat == 0 -> getString(R.string.hf_rep_inf, item.rep)
+            repeat == 0 -> getString(R.string.hf_rep_inf, hifzLoop)
             else -> getString(R.string.hf_rep, item.rep, repeat)
         }
         val ayah0 = if (item.ayah == 0) getString(R.string.hf_basmala) else getString(R.string.hf_ayah, item.ayah % 1000)
