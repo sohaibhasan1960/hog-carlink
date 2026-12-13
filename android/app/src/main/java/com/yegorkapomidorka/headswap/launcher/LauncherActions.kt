@@ -97,6 +97,9 @@ object LauncherActions {
         ref != null && ref.pkg == model.context.packageName && ref.cls == com.yegorkapomidorka.headswap.desktop.DesktopAppCatalog.OWN_MUSHAF
 
     private fun mushafAllowed(open: Boolean): Boolean {
+        // ADR 0075: решение صهيب - мусхаф при движении включён по умолчанию (QuranPrefs.mushafDriving, «للراكب»);
+        // ворота 15 с стоянки - только если он сам выключил этот переключатель.
+        if (com.yegorkapomidorka.headswap.prayer.QuranPrefs(model.context).mushafDriving) return true
         val now = android.os.SystemClock.elapsedRealtime()
         return mushafGate.allowed(com.yegorkapomidorka.headswap.aa.PhoneSpeed.kmh, com.yegorkapomidorka.headswap.aa.PhoneSpeed.atMs, now, open)
     }
