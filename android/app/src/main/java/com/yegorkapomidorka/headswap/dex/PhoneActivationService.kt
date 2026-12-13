@@ -408,8 +408,15 @@ class PhoneActivationService : Service() {
         fun resumeWireless(context: Context, source: String, requireReady: Boolean = true) {
             if (!WirelessDebugAuto.resumePending(context) || com.yegorkapomidorka.headswap.BridgeService.alive) return
             if (requireReady && !DelegatedDesktopAccess.isReady(context)) return
-            AppLog.i("WDA resume wireless wait src=$source ready=${DelegatedDesktopAccess.isReady(context)}")
-            if (com.yegorkapomidorka.headswap.link.car.CarTrigger.near(context, source)) WirelessDebugAuto.clearResume(context)
+            val ready = DelegatedDesktopAccess.isReady(context)
+            AppLog.i("WDA resume wireless wait src=$source ready=$ready")
+            fun go() { if (com.yegorkapomidorka.headswap.link.car.CarTrigger.near(context, source)) WirelessDebugAuto.clearResume(context) }
+            if (requireReady) return go()
+            // ревью 3, н2: после неудачи приложение могут открыть уже дома - ждём машину, только если она рядом по Bluetooth
+            val mac = com.yegorkapomidorka.headswap.link.car.CarProfile(context).btMac
+            com.yegorkapomidorka.headswap.link.bt.CarBtState.check(context, mac) { near ->
+                if (near) go() else { AppLog.i("WDA resume skipped: car not near"); WirelessDebugAuto.clearResume(context) }
+            }
         }
 
         fun intent(context: Context, action: String): Intent =

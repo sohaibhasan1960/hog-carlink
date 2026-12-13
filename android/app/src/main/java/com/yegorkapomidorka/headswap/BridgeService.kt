@@ -1482,7 +1482,7 @@ class BridgeService : Service() {
         if (wireless && auto != WdaAuto.STARTED && auto != WdaAuto.BUSY) wda.clearResume(this)
         val msg = getString(when (auto) {
             WdaAuto.STARTED, WdaAuto.BUSY -> R.string.wda_auto_starting
-            WdaAuto.COOLDOWN -> R.string.wda_auto_retry
+            WdaAuto.COOLDOWN -> if (wireless) R.string.wda_auto_retry else R.string.desk_not_activated      // ревью 3, н4: по кабелю повтора нет
             WdaAuto.NO_WIFI -> R.string.wda_auto_no_wifi
             WdaAuto.STOPPED -> R.string.wda_auto_stopped
             else -> R.string.desk_not_activated
@@ -1508,9 +1508,10 @@ class BridgeService : Service() {
             // фп 2: не finish() - он отпустил бы сеть машины, а активации она нужна. Ждём машину снова: если активация
             // не удалась (процесс жив), машина переподключится и увидит понятный текст; удалась - ждёт новый процесс
             WLog.ev(WLog.LINK, "rearm", "after" to "activation")
+            // ревью 3, н5: пока попытка идёт (BUSY), машину не дёргаем каждые 1,5 с
             main.postDelayed({
                 if (wifiBMode && !stopRequested && session == null && !linkWaiting) startWifiB()
-            }, WIFI_B_REARM_MS)
+            }, if (auto == WdaAuto.BUSY) ACTIVATION_REARM_MS else WIFI_B_REARM_MS)
             return true
         }
         if (wireless && auto == WdaAuto.COOLDOWN) {
@@ -2370,6 +2371,8 @@ class BridgeService : Service() {
         private const val WIFI_B_WAIT_MS = 10 * 60_000L
         /** Пауза перед новым ожиданием после обрыва беспроводной сессии. */
         private const val WIFI_B_REARM_MS = 1_500L
+        /** Повторное ожидание машины, пока активация с телефона ещё идёт (ADR 0071). */
+        private const val ACTIVATION_REARM_MS = 10_000L
         /** Авторежим: сколько ждать нового ACL_CONNECTED после ACL_DISCONNECTED, прежде чем гасить ожидание. */
         private const val AUTO_OFF_RECHECK_MS = 1_000L
         /** HOG: запас wake lock сверх срока отбоя ([AutoOffPolicy.debounceMs] или откладывания). */
