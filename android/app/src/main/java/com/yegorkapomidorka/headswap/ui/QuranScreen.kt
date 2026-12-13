@@ -82,8 +82,6 @@ class QuranScreen(host: MainActivity) : Screen(host) {
 
     private fun voiceName(v: QuranPages.Voice) = if (ctx.resources.configuration.locales[0].language == "ar") v.nameAr else v.nameEn
 
-    private fun repeatLabel(r: Int) = if (r == 0) ctx.getString(R.string.hf_repeat_inf) else ctx.getString(R.string.hf_times, r)
-
     private fun pageNames(page: Int) = QuranPages.surahs(page).joinToString("، ") { Quran.name(it) }
 
     /** Вернулись из запроса «Локальной сети» (11 R7) - перерисовать подсказку. */
@@ -93,12 +91,12 @@ class QuranScreen(host: MainActivity) : Screen(host) {
         val c = ctx
         hifzBox.removeAllViews()
         val page = hifz.page
-        // HOG: الحفظ من المصحف نفسه - هناك التكرار وعدد الصفحات وتكرار الآية و«استمع»؛ هنا الصفحة الحالية وإعدادات القارئ
+        // HOG (ADR 0076): в мусхафе - «قراءة مستمرة» или «تكرار الصفحة» и «استمع»; здесь текущая страница и чтец
         hifzBox.addView(c.primaryButton(c.getString(R.string.hf_open_mushaf, page), heightDp = 56, sp = 17f).apply {
             setOnClickListener { com.yegorkapomidorka.headswap.quran.MushafActivity.open(c, hifz.page) }
         }, lp(MATCH, WRAP))
         hifzBox.addView(c.text(c.getString(R.string.hf_page_sum, page, pageNames(page), QuranPages.juzOf(page)) + "\n" +
-            c.getString(R.string.hf_plan_sum, repeatLabel(hifz.repeat), hifz.pagesPerSession), 14f, 500, c.clr(R.color.on2)).apply {
+            c.getString(if (hifz.repeatPage) R.string.mf_mode_repeat else R.string.mf_mode_continuous), 14f, 500, c.clr(R.color.on2)).apply {
             pad(c, 16, 0, 16, 0)
         }, lp(MATCH, WRAP))
         hifzBox.addView(valueRow(c.getString(R.string.hf_speed), Quran.speedLabel(QuranPrefs(c).speed)) {
@@ -107,20 +105,9 @@ class QuranScreen(host: MainActivity) : Screen(host) {
             buildHifz()
         }, lp(MATCH, WRAP))
         hifzBox.addView(valueRow(c.getString(R.string.hf_voice), voiceName(hifz.voice)) { pickVoice() }, lp(MATCH, WRAP))
-        // HOG (05 R12): повторение предыдущих страниц перед новой, по одному разу; по умолчанию выключено
-        hifzBox.addView(valueRow(c.getString(R.string.hf_review), reviewLabel(hifz.reviewPages)) { pickReview() }, lp(MATCH, WRAP))
         // HOG: продолжать Коран сам при подключении к машине
         hifzBox.addView(ToggleRow(c, c.getString(R.string.qr_auto_resume), c.getString(R.string.qr_auto_resume_sub), QuranPrefs(c).autoResume) {
             QuranPrefs(c).autoResume = it
-        }.view, lp(MATCH, WRAP))
-        // HOG (ревью G4): обрезка файла суры по времени аятов - экспериментально, по умолчанию выключено
-        hifzBox.addView(ToggleRow(c, c.getString(R.string.hf_timed), c.getString(R.string.hf_timed_sub), hifz.surahTimed) {
-            hifz.surahTimed = it
-        }.view, lp(MATCH, WRAP))
-        hifzBox.addView(ToggleRow(c, c.getString(R.string.hf_trim), c.getString(R.string.hf_trim_sub), hifz.trimPauses) {
-            hifz.trimPauses = it
-            // играет - сразу, тем же действием, что и скорость
-            if (PrayerPlayer.quranActive) PrayerPlayer.control(c, PrayerPlayer.ACTION_Q_SPEED_SET)
         }.view, lp(MATCH, WRAP))
         // HOG: мусхаф на экране машины - только на стоянке (скорость от ГУ)
         hifzBox.addView(c.tonalButton(c.getString(R.string.mf_car)).apply {
@@ -212,20 +199,9 @@ class QuranScreen(host: MainActivity) : Screen(host) {
 
 
 
-    private fun reviewLabel(n: Int) = if (n == 0) ctx.getString(R.string.hf_review_off) else ctx.getString(R.string.hf_review_n, n)
-
-    private fun pickReview() {
-        val all = HifzPrefs.REVIEW_PAGES
-        AlertDialog.Builder(host).setTitle(R.string.hf_review)
-            .setSingleChoiceItems(all.map { reviewLabel(it) }.toTypedArray(), all.indexOf(hifz.reviewPages)) { d, i ->
-                hifz.reviewPages = all[i]
-                d.dismiss()
-                buildHifz()
-            }.show()
-    }
-
     private fun pickVoice() {
-        val all = QuranPages.Voice.values()
+        // HOG (ADR 0072): только чтецы со слитной записью суры - страница без пауз между аятами
+        val all = HifzPrefs.VOICES
         AlertDialog.Builder(host).setTitle(R.string.hf_voice)
             .setSingleChoiceItems(all.map { voiceName(it) }.toTypedArray(), all.indexOf(hifz.voice)) { d, i ->
                 hifz.voice = all[i]

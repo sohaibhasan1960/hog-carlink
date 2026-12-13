@@ -454,7 +454,8 @@ class PrayerPlayer : Service() {
         QuranPrefs(this).speed = v
         val mp = player
         exo?.setPlaybackSpeed(v)
-        if (current == What.HIFZ) exo?.let { HifzAudio.trim(it, HifzPrefs(this).trimPauses) }
+        // HOG (ADR 0072): тишину записи плана не сокращаем никогда - смена скорости её не включает
+        if (current == What.HIFZ) exo?.let { HifzAudio.trim(it, false) }
         if (mp != null && quranPrepared && !quranPaused) applySpeed(mp)
         AppLog.i("Коран: скорость ${com.yegorkapomidorka.headswap.quran.Quran.speedLabel(v)}")
         quranState()
@@ -567,15 +568,11 @@ class PrayerPlayer : Service() {
         if (manual) prefs.clearResume()
         val startIndex = HifzMath.startIndex(queue, plan && !manual, prefs.resumePage, prefs.resumeRep, prefs.resumeAyah)
         notify(title, getString(R.string.qr_loading))
-        // 1) страницы, уже собранные одним WAV на этом телефоне (старый кэш) - играют как раньше, без сети
-        val pages = queue.map { it.page }.distinct()
-        val wav = pages.associateWith { HifzPageAudio.cached(this, voice, it) }
-        if (wav.values.all { it != null }) {
-            startHifz(gen, page, queue, wavSegs(queue, wav.mapValues { it.value!! }, prefs.ayahRepeat), startIndex, "WAV из кэша", showOnCar)
-            return
-        }
-        // 2) чтец с проверенным временем аятов mp3quran - отрезки одного файла суры; время качается в фоне (секунды)
-        val reciter = if (prefs.surahTimed) HifzTimed.reciter(voice) else null
+        // HOG (ADR 0072, решение владельца 2026-12-13): страница звучит одной слитной записью - отрезок файла суры
+        // mp3quran от первого аята страницы до начала следующей, без пауз между аятами, без сокращения тишины и без
+        // склейки. Старые WAV страниц (до hog.57, края аятов обрезаны и склеены) больше не играют; файлы не удаляются.
+        // Время аятов качается в фоне (секунды), дальше лежит на телефоне.
+        val reciter = HifzTimed.reciter(voice)
         if (reciter != null) {
             val app = applicationContext
             hifzLoader.execute {
@@ -589,8 +586,8 @@ class PrayerPlayer : Service() {
             }
             return
         }
-        // 3) everyayah по аятам; новые страницы больше не собираются в WAV (05 R10)
-        startHifz(gen, page, queue, fileSegs(queue, voice), startIndex, "everyayah", showOnCar)
+        // запасной путь (чтеца нет в HifzTimed.VOICES - не должно случиться, HifzPrefs.voice это не допускает): по аятам
+        startHifz(gen, page, queue, fileSegs(queue, voice), startIndex, "everyayah (чтец без файла суры)", showOnCar)
     }
 
     /** Фоновая загрузка времени аятов: по одной, не с главной нити. */
@@ -599,26 +596,6 @@ class PrayerPlayer : Service() {
     /** Файл аята everyayah на элемент очереди. */
     private fun fileSegs(queue: List<QuranPages.Item>, voice: QuranPages.Voice): List<HifzMath.Seg> =
         queue.mapIndexed { i, it -> HifzMath.Seg(voice.url(it.file), null, null, i, longArrayOf(0L)) }
-
-    /**
-     * Старый кэш: страница целиком одним элементом на каждый её повтор (повтор аята = 1), иначе отрезок WAV на элемент
-     * очереди (номер отрезка - [HifzMath.segments]).
-     */
-    private fun wavSegs(queue: List<QuranPages.Item>, pages: Map<Int, HifzPageAudio.Page>, ayahRepeat: Int): List<HifzMath.Seg> {
-        if (ayahRepeat <= 1) {
-            val starts = queue.indices.filter { i -> i == 0 || queue[i].page != queue[i - 1].page || queue[i].rep != queue[i - 1].rep }
-            return starts.map { i ->
-                val p = pages.getValue(queue[i].page)
-                HifzMath.Seg(android.net.Uri.fromFile(p.wav).toString(), null, null, i, p.startMs)
-            }
-        }
-        val seg = HifzMath.segments(queue)
-        return queue.mapIndexed { n, it ->
-            val p = pages.getValue(it.page)
-            val k = seg[n].coerceAtMost(p.startMs.size - 1)
-            HifzMath.Seg(android.net.Uri.fromFile(p.wav).toString(), p.startMs[k], p.endMs[k], n, longArrayOf(0L))
-        }
-    }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun startHifz(gen: Int, page: Int, queue: List<QuranPages.Item>, segs: List<HifzMath.Seg>, startIndex: Int, source: String, showOnCar: Boolean) {
@@ -636,7 +613,7 @@ class PrayerPlayer : Service() {
                 .build()
             exo = e
             hifzSegs = segs
-            HifzAudio.trim(e, prefs.trimPauses)
+            HifzAudio.trim(e, false)
             e.setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(androidx.media3.common.C.USAGE_MEDIA)
                 .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_SPEECH).build(), false)
             e.setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK)
@@ -657,8 +634,12 @@ class PrayerPlayer : Service() {
                         androidx.media3.common.Player.STATE_ENDED -> {
                             // ورد дослушан: план идёт дальше со следующей страницы (страницы повторения не считаются)
                             val pages = queue.filter { it.rep > 0 }.map { it.page }.distinct()
+                            val goOn = !HifzPrefs(this@PrayerPlayer).repeatPage
                             if (!hifzPlan) {
-                                finish("حفظ: страница дослушана (без плана)")
+                                // ADR 0076: «قراءة مستمرة» идёт дальше сама, со следующей страницы
+                                val nextPage = pages.last() + 1
+                                if (goOn && nextPage <= QuranPages.PAGES) hifzContinue(nextPage, plan = false)
+                                else finish("حفظ: страница дослушана (без плана)")
                                 return
                             }
                             val p = HifzPrefs(this@PrayerPlayer)
@@ -675,6 +656,11 @@ class PrayerPlayer : Service() {
                             AppLog.i("حفظ: страницы ${pages.first()}-${pages.last()} дослушаны, дальше ${p.page}${if (khatm) " (хатм)" else ""}", true)
                             // сводка поездки (ADR 0040): по строке на дослушанную страницу плана
                             for (pg in donePages) tripPageDone(pg)
+                            // ADR 0076: «قراءة مستمرة» - без остановки дальше, до хатма
+                            if (goOn && !khatm) {
+                                hifzContinue(p.page, plan = true)
+                                return
+                            }
                             finish("حفظ: ورد дослушан")
                             notify(getString(R.string.hf_title),
                                 if (khatm) getString(R.string.hf_khatm)
@@ -735,14 +721,13 @@ class PrayerPlayer : Service() {
             val reciter = if (timed) HifzTimed.reciter(voice) else null
             val urls = if (reciter != null) next.flatMap { QuranPages.surahs(it) }.distinct()
                 .filter { s -> queue.none { it.ayah / 1000 == s } }.map { reciter.url(it) }
-            else if (!source.startsWith("WAV")) next.flatMap { QuranPages.files(it) }.distinct().map { voice.url(it) }
-            else emptyList()
+            else next.flatMap { QuranPages.files(it) }.distinct().map { voice.url(it) }
             HifzCache.prefetch(this, urls, surah = timed)
             // HOG: план заиграл - мусхаф сам на экран машины (мост жив, стоянка или режим пассажира); «خروج» его убирает
             if (showOnCar) com.yegorkapomidorka.headswap.quran.CarMushaf.showFor(page)
             AppLog.i("حفظ: страница $page, страниц ${prefs.pagesPerSession}, повторов $repeat, ${voice.folder}, $source, " +
                 "элементов ${segs.size} на ${queue.size} аятов, с ${startIndex + 1}${if (queue.any { it.rep == 0 }) ", повторение ${queue.count { it.rep == 0 }}" else ""}, " +
-                "тишина ${if (prefs.trimPauses) "сокращается" else "как в записи"}", true)
+                "тишина как в записи", true)
         } catch (e: Exception) {
             AppLog.e("حفظ: поток не запустился", e)
             finish("حفظ: поток не запустился")
@@ -752,6 +737,15 @@ class PrayerPlayer : Service() {
     /** Сводка поездки (ADR 0040, строка G4): страница плана дослушана. */
     private fun tripPageDone(page: Int) =
         com.yegorkapomidorka.headswap.link.diag.WLog.ev("trip", "hifz", "ev" to "page-done", "page" to page)
+
+    /** ADR 0076: «قراءة مستمرة» - очередь дослушана, следующая очередь с [page] тем же сервисом (после колбэка плеера). */
+    private fun hifzContinue(page: Int, plan: Boolean) = main.post {
+        if (current != What.HIFZ) return@post
+        main.removeCallbacks(savePos)
+        exo?.release()
+        exo = null
+        playHifz(page, plan = plan)
+    }
 
     /** Другая страница тем же сервисом («следующая/предыдущая» в машине); план запоминает её. */
     private fun hifzSwitch(page: Int) {
@@ -826,15 +820,17 @@ class PrayerPlayer : Service() {
             repeat == 0 -> getString(R.string.hf_rep_inf, item.rep)
             else -> getString(R.string.hf_rep, item.rep, repeat)
         }
-        val ayah = if (item.ayah == 0) getString(R.string.hf_basmala) else getString(R.string.hf_ayah, item.ayah % 1000)
+        val ayah0 = if (item.ayah == 0) getString(R.string.hf_basmala) else getString(R.string.hf_ayah, item.ayah % 1000)
+        // ADR 0076: при «قراءة مستمرة» повтор один - строка «1 из 1» лишняя, только аят
+        val line = if (repeat == 1 && item.rep > 0) ayah0 else "$rep · $ayah0"
         if (i != hifzShown) {
             hifzShown = i
-            notify(head, "$rep · $ayah")
+            notify(head, line)
             // HOG (05 R2): место плана - страница, повтор и аят; следующий запуск этой страницы продолжит отсюда
             if (hifzPlan && item.rep > 0) HifzPrefs(this).saveResume(item.page, item.rep, item.ayah)
         }
         val dur = if (quranPrepared) e.duration.takeIf { it > 0 } ?: 0L else 0L
-        PrayerSession.quran(this, head, "$rep · $ayah", state, posOverride ?: quranPos(), dur, QuranPrefs(this).speed)
+        PrayerSession.quran(this, head, line, state, posOverride ?: quranPos(), dur, QuranPrefs(this).speed)
     }
 
     // ---------------- аудиокнига (файл с главами) ----------------

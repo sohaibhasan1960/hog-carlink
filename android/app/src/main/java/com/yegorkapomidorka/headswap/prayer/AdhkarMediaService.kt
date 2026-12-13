@@ -118,8 +118,8 @@ class AdhkarMediaService : MediaBrowserService() {
             HIFZ -> {
                 // текущая страница плана, затем соседние: в машине без клавиатуры номер не набрать
                 val h = HifzPrefs(this)
-                val rep = if (h.repeat == 0) getString(R.string.hf_repeat_inf) else getString(R.string.hf_times, h.repeat)
-                val sub = getString(R.string.hf_car_sub, rep)
+                val rep = getString(if (h.repeatPage) R.string.mf_mode_repeat else R.string.mf_mode_continuous) // ADR 0076
+                val sub = rep
                 // HOG: мусхаф на экране машины (на стоянке)
                 out.add(item(MUSHAF, getString(R.string.mf_car), getString(R.string.mf_car_sub), playable = true))
                 // текущая страница плана сразу, затем все 604 страницы по 30 джузам (без клавиатуры - листать джуз)
@@ -156,9 +156,9 @@ class AdhkarMediaService : MediaBrowserService() {
         }
         if (parentId.startsWith(JUZ)) parentId.removePrefix(JUZ).toIntOrNull()?.let { j ->
             val h = HifzPrefs(this)
-            val rep = if (h.repeat == 0) getString(R.string.hf_repeat_inf) else getString(R.string.hf_times, h.repeat)
+            val rep = getString(if (h.repeatPage) R.string.mf_mode_repeat else R.string.mf_mode_continuous) // ADR 0076
             for (pg in (1..QuranPages.PAGES).filter { QuranPages.juzOf(it) == j }) {
-                out.add(item("HIFZ:$pg", getString(R.string.hf_car_listen, pg, hifzNames(pg)), getString(R.string.hf_car_sub, rep), playable = true))
+                out.add(item("HIFZ:$pg", getString(R.string.hf_car_listen, pg, hifzNames(pg)), rep, playable = true))
             }
         }
         if (parentId.startsWith(BOOK)) AudioBook.Library(this).book(parentId.removePrefix(BOOK))?.let { b ->

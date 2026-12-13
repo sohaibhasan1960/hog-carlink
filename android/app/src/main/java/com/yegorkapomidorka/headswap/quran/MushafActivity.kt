@@ -35,9 +35,7 @@ class MushafActivity : Activity() {
     private lateinit var juzHead: TextView
     private lateinit var pageNo: TextView
     private lateinit var play: Button
-    private lateinit var repChip: Button
-    private lateinit var pagesChip: Button
-    private lateinit var ayahChip: Button
+    private lateinit var modeChip: Button
     private lateinit var view: MushafPageView
     private lateinit var prev: Button
     private lateinit var next: Button
@@ -107,16 +105,12 @@ class MushafActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(2))
         }
-        // HOG: الحفظ من المصحف نفسه: التكرار وعدد الصفحات وتكرار الآية، ثم «استمع» من هذه الصفحة
-        repChip = chip { pickRepeat() }
-        pagesChip = chip { pickPages() }
-        ayahChip = chip { pickAyahRepeat() }
+        // HOG (ADR 0076, решение صهيب): один переключатель - «قراءة مستمرة» или «تكرار الصفحة», ничего больше
+        modeChip = chip { toggleMode() }
         val chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(8), dp(2), dp(8), 0)
-            addView(repChip, LinearLayout.LayoutParams(0, dp(44), 1f))
-            addView(pagesChip, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
-            addView(ayahChip, LinearLayout.LayoutParams(0, dp(44), 1f))
+            addView(modeChip, LinearLayout.LayoutParams(0, dp(44), 1f))
         }
         refreshChips()
         view = MushafPageView(this, font)
@@ -223,42 +217,16 @@ class MushafActivity : Activity() {
         if (play.text != label) play.text = label
     }
 
-    // HOG (08 R6): «11 مرة», «مرتان» - формы числа из plurals, а не «%d مرات» для любого числа
-    private fun repeatLabel(r: Int) = if (r == 0) getString(R.string.hf_repeat_inf) else resources.getQuantityString(R.plurals.hf_times_pl, r, r)
-    private fun ayahLabel(r: Int) = if (r <= 1) getString(R.string.hf_ayah_once) else resources.getQuantityString(R.plurals.hf_times_pl, r, r)
-
     private fun refreshChips() {
+        modeChip.text = getString(if (HifzPrefs(this).repeatPage) R.string.mf_mode_repeat else R.string.mf_mode_continuous)
+    }
+
+    /** Смена режима; если звучит план - сразу в новом режиме с того же места этой страницы. */
+    private fun toggleMode() {
         val h = HifzPrefs(this)
-        repChip.text = getString(R.string.mf_chip_repeat, repeatLabel(h.repeat))
-        pagesChip.text = getString(R.string.mf_chip_pages, MushafText.arabicDigits(h.pagesPerSession))
-        ayahChip.text = getString(R.string.mf_chip_ayah, ayahLabel(h.ayahRepeat))
-    }
-
-    /** Выбор из списка; изменение плана действует со следующего «استمع». */
-    private fun choose(title: Int, labels: List<String>, current: Int, onPick: (Int) -> Unit) {
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title)
-            .setSingleChoiceItems(labels.toTypedArray(), current) { d, i ->
-                onPick(i)
-                d.dismiss()
-                refreshChips()
-            }.show()
-    }
-
-    private fun pickRepeat() {
-        val all = QuranPages.REPEATS
-        choose(R.string.hf_repeat, all.map { repeatLabel(it) }, all.indexOf(HifzPrefs(this).repeat)) { HifzPrefs(this).repeat = all[it] }
-    }
-
-    private fun pickPages() {
-        val all = (1..HifzPrefs.MAX_PAGES).toList()
-        choose(R.string.hf_pages, all.map { MushafText.arabicDigits(it) }, all.indexOf(HifzPrefs(this).pagesPerSession)) {
-            HifzPrefs(this).pagesPerSession = all[it]
-        }
-    }
-
-    private fun pickAyahRepeat() {
-        val all = QuranPages.AYAH_REPEATS
-        choose(R.string.hf_ayah_repeat, all.map { ayahLabel(it) }, all.indexOf(HifzPrefs(this).ayahRepeat)) { HifzPrefs(this).ayahRepeat = all[it] }
+        h.repeatPage = !h.repeatPage
+        refreshChips()
+        if (hifzOn() && !userPage) PrayerPlayer.hifz(this, PrayerPlayer.hifzNowPage, showOnCar = false)
     }
 
     private fun chip(onClick: () -> Unit) = Button(this).apply {

@@ -126,8 +126,15 @@ class HifzTimedTest {
         assertEquals(5, segs[1].first)
     }
 
-    // решение менеджера после ревью G4: путь по времени аятов выключен по умолчанию, порог - 0 % начал на звуке
-    @Test fun timedPathIsOffByDefault() = assertFalse(HifzPrefs.SURAH_TIMED_DEFAULT)
+    // ADR 0072 (решение владельца 2026-12-13): план всегда слитный - чтец только из VOICES, «المعلّم» и прочие - аль-Хусари
+    @Test fun planVoiceIsAlwaysAContinuousReciter() {
+        assertEquals(QuranPages.Voice.HUSARY, HifzPrefs.continuous(null))
+        assertEquals(QuranPages.Voice.HUSARY, HifzPrefs.continuous(QuranPages.Voice.HUSARY_MUALLIM))
+        assertEquals(QuranPages.Voice.HUSARY, HifzPrefs.continuous(QuranPages.Voice.ALAFASY))
+        assertEquals(QuranPages.Voice.MINSHAWI, HifzPrefs.continuous(QuranPages.Voice.MINSHAWI))
+        assertEquals(HifzTimed.VOICES, HifzPrefs.VOICES.toSet())
+        for (v in HifzPrefs.VOICES) assertNotNull(v.name, HifzTimed.reciter(v))
+    }
 
     @Test fun recitersAboveOnePercentAreExcluded() {
         for (v in listOf(QuranPages.Voice.ALAFASY, QuranPages.Voice.SAHL, QuranPages.Voice.SOUISSI, QuranPages.Voice.NAUINA))

@@ -14,33 +14,31 @@ class HifzPrefs(ctx: Context) {
         get() = sp.getInt("page", 1).coerceIn(1, QuranPages.PAGES)
         set(v) = sp.edit().putInt("page", v.coerceIn(1, QuranPages.PAGES)).apply()
 
-    /** Повторов каждой страницы; 0 - без конца. */
-    var repeat: Int
-        get() = sp.getInt("repeat", 3).let { r -> if (r in QuranPages.REPEATS) r else 3 }
-        set(v) = sp.edit().putInt("repeat", v).apply()
+    /**
+     * HOG (ADR 0076, решение صهيب 2026-12-14): два режима и ничего больше. false - «قراءة مستمرة»: страница за страницей,
+     * как обычное чтение; true - «تكرار الصفحة»: одна страница по кругу, пока не остановят. Без пауз, без повтора аята,
+     * без повторения прошлых страниц.
+     */
+    var repeatPage: Boolean
+        get() = sp.getBoolean("repeatPage", false)
+        set(v) = sp.edit().putBoolean("repeatPage", v).apply()
 
-    /** Сколько раз подряд звучит каждый аят (1 - без повтора аята; страница повторяется отдельно - [repeat]). */
-    var ayahRepeat: Int
-        get() = sp.getInt("ayahRepeat", 1).let { r -> if (r in QuranPages.AYAH_REPEATS) r else 1 }
-        set(v) = sp.edit().putInt("ayahRepeat", v).apply()
+    /** Повторов страницы: 0 - по кругу («تكرار الصفحة»), 1 - один раз и дальше («قراءة مستمرة»). */
+    val repeat: Int get() = if (repeatPage) 0 else 1
 
-    /** Страниц за одно прослушивание (1..5). */
-    var pagesPerSession: Int
-        get() = sp.getInt("pages", 1).coerceIn(1, MAX_PAGES)
-        set(v) = sp.edit().putInt("pages", v.coerceIn(1, MAX_PAGES)).apply()
+    /** Аят звучит один раз (ADR 0076: повтор аята убран). */
+    val ayahRepeat: Int get() = 1
 
-    var voice: QuranPages.Voice
-        get() = sp.getString("voice", null)?.let { n -> QuranPages.Voice.values().firstOrNull { it.name == n } }
-            ?: QuranPages.Voice.HUSARY_MUALLIM
-        set(v) = sp.edit().putString("voice", v.name).apply()
+    /** Страниц в одной очереди: при непрерывном чтении [CHUNK], дальше очередь продолжается сама. */
+    val pagesPerSession: Int get() = if (repeatPage) 1 else CHUNK
 
     /**
-     * Сокращать долгую тишину в записях (у «المعلّم» после каждого аята 3-4 с на повтор за чтецом, у ряда чтецов
-     * 1-2 с в начале файла): тишина длиннее 1.5 с ужимается до 0.8 с, обычные паузы чтения (до 1 с) не трогаются.
+     * HOG (ADR 0072): только чтецы со слитной записью суры и проверенным временем аятов ([HifzTimed.VOICES]); сохранённый
+     * прежде другой чтец (в том числе «المعلّم» с паузами на повтор) - муратталь аль-Хусари. Сохранённое значение не стирается.
      */
-    var trimPauses: Boolean
-        get() = sp.getBoolean("trimPauses", true)
-        set(v) = sp.edit().putBoolean("trimPauses", v).apply()
+    var voice: QuranPages.Voice
+        get() = continuous(sp.getString("voice", null)?.let { n -> QuranPages.Voice.values().firstOrNull { it.name == n } })
+        set(v) = sp.edit().putString("voice", v.name).apply()
 
     /** Дослушанных до конца страниц всего (прогресс плана). */
     var done: Int
@@ -60,23 +58,16 @@ class HifzPrefs(ctx: Context) {
 
     fun clearResume() = sp.edit().remove("resumePage").remove("resumeRep").remove("resumeAyah").apply()
 
-    /** HOG (05 R12): страниц повторения перед новой страницей плана (0 - без повторения), по одному разу каждая. */
-    /**
-     * HOG (решение менеджера после ревью G4): план из файла суры mp3quran с обрезкой по времени аятов - экспериментально,
-     * по умолчанию выключено до проверки на слух и подписи шариатского проверяющего (строка 85). Выключено - everyayah.
-     */
-    var surahTimed: Boolean
-        get() = sp.getBoolean("surahTimed", SURAH_TIMED_DEFAULT)
-        set(v) = sp.edit().putBoolean("surahTimed", v).apply()
-
-    var reviewPages: Int
-        get() = sp.getInt("reviewPages", 0).let { r -> if (r in REVIEW_PAGES) r else 0 }
-        set(v) = sp.edit().putInt("reviewPages", v).apply()
+    /** Повторение прошлых страниц перед новой убрано (ADR 0076). */
+    val reviewPages: Int get() = 0
 
     companion object {
-        /** Выбор повторения: 0 - нет, иначе столько предыдущих страниц. */
-        val REVIEW_PAGES = intArrayOf(0, 1, 2, 3, 5)
-        const val SURAH_TIMED_DEFAULT = false
-        const val MAX_PAGES = 5
+        /** Чтец плана: из [HifzTimed.VOICES], иначе (не выбран или без слитной записи) - муратталь аль-Хусари. */
+        fun continuous(v: QuranPages.Voice?): QuranPages.Voice = if (v != null && v in HifzTimed.VOICES) v else QuranPages.Voice.HUSARY
+
+        /** Выбор чтеца плана на экране: только слитные, в порядке списка. */
+        val VOICES: List<QuranPages.Voice> get() = QuranPages.Voice.values().filter { it in HifzTimed.VOICES }
+        /** Страниц в одной очереди непрерывного чтения (время аятов качается на эти суры). */
+        const val CHUNK = 5
     }
 }

@@ -55,7 +55,7 @@
     <string name="hf_prev">Previous page</string>
     <string name="hf_next">Next page</string>
     <string name="hf_progress">Plan pages listened to: %d</string>
-    <string name="hf_note">Pages follow the Madani mushaf (604 pages). Audio comes verse by verse from everyayah.com. With the experimental setting "Hifz from the surah file" it comes from mp3quran.net for six reciters (the surah file with the time of each verse). It stays on the phone after the first listen, so repeats and the next listen need no data. The recording is never changed: repeats and shorter pauses happen only while playing. If you stop mid-page, the plan resumes from the same repeat and verse. When a session ends the plan moves on to the next page. In the car: next and previous change the page.</string>
+    <string name="hf_note">Pages follow the Madinah mushaf (604 pages). Recitation comes from the full surah file on mp3quran.net, so a page plays continuously as recited. “Continuous reading”: page after page until you stop. “Repeat this page”: the same page again and again until you stop. Audio stays on the phone after the first listen; the recording is not changed. Stop mid-page and it continues from the same verse. In the car, next and previous change the page.</string>
     <string name="hf_page_title">Page %1$d · %2$s</string>
     <string name="hf_rep">Repeat %1$d of %2$d</string>
     <string name="hf_rep_inf">Repeat %1$d</string>
@@ -79,8 +79,6 @@
     <string name="mf_car_off">Available once the car screen is connected</string>
     <string name="hf_ayah_repeat">Repeat each verse</string>
     <string name="hf_ayah_once">Once</string>
-    <string name="hf_trim">Shorten pauses between verses</string>
-    <string name="hf_trim_sub">Silences longer than 1.5 seconds become under a second; normal pauses in the recitation stay. Turn it off for the teaching mushaf if you want time to repeat after the reciter.</string>
     <string name="hf_speed">Recitation speed</string>
     <string name="mf_loc_why">The mushaf shows on the car screen only while the car is stopped (including at traffic lights). Your car does not report its speed, so HOG uses the phone GPS. Allow location «All the time» for HOG CarLink: Permissions → Location → Allow all the time.</string>
     <string name="mf_loc_open">Open permissions</string>
@@ -105,6 +103,8 @@
     <string name="mf_chip_repeat">Repeat: %s</string>
     <string name="mf_chip_pages">Pages: %s</string>
     <string name="mf_chip_ayah">Verse: %s</string>
+    <string name="mf_mode_continuous">Continuous reading</string>
+    <string name="mf_mode_repeat">Repeat this page</string>
     <string name="mf_resume">Continue</string>
     <string name="hf_open_mushaf">Open the mushaf: page %d</string>
     <string name="hf_plan_sum">Repeat %1$s · %2$d page(s) per session. Set the repeat and listen from the mushaf itself.</string>
@@ -129,6 +129,4 @@
     <!-- HOG 05 R5: Android Auto root tab -->
     <string name="aa_tab_adhkar">Adhkar</string>
     <!-- HOG: surah file with verse timings, experimental and off by default until the religious check -->
-    <string name="hf_timed">Hifz from the surah file (experimental)</string>
-    <string name="hf_timed_sub">For six reciters from mp3quran.net: the surah file is cut at verse boundaries while playing. The cuts have not been checked by ear yet; when off, audio comes verse by verse from everyayah.com</string>
 </resources>
