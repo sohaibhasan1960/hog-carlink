@@ -456,6 +456,25 @@ object LauncherActions {
         backClosed(slot)
     }
 
+    /**
+     * HOG (ADR 0074): кадр рабочего стола целиком чёрный: приложение открыло окно с FLAG_SECURE, Android не выводит его
+     * на ГУ, а рейка под ним не видна. Back в это окно (из корня - на главный) и короткое объяснение. Полноэкранное
+     * видео не трогаем: тёмная сцена ролика тоже даёт чёрный кадр.
+     */
+    fun protectedScreen() {
+        val a = model.area
+        val slot = when {
+            model.foreign != null -> null
+            a is Area.App && !EmbedHost.app.fullscreen -> EmbedHost.app
+            a == Area.Navigator -> EmbedHost.nav
+            else -> null
+        }
+        AppLog.i("LAUNCHER чёрный кадр: экран=$a${if (slot != null) ", Back в ${slot.name} и подсказка" else ", не трогаю"}", false)
+        if (slot == null) return
+        model.showNotice(model.context.getString(com.yegorkapomidorka.headswap.R.string.l_protected_screen))
+        EmbedHost.back(slot) { backClosed(slot) }
+    }
+
     /** Аппаратный Back ГУ - то же, что «Назад» на рейке (в режиме чужого лаунчера - ◀ панели). */
     fun hardwareBack() {
         AppLog.i("LAUNCHER аппаратный Back: экран=${model.area}", false)

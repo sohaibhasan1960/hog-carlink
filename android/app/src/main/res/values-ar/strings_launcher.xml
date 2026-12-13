@@ -195,4 +195,5 @@
     <string name="l_s_notif_cancel">إلغاء</string>
     <!-- HOG: мусхаф в лаунчере только после стоянки 15 с (10 R4, ADR 0068) -->
     <string name="l_mushaf_when_stopped">المصحف يظهر عند التوقف</string>
+    <string name="l_protected_screen">هذه الصفحة يحميها التطبيق ولا تُعرض في السيارة</string>
 </resources>

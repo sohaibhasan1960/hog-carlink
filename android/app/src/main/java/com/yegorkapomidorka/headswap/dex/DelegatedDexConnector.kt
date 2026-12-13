@@ -237,6 +237,13 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
         status("${DesktopModePolicy.label(desktopMode)} → CarLife · ${core.videoMode.outLabel}", false)
     }
 
+    /** HOG (ADR 0074): кадр целиком чёрный - открыто защищённое окно; лаунчер уводит из него и объясняет. */
+    override fun onDesktopBlack(generation: Long, black: Boolean) {
+        if (stopping.get() || this.generation != generation) return
+        AppLog.i("DEX: кадр рабочего стола ${if (black) "целиком чёрный (защищённое окно?)" else "снова виден"}", false)
+        if (black) main.post { com.yegorkapomidorka.headswap.launcher.LauncherActions.protectedScreen() }
+    }
+
     override fun sendTouch(action: Int, actionIndex: Int, points: List<TouchPoint>) {
         if (points.isEmpty() || points.size > 2) return
         val width = core.videoMode.outW

@@ -17,6 +17,9 @@ interface DesktopSurfaceListener {
     /** Release the matching virtual display before returning, before its consumer is destroyed. */
     fun onSurfaceClosing(generation: Long)
     fun onFirstFrame(generation: Long) {}
+
+    /** HOG (ADR 0074): кадр рабочего стола целиком чёрный [BlackFrameWatch.BLACK_MS] (true) или снова виден (false). */
+    fun onDesktopBlack(generation: Long, black: Boolean) {}
 }
 
 /** Куда транскодер отдаёт результат (реализует ядро моста). Вызовы идут с нитей MediaCodec. */
@@ -67,6 +70,9 @@ interface VideoTranscoder {
 
     /** Начать переход с кадра заглушки в картинку AA (зум-растворение) с первого следующего кадра. Без GL - ничего. */
     fun startIntro(banner: android.graphics.Bitmap) {}
+
+    /** HOG (ADR 0074): сторож целиком чёрного кадра (зовётся на GL-нити); false - нет GL-реле, сторожа нет. */
+    fun setBlackWatch(watch: ((Boolean) -> Unit)?): Boolean = false
 
     /** Целевая частота выхода (0 = не ограничивается). */
     val targetFps: Int get() = 0

@@ -3155,6 +3155,19 @@ class AaBridgeCore(
                 return@execute
             }
             log("DEX video: native ${videoMode.outW}x${videoMode.outH} Surface -> GL -> H.264 CarLife; one encode, generation=$generation", true)
+            // HOG (ADR 0074): защищённое окно (FLAG_SECURE) уходит на ГУ чёрным кадром - сообщаем источнику по очереди его колбэков
+            t?.setBlackWatch { black ->
+                try {
+                    synchronized(this) {
+                        if (generation == desktopSurfaceGeneration && !desktopSurfaceStopped) desktopSurfaceWorker() else null
+                    }?.execute {
+                        val valid = synchronized(this) { generation == desktopSurfaceGeneration && !desktopSurfaceStopped }
+                        if (valid) listener.onDesktopBlack(generation, black)
+                    }
+                } catch (_: java.util.concurrent.RejectedExecutionException) {
+                    // источник уже останавливается
+                }
+            }
             try {
                 listener.onSurfaceAvailable(generation, object : SurfaceVideoInput {
                     override val surface get() = input!!.surface

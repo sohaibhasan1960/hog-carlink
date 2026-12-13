@@ -108,6 +108,15 @@ class GlRelay(
     private var lastDrawNs = 0L
     @Volatile private var initError: Throwable? = null
 
+    /**
+     * HOG (ADR 0074): сторож чёрного кадра рабочего стола; зовётся на GL-нити при смене состояния (true - кадр
+     * целиком чёрный [BlackFrameWatch.BLACK_MS], false - снова виден). null - не проверяем (путь AA).
+     */
+    @Volatile var blackWatch: ((Boolean) -> Unit)? = null
+    private val blackState = BlackFrameWatch()
+    private var blackCheckNs = 0L
+    private var blackRow: ByteBuffer? = null
+
     /** Сюда декодер выводит кадры. */
     lateinit var inputSurface: Surface
         private set
@@ -487,9 +496,31 @@ class GlRelay(
         GLES20.glEnableVertexAttribArray(texAttr)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         lastDrawNs = SystemClock.elapsedRealtimeNanos()
+        if (!introArmed) checkBlack(lastDrawNs)
         // timestamp кадра для энкодера: монотонное время, как у surface-источников
         EGLExt.eglPresentationTimeANDROID(display, eglSurface, System.nanoTime())
         EGL14.eglSwapBuffers(display, eglSurface)
+    }
+
+    /** Несколько строк только что нарисованного кадра, не чаще [BlackFrameWatch.CHECK_MS]. Только GL-нить. */
+    private fun checkBlack(now: Long) {
+        val cb = blackWatch ?: return
+        if (now - blackCheckNs < BlackFrameWatch.CHECK_MS * 1_000_000) return
+        blackCheckNs = now
+        try {
+            val row = blackRow ?: ByteBuffer.allocateDirect(width * 4).order(ByteOrder.nativeOrder()).also { blackRow = it }
+            var black = true
+            for (f in BlackFrameWatch.ROWS) {
+                row.position(0)
+                GLES20.glReadPixels(0, (height * f).toInt().coerceIn(0, height - 1), width, 1,
+                    GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, row)
+                if (!BlackFrameWatch.rowBlack(row, width)) { black = false; break }
+            }
+            blackState.sample(now / 1_000_000, black)?.let(cb)
+        } catch (t: Throwable) {
+            blackWatch = null
+            log("GlRelay.checkBlack: ${t.javaClass.simpleName}: ${t.message}; сторож чёрного кадра выключен")
+        }
     }
 
     private fun buildProgram(vs: String, fs: String): Int {

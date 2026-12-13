@@ -207,6 +207,12 @@ class AaTranscoder(
             return object : SurfaceVideoInput { override val surface: Surface = input }
         }
 
+    override fun setBlackWatch(watch: ((Boolean) -> Unit)?): Boolean {
+        val r = relay ?: return false
+        r.blackWatch = watch
+        return true
+    }
+
     override val targetFps: Int get() = target
 
     /** Целевая частота на лету: только гейт GL-реле, кодек не пересоздаётся (KEY_FRAME_RATE остаётся начальным). */
