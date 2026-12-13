@@ -7,4 +7,8 @@
     <string name="wda_sub_no_perm">Activate once from the phone (not from a computer) so HOG CarLink can switch it. Until then, turn it on by hand.</string>
     <string name="wda_sub_note">This uses a system permission that Android does not limit to one setting. HOG CarLink only changes wireless debugging with it, and only turns off what it turned on, or what you turned on at its request for an activation. The phone needs Wi-Fi, and on a new network you activate by hand the first time.</string>
     <string name="wda_auto_starting">Activating the HOG CarLink launcher automatically. The car will try to connect again shortly.</string>
+    <string name="pa_prompt_channel">Launcher activation</string>
+    <string name="pa_prompt_title">The launcher needs activation</string>
+    <string name="pa_prompt_text">Activation was lost after a phone restart or an app update. Tap Activate: HOG CarLink turns wireless debugging on, activates without a code, then turns it off. The phone needs Wi-Fi.</string>
+    <string name="pa_prompt_action">Activate</string>
 </resources>

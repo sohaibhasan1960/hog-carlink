@@ -6,4 +6,8 @@
     <string name="wda_sub_no_perm">فعّل مرة واحدة من الهاتف (لا من الكمبيوتر) ليتمكّن HOG CarLink من التحكّم به. حتى ذلك الحين شغّله بيدك.</string>
     <string name="wda_sub_note">يستعمل هذا إذنًا من النظام لا يحصره أندرويد في إعداد واحد. HOG CarLink لا يغيّر به إلا تصحيح الأخطاء اللاسلكي، ولا يطفئ إلا ما شغّله هو أو شغّلتَه أنت بطلب منه للتفعيل. يحتاج الهاتف اتصال واي فاي، وفي شبكة جديدة تفعّل بيدك أول مرة.</string>
     <string name="wda_auto_starting">جارٍ تفعيل مشغّل HOG CarLink تلقائيًا. ستحاول السيارة الاتصال من جديد بعد قليل.</string>
+    <string name="pa_prompt_channel">تفعيل مشغّل خاص</string>
+    <string name="pa_prompt_title">مشغّل خاص يحتاج تفعيلًا</string>
+    <string name="pa_prompt_text">سقط التفعيل بعد إعادة تشغيل الهاتف أو تحديث التطبيق. اضغط «تفعيل»: يشغّل HOG CarLink تصحيح الأخطاء اللاسلكي، ويفعّل بلا رمز، ثم يطفئه. يحتاج الهاتف اتصال واي فاي.</string>
+    <string name="pa_prompt_action">تفعيل</string>
 </resources>

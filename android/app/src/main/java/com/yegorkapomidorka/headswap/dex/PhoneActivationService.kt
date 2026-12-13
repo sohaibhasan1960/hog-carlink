@@ -59,6 +59,7 @@ class PhoneActivationService : Service() {
                 val code = intent.getStringExtra(EXTRA_CODE)?.takeIf { it.isNotEmpty() }
                 val connectPort = intent.getIntExtra(EXTRA_CONNECT_PORT, 0)
                 auto = intent.getBooleanExtra(EXTRA_AUTO, false)
+                ActivationPrompt.cancel(this)
                 if (!auto) WirelessDebugAuto.manualAttempt(this)
                 worker = Thread({ run(pairPort, code, connectPort) }, "headswap-phone-activation").also { it.start() }
             }

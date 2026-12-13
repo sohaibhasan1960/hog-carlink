@@ -95,4 +95,13 @@ class WirelessDebugAutoTest {
         assertFalse(WirelessDebugAuto.requestedRecently(0, now))
         assertFalse("clock went back", WirelessDebugAuto.requestedRecently(now + 1, now))
     }
+
+    @Test fun oneTapPromptOnlyWhenOneTapIsEnough() {
+        assertTrue(ActivationPrompt.shouldPrompt(desktopMode = true, ready = false, paired = true, selfSwitch = true, busy = false))
+        assertFalse("Android Auto mode", ActivationPrompt.shouldPrompt(false, false, true, true, false))
+        assertFalse("already active", ActivationPrompt.shouldPrompt(true, true, true, true, false))
+        assertFalse("needs a pairing code", ActivationPrompt.shouldPrompt(true, false, false, true, false))
+        assertFalse("cannot switch debugging itself", ActivationPrompt.shouldPrompt(true, false, true, false, false))
+        assertFalse(ActivationPrompt.shouldPrompt(true, false, true, true, busy = true))
+    }
 }

@@ -198,6 +198,7 @@ internal object WirelessDebugAuto {
 
     /** Доступ получен (новый процесс): сбросить счётчик сбоев, выключить, когда запускатель доработает. */
     fun accessReady(ctx: Context) {
+        runCatching { ActivationPrompt.cancel(ctx) }
         prefs(ctx).edit { putInt(PREF_AUTO_FAILS, 0) }
         // беспроводная отладка сейчас включена в этой сети - значит, Android её здесь разрешил: сеть известна
         if (debugOn(ctx)) netKey(ctx)?.let { key ->

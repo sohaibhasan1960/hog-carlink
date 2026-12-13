@@ -227,6 +227,16 @@
             android:name=".ui.StopReceiver"
             android:exported="false" />
 
+        <!-- HOG (ADR 0071): после перезагрузки и обновления - уведомление «активировать одним нажатием» -->
+        <receiver
+            android:name=".dex.ActivationPrompt$Receiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- HOG (ADR 0071): будильник окна отметки беспроводной отладки, только для себя -->
         <receiver
             android:name=".dex.WirelessDebugAuto$SweepReceiver"
