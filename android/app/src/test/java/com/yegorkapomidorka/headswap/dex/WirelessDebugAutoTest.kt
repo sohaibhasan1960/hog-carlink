@@ -62,4 +62,23 @@ class WirelessDebugAutoTest {
         assertEquals(AdbExposure.Notice.NONE, AdbExposure.notice(false, true, false, desktopMode = true, reminderDismissed = false, offExpected = false))
         assertEquals(AdbExposure.Notice.NONE, AdbExposure.notice(false, false, false, true, false, offExpected = true))
     }
+
+    @Test fun carNeverRetriesForeverAfterFailures() {
+        val now = 10_000_000L
+        assertTrue(WirelessDebugAuto.mayAutoStart(true, true, true, false, now, 0, fails = WirelessDebugAuto.MAX_AUTO_FAILS - 1))
+        assertFalse(WirelessDebugAuto.mayAutoStart(true, true, true, false, now, 0, fails = WirelessDebugAuto.MAX_AUTO_FAILS))
+    }
+
+    @Test fun firstPairingDebugIsOursToTurnOff() {
+        assertTrue(WirelessDebugAuto.claim(enabled = true, debugOn = true, firstPairing = true, alreadyOurs = false))
+        assertFalse("already paired: user's own", WirelessDebugAuto.claim(true, true, firstPairing = false, alreadyOurs = false))
+        assertFalse("switch off", WirelessDebugAuto.claim(false, true, true, false))
+        assertFalse("off: nothing to claim", WirelessDebugAuto.claim(true, false, true, false))
+        assertFalse(WirelessDebugAuto.claim(true, true, true, alreadyOurs = true))
+    }
+
+    @Test fun noWarningCardDuringTheDelayAfterSuccess() {
+        assertFalse(WirelessDebugAuto.offExpected(ours = true, keepRequired = false, busy = false, stale = false))
+        assertTrue(WirelessDebugAuto.offExpected(ours = true, keepRequired = false, busy = false, stale = true))
+    }
 }

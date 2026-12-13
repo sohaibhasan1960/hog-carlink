@@ -29,6 +29,8 @@ class PhoneActivationService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val codes = LinkedBlockingQueue<String>()
     @Volatile private var cancelled = false
+    /** HOG (ADR 0071): попытка запущена машиной - кода не просим, о сбое не шумим (человек за рулём). */
+    @Volatile private var auto = false
     @Volatile private var pairing: AdbEndpoint? = null
     @Volatile private var connect: AdbEndpoint? = null
     private var discovery: AdbDiscovery? = null
@@ -56,6 +58,8 @@ class PhoneActivationService : Service() {
                 val pairPort = intent.getIntExtra(EXTRA_PAIR_PORT, 0)
                 val code = intent.getStringExtra(EXTRA_CODE)?.takeIf { it.isNotEmpty() }
                 val connectPort = intent.getIntExtra(EXTRA_CONNECT_PORT, 0)
+                auto = intent.getBooleanExtra(EXTRA_AUTO, false)
+                if (!auto) WirelessDebugAuto.manualAttempt(this)
                 worker = Thread({ run(pairPort, code, connectPort) }, "headswap-phone-activation").also { it.start() }
             }
             ACTION_COLLECT -> if (worker?.isAlive != true) {
@@ -94,7 +98,7 @@ class PhoneActivationService : Service() {
             step(PhoneActivation.Step.SEARCHING)
             if (!PhoneAdb.wifiAvailable(this)) throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NO_WIFI)
             // HOG (ADR 0071): после первой активации право есть - включаем отладку сами, выключит finishWork/onAccessReady
-            WirelessDebugAuto.turnOnForActivation(this)
+            WirelessDebugAuto.turnOnForActivation(this, firstPairing = !(state.paired && PhoneAdb.hasIdentity(this)))
             startDiscovery()
             if (state.paired && PhoneAdb.hasIdentity(this)) {
                 try {
@@ -102,9 +106,12 @@ class PhoneActivationService : Service() {
                     return
                 } catch (e: AdbAccessException) {
                     if (e.reason != AdbReason.NOT_PAIRED) throw e
+                    // HOG (ADR 0071): за рулём нового кода не просим - ключ сбросится и спросится при ручной активации
+                    if (auto) throw e
                     state.paired = false // the phone forgot our key: pair again with a new code
                 }
             }
+            if (auto) throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NOT_PAIRED)
             pair(manualPair, manualCode, state)
             connectAndActivate(manualConnect, state)
         } catch (e: Cancelled) {
@@ -210,13 +217,15 @@ class PhoneActivationService : Service() {
 
     private fun fail(reason: AdbReason) {
         PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.FAILED, reason)
-        AppLog.i("PHONE activation failed reason=$reason")
-        postResult(getString(reason.messageRes))
+        AppLog.i("PHONE activation failed reason=$reason auto=$auto")
+        // HOG (ADR 0071): автопопытка из машины - без уведомления; счётчик сбоев останавливает повторы
+        if (auto) WirelessDebugAuto.autoFailed(this) else postResult(getString(reason.messageRes))
     }
 
     private fun finishWork() {
         stopDiscovery()
-        WirelessDebugAuto.turnOffIfOurs(this, PhoneActivation.status.step.name)
+        // HOG (ADR 0071): с задержкой - отправленный запускатель может ещё работать в группе adbd
+        WirelessDebugAuto.turnOffLater(this, PhoneActivation.status.step.name)
         manager.cancel(ID_CODE)
         if (PhoneActivation.status.step != PhoneActivation.Step.FAILED) PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.IDLE)
         main.post { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
@@ -341,6 +350,7 @@ class PhoneActivationService : Service() {
         const val ACTION_COLLECT = "com.yegorkapomidorka.headswap.PHONE_ACTIVATION_COLLECT"
         const val ACTION_CODE = "com.yegorkapomidorka.headswap.PHONE_ACTIVATION_CODE"
         const val ACTION_CANCEL = "com.yegorkapomidorka.headswap.PHONE_ACTIVATION_CANCEL"
+        const val EXTRA_AUTO = "auto"
         const val EXTRA_PAIR_PORT = "pair_port"
         const val EXTRA_CODE = "code"
         const val EXTRA_CONNECT_PORT = "connect_port"
@@ -363,7 +373,7 @@ class PhoneActivationService : Service() {
          */
         fun onAccessReady(context: Context) {
             // HOG (ADR 0071): доступ в новом процессе; лаунчер ещё дорабатывает в группе adbd - выключаем через 20 с
-            runCatching { WirelessDebugAuto.turnOffAfterReady(context) }
+            runCatching { WirelessDebugAuto.accessReady(context) }
             val state = PhoneActivationState(context)
             if (state.nonce == null) return
             state.clear()

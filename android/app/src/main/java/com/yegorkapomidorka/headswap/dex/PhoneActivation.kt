@@ -17,9 +17,10 @@ object PhoneActivation {
     val busy: Boolean get() = status.step.let { it != Step.IDLE && it != Step.FAILED }
 
     /** Manual values are optional: ports from the two wireless-debugging screens and the code from the pairing dialog. */
-    fun start(context: Context, pairPort: Int = 0, code: String? = null, connectPort: Int = 0) {
+    fun start(context: Context, pairPort: Int = 0, code: String? = null, connectPort: Int = 0, auto: Boolean = false) {
         if (busy) return
         context.startForegroundService(PhoneActivationService.intent(context, PhoneActivationService.ACTION_START)
+            .putExtra(PhoneActivationService.EXTRA_AUTO, auto)
             .putExtra(PhoneActivationService.EXTRA_PAIR_PORT, pairPort)
             .putExtra(PhoneActivationService.EXTRA_CODE, code)
             .putExtra(PhoneActivationService.EXTRA_CONNECT_PORT, connectPort))

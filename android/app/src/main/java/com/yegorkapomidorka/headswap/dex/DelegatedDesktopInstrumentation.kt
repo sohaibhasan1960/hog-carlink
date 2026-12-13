@@ -48,7 +48,7 @@ class DelegatedDesktopInstrumentation : Instrumentation() {
     private fun reject(reason: String) {
         // Nothing was adopted, so there is nothing to clean up; the launcher reads the reason from am's output.
         val result = Bundle().apply { putString("headswap_access", "failed"); putString("headswap_access_error", reason) }
-        runCatching { WirelessDebugAuto.turnOffIfOurs(targetContext, "rejected") }   // HOG (ADR 0071)
+        runCatching { WirelessDebugAuto.turnOffLater(targetContext, "rejected") }   // HOG (ADR 0071): запускатель дочитает причину
         try { finish(Activity.RESULT_CANCELED, result) }
         catch (error: Throwable) {
             Log.w(DelegatedDesktopAccess.LOG_TAG, "Launcher unavailable; ending only the instrumentation process", error)
@@ -118,7 +118,7 @@ class DelegatedDesktopInstrumentation : Instrumentation() {
         } catch (error: Throwable) {
             if (error is InterruptedException) Thread.currentThread().interrupt()
             failureReason = ManualAccessPolicy.conciseFailure(error)
-            runCatching { WirelessDebugAuto.turnOffIfOurs(targetContext, "access-failed") }   // HOG (ADR 0071)
+            runCatching { WirelessDebugAuto.turnOffLater(targetContext, "access-failed") }   // HOG (ADR 0071)
             Log.e(DelegatedDesktopAccess.LOG_TAG, "FAILED protocol=1 ${error.javaClass.simpleName}", error)
         } finally {
             sleepDiag?.stop()

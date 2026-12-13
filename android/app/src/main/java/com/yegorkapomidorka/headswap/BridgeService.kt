@@ -266,7 +266,8 @@ class BridgeService : Service() {
         AppLog.init(this)
         com.yegorkapomidorka.headswap.support.TripRecorder.install(this)      // HOG: ملخص الرحلة
         // HOG (ADR 0071): попытка активации прошлого процесса оборвалась - не оставлять беспроводную отладку открытой
-        runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.sweep(this) }
+        // HOG (ADR 0071): запись в Settings - не на главном потоке
+        Thread({ runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.sweep(this) } }, "wda-sweep").start()
         AaBridgeCore.localizeTexts(
             getString(R.string.banner_connecting), getString(R.string.banner_start_server),
             getString(R.string.banner_wait_frame), getString(R.string.banner_aa_lost),
