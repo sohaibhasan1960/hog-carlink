@@ -9,6 +9,9 @@
     <string name="wda_auto_starting">Activating the HOG CarLink launcher automatically. The car will try to connect again shortly.</string>
     <string name="pa_prompt_channel">Launcher activation</string>
     <string name="pa_prompt_title">The launcher needs activation</string>
-    <string name="pa_prompt_text">Activation was lost after a phone restart or an app update. Tap Activate: HOG CarLink turns wireless debugging on, activates without a code, then turns it off. The phone needs Wi-Fi.</string>
+    <string name="pa_prompt_text">Activation was lost. Tap Activate: HOG CarLink turns wireless debugging on, activates without a code, then turns it off. The phone needs Wi-Fi.</string>
     <string name="pa_prompt_action">Activate</string>
+    <string name="wda_auto_no_wifi">The launcher is not activated, and activation needs Wi-Fi. Join a Wi-Fi network, then tap Activate in Settings → Mode.</string>
+    <string name="wda_auto_stopped">The launcher is not activated. Automatic activation stopped after three failed attempts: tap Activate in Settings → Mode once.</string>
+    <string name="wda_sub_stopped">Automatic activation in the car is stopped after failed attempts, until you tap Activate yourself once.</string>
 </resources>

@@ -110,7 +110,8 @@ class PhoneActivationBlock(
         val (text, color) = when {
             busy -> c.getString(stepText(live.step)) to R.color.warn
             live.step == PhoneActivation.Step.FAILED && access != DelegatedDesktopAccess.Status.READY ->
-                c.getString(R.string.pa_s_failed, live.detail ?: c.getString(live.reason?.messageRes ?: AdbReason.INTERNAL.messageRes)) to R.color.warn
+                c.getString(R.string.pa_s_failed, com.yegorkapomidorka.headswap.dex.UserText.shown(live.detail)
+                    ?: c.getString(live.reason?.messageRes ?: AdbReason.INTERNAL.messageRes)) to R.color.warn
             else -> attempt(access, state)
         }
         // заголовок и статус в одном: «Активировано» встаёт на место призыва, отдельная строка - только ход попытки и ошибки
@@ -152,7 +153,7 @@ class PhoneActivationBlock(
                         collected = nonce
                         PhoneActivation.collectFailure(c)
                     }
-                    val why = state.failure
+                    val why = com.yegorkapomidorka.headswap.dex.UserText.shown(state.failure)
                     if (access != DelegatedDesktopAccess.Status.READY) {
                         return (if (why != null) c.getString(R.string.pa_s_expired_why, why) else c.getString(R.string.pa_s_expired)) to R.color.warn
                     }

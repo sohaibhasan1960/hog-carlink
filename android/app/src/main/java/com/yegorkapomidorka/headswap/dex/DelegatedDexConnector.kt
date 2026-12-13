@@ -349,7 +349,9 @@ class DelegatedDexConnector(context: Context, private val core: AaBridgeCore,
                 DexState.running = false
                 DexState.displayId = -1
                 DexState.error = failure
-                status(failure ?: "Рабочий стол остановлен")
+                AppLog.i("DEX: ${failure ?: "Рабочий стол остановлен"}")
+                // фп 10: на экран машины - на языке телефона, причина по-русски только в журнал
+                status(context.getString(com.yegorkapomidorka.headswap.R.string.home_desk_title_error))
                 finished.countDown()
             }
         }

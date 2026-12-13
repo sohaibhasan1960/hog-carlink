@@ -185,4 +185,12 @@ class DesktopHomeLogicTest {
         // работающий рабочий стол не трогаем
         assertEquals(DesktopPhase.WORKING, DesktopHomeLogic.compute(inp(running = true, desktop = true, usbDebug = true)).phase)
     }
+
+    @Test
+    fun activationTextDoesNotSendToDeveloperOptionsWhenTheAppSwitchesItself() {
+        val self = DesktopHomeLogic.compute(DesktopInputs(false, true, false, false, false, "", null, selfSwitch = true))
+        assertEquals(UiText.res(R.string.home_desk_sub_activate_self), self.sub)
+        val manual = DesktopHomeLogic.compute(DesktopInputs(false, true, false, false, false, "", null))
+        assertEquals(UiText.res(R.string.home_desk_sub_activate_paired), manual.sub)
+    }
 }

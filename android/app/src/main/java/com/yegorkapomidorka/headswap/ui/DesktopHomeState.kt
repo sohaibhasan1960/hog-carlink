@@ -55,6 +55,8 @@ class DesktopInputs(
     val needUsbDebug: Boolean = false,
     /** HOG: машина и её сеть выбраны («По воздуху») - телефон подключится сам, кабель не обязателен. */
     val carAuto: Boolean = false,
+    /** Приложение само включает и выключает беспроводную отладку (ADR 0071): человеку не нужно в настройки. */
+    val selfSwitch: Boolean = false,
 )
 
 object DesktopHomeLogic {
@@ -74,6 +76,7 @@ object DesktopHomeLogic {
             DesktopPhase.ACTIVATE, Tone.PRI, HeroIcon.KEY, UiText.res(R.string.home_desk_title_activate),
             when {
                 i.needUsbDebug -> UiText.res(R.string.home_desk_sub_usb_debug)
+                i.paired && i.selfSwitch -> UiText.res(R.string.home_desk_sub_activate_self)
                 i.paired -> UiText.res(R.string.home_desk_sub_activate_paired)
                 else -> UiText.res(R.string.home_desk_sub_activate)
             },
@@ -177,6 +180,7 @@ object DesktopHomeStatus {
             needUsbDebug = VdmDesktop.usbDebugMissing(ctx),
             carAuto = com.yegorkapomidorka.headswap.BuildConfig.WIRELESS_BETA &&
                 com.yegorkapomidorka.headswap.link.car.CarProfile(ctx).isSet && com.yegorkapomidorka.headswap.link.car.CarWifi(ctx).isSet,
+            selfSwitch = runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.selfSwitch(ctx) }.getOrDefault(false),
         )
     }
 

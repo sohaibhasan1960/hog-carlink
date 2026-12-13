@@ -1,5 +1,6 @@
 package com.yegorkapomidorka.headswap
 
+import com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.Auto as WdaAuto
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -267,7 +268,11 @@ class BridgeService : Service() {
         com.yegorkapomidorka.headswap.support.TripRecorder.install(this)      // HOG: ملخص الرحلة
         // HOG (ADR 0071): попытка активации прошлого процесса оборвалась - не оставлять беспроводную отладку открытой
         // HOG (ADR 0071): запись в Settings - не на главном потоке
-        Thread({ runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.sweep(this) } }, "wda-sweep").start()
+        Thread({
+            runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.sweep(this) }
+            // фп 8: доступ мог пропасть и без перезагрузки (HONOR выгрузил процесс, «Остановить») - тот же один тап
+            runCatching { com.yegorkapomidorka.headswap.dex.ActivationPrompt.check(this, "service") }
+        }, "wda-sweep").start()
         AaBridgeCore.localizeTexts(
             getString(R.string.banner_connecting), getString(R.string.banner_start_server),
             getString(R.string.banner_wait_frame), getString(R.string.banner_aa_lost),
@@ -1345,6 +1350,7 @@ class BridgeService : Service() {
         // режим моста снимается на подключение; DESKTOP на Android ниже 13 трактуется как Android Auto
         val wantedMode = BridgeMode.effective(AaPrefs(this).bridgeMode, Build.VERSION.SDK_INT)
         if (wantedMode == BridgeMode.DESKTOP && desktopNotActivated(transport)) return
+        runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.clearResume(this) }      // машина на связи - отметка не нужна
         reconcileHostMode(wantedMode)
         sessionMode = wantedMode
         // HOG 10 R1 (в): режим моста в сводке поездки (ADR 0040, строка «Режим моста»)
@@ -1469,8 +1475,18 @@ class BridgeService : Service() {
     private fun desktopNotActivated(transport: CarTransport): Boolean {
         if (DesktopAccess.isReady(this)) return false
         // HOG (ADR 0071): сопряжение уже было и право есть - активируем сами; машина подключится снова, когда доступ будет
-        val auto = runCatching { com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.autoStart(this, "car") }.getOrDefault(false)
-        val msg = getString(if (auto) R.string.wda_auto_starting else R.string.desk_not_activated)
+        val wda = com.yegorkapomidorka.headswap.dex.WirelessDebugAuto
+        val wireless = wifiBMode && !stopRequested && transport.caps.kind == TransportCaps.TCP6.kind
+        // отметка до запуска: процесс перезапустится раньше, чем мы сюда вернёмся (фп 1)
+        if (wireless) wda.markResume(this)
+        val auto = runCatching { wda.autoStartResult(this, "car") }.getOrDefault(WdaAuto.OFF)
+        if (wireless && auto != WdaAuto.STARTED && auto != WdaAuto.BUSY) wda.clearResume(this)
+        val msg = getString(when (auto) {
+            WdaAuto.STARTED, WdaAuto.BUSY -> R.string.wda_auto_starting
+            WdaAuto.NO_WIFI -> R.string.wda_auto_no_wifi
+            WdaAuto.STOPPED -> R.string.wda_auto_stopped
+            else -> R.string.desk_not_activated
+        })
         AppLog.i("DESKTOP: сессия не стартует, доступ не активирован (${DelegatedDesktopAccess.status(this)}): $msg")
         DexState.error = msg
         CarLifeState.status = msg
@@ -1488,6 +1504,15 @@ class BridgeService : Service() {
             .setAutoCancel(true)
             .build()
         getSystemService(NotificationManager::class.java).notify(DESKTOP_NOT_ACTIVATED_NOTIF_ID, n)
+        if (wireless && (auto == WdaAuto.STARTED || auto == WdaAuto.BUSY)) {
+            // фп 2: не finish() - он отпустил бы сеть машины, а активации она нужна. Ждём машину снова: если активация
+            // не удалась (процесс жив), машина переподключится и увидит понятный текст; удалась - ждёт новый процесс
+            WLog.ev(WLog.LINK, "rearm", "after" to "activation")
+            main.postDelayed({
+                if (wifiBMode && !stopRequested && session == null && !linkWaiting) startWifiB()
+            }, WIFI_B_REARM_MS)
+            return true
+        }
         failStart()
         return true
     }

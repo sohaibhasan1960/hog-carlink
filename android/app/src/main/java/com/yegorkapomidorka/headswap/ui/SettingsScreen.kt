@@ -967,7 +967,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             wda.keepRequired() -> R.string.wda_sub_keep
             else -> R.string.wda_sub_on
         })
-        return head + "\n" + c.getString(R.string.wda_sub_note)
+        val stopped = if (wda.autoStopped(c)) "\n" + c.getString(R.string.wda_sub_stopped) else ""
+        return head + stopped + "\n" + c.getString(R.string.wda_sub_note)
     }
 
     /** Блок раздела «Режим» для своего лаунчера: выбор лаунчера, под ним разрешения карточки «Телефон» (только у Headswap), активация. */

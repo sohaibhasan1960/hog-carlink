@@ -82,4 +82,5 @@
     <string name="adb_wifi_title">تصحيح الأخطاء اللاسلكي مفعّل</string>
     <string name="adb_wifi_text">إن لم تعد تحتاج إليه بعد التركيب فأطفئه: خيارات المطوّرين، تصحيح الأخطاء اللاسلكي.</string>
     <string name="adb_wifi_ok">فهمت</string>
+    <string name="desk_notif_title">HOG CarLink — مشغّل خاص</string>
 </resources>

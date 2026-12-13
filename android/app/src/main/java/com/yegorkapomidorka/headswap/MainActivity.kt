@@ -448,6 +448,9 @@ class MainActivity : Activity() {
             val acc = accessoryFromIntent(intent)
             AppLog.i("== USB_ACCESSORY_ATTACHED, в intent: ${if (acc != null) describe(acc) else "аксессуара нет"}")
         }
+        // HOG (фп 1): после активации из беспроводного ожидания запускатель открывает приложение - с переднего плана
+        // запуск службы разрешён, даже если из процесса инструментации он не прошёл
+        runCatching { com.yegorkapomidorka.headswap.dex.PhoneActivationService.resumeWireless(this, "app-open") }
         Actions.scan(this, reason)
     }
 

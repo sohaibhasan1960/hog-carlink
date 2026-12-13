@@ -24,4 +24,5 @@
     <string name="home_desk_btn_activate">Активировать</string>
     <string name="home_desk_btn_stop">Остановить</string>
     <string name="home_desk_sub_usb_debug">Включите «Отладку по USB» в настройках разработчика: на Android 17 без неё экран машины гаснет вместе с телефоном.</string>
+    <string name="home_desk_sub_activate_self">Активация слетела. Нажмите «Активировать»: приложение само включит и выключит беспроводную отладку.</string>
 </resources>

@@ -81,4 +81,5 @@
     <string name="adb_wifi_title">Беспроводная отладка включена</string>
     <string name="adb_wifi_text">Если после установки она не нужна, выключите её: Для разработчиков, Беспроводная отладка.</string>
     <string name="adb_wifi_ok">Понятно</string>
+    <string name="desk_notif_title">HOG CarLink — лаунчер</string>
 </resources>

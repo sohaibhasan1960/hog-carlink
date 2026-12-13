@@ -8,6 +8,9 @@
     <string name="wda_auto_starting">جارٍ تفعيل مشغّل HOG CarLink تلقائيًا. ستحاول السيارة الاتصال من جديد بعد قليل.</string>
     <string name="pa_prompt_channel">تفعيل مشغّل خاص</string>
     <string name="pa_prompt_title">مشغّل خاص يحتاج تفعيلًا</string>
-    <string name="pa_prompt_text">سقط التفعيل بعد إعادة تشغيل الهاتف أو تحديث التطبيق. اضغط «تفعيل»: يشغّل HOG CarLink تصحيح الأخطاء اللاسلكي، ويفعّل بلا رمز، ثم يطفئه. يحتاج الهاتف اتصال واي فاي.</string>
+    <string name="pa_prompt_text">سقط التفعيل. اضغط «تفعيل»: يشغّل HOG CarLink تصحيح الأخطاء اللاسلكي، ويفعّل بلا رمز، ثم يطفئه. يحتاج الهاتف اتصال واي فاي.</string>
     <string name="pa_prompt_action">تفعيل</string>
+    <string name="wda_auto_no_wifi">مشغّل خاص غير مفعّل، والتفعيل يحتاج اتصال واي فاي. اتصل بشبكة واي فاي، ثم اضغط «تفعيل» في الإعدادات ← الوضع.</string>
+    <string name="wda_auto_stopped">مشغّل خاص غير مفعّل. توقّف التفعيل التلقائي بعد ثلاث محاولات لم تنجح: اضغط «تفعيل» في الإعدادات ← الوضع مرة واحدة.</string>
+    <string name="wda_sub_stopped">التفعيل التلقائي في السيارة متوقف بعد محاولات لم تنجح، حتى تضغط «تفعيل» بيدك مرة واحدة.</string>
 </resources>

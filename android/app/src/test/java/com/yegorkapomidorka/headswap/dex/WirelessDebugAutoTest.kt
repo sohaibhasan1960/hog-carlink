@@ -3,6 +3,7 @@ package com.yegorkapomidorka.headswap.dex
 import com.yegorkapomidorka.headswap.dex.WirelessDebugAuto.Off
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -103,5 +104,20 @@ class WirelessDebugAutoTest {
         assertFalse("needs a pairing code", ActivationPrompt.shouldPrompt(true, false, false, true, false))
         assertFalse("cannot switch debugging itself", ActivationPrompt.shouldPrompt(true, false, true, false, false))
         assertFalse(ActivationPrompt.shouldPrompt(true, false, true, true, busy = true))
+    }
+
+    @Test fun resumeWaitOnlyRightAfterActivation() {
+        val at = 1_000_000L
+        assertTrue(WirelessDebugAuto.resumeFresh(at, at + 30_000))
+        assertFalse("stale", WirelessDebugAuto.resumeFresh(at, at + WirelessDebugAuto.RESUME_MS))
+        assertFalse("no mark", WirelessDebugAuto.resumeFresh(0L, at))
+        assertFalse("clock went back", WirelessDebugAuto.resumeFresh(at, at - 1))
+    }
+
+    @Test fun russianFailureLinesAreNotShownToTheUser() {
+        assertNull(UserText.shown("За 30 секунд HeadSwap не подтвердил доступ"))
+        assertNull(UserText.shown(" "))
+        assertNull(UserText.shown(null))
+        assertEquals("لا يوجد Wi-Fi", UserText.shown("لا يوجد Wi-Fi"))
     }
 }

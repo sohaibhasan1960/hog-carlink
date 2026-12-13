@@ -24,4 +24,5 @@
     <string name="home_desk_btn_activate">Activate</string>
     <string name="home_desk_btn_stop">Stop</string>
     <string name="home_desk_sub_usb_debug">Turn on USB debugging in Developer options: on Android 17 the car screen goes dark together with the phone without it.</string>
+    <string name="home_desk_sub_activate_self">Activation was lost. Tap Activate: the app turns wireless debugging on and off by itself.</string>
 </resources>

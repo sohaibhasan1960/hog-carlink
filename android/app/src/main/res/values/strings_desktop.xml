@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- BridgeService, режим HOG CarLink Desktop -->
-    <string name="desk_notif_title" translatable="false">HOG CarLink Desktop</string>
+    <string name="desk_notif_title">HOG CarLink launcher</string>
     <string name="desk_not_activated">HOG CarLink Desktop is not activated: open Settings > Mode and tap Activate</string>
     <string name="desk_cert_na">not required (desktop)</string>
     <string name="desk_connecting">Starting the desktop…</string>

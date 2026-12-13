@@ -170,6 +170,8 @@ class PhoneActivationService : Service() {
         step(PhoneActivation.Step.CONNECTING)
         val endpoint = if (manualConnect > 0) AdbEndpoint(LocalAddressPolicy.LOOPBACK, manualConnect)
             else waitFor(CONNECT_WAIT_MS) { connect } ?: throw AdbAccessException(AdbStage.CONNECT, AdbReason.NO_CONNECT_PORT)
+        // фп 3: порт есть - Android разрешил отладку в этой сети; запоминаем сейчас, пока сеть машины ещё у нас
+        if (manualConnect <= 0) runCatching { WirelessDebugAuto.rememberNet(this) }
         step(PhoneActivation.Step.STARTING)
         val wasReady = DelegatedDesktopAccess.isReady(this)
         val audio = DexPrefs(this).usbPlaybackAudio
@@ -198,7 +200,7 @@ class PhoneActivationService : Service() {
             PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.IDLE)
         } else {
             PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.FAILED, AdbReason.DISPATCH_UNCONFIRMED, failure)
-            if (!auto) postResult(failure ?: getString(AdbReason.DISPATCH_UNCONFIRMED.messageRes))
+            if (!auto) postResult(UserText.shown(failure) ?: getString(AdbReason.DISPATCH_UNCONFIRMED.messageRes))
         }
     }
 
@@ -379,6 +381,8 @@ class PhoneActivationService : Service() {
         fun onAccessReady(context: Context) {
             // HOG (ADR 0071): доступ в новом процессе; запускатель ещё дорабатывает в группе adbd - выключаем с задержкой
             runCatching { WirelessDebugAuto.accessReady(context) }
+            // фп 1: активация шла из беспроводного ожидания машины - ждём её снова в новом процессе
+            resumeWireless(context, "activated")
             val state = PhoneActivationState(context)
             if (state.nonce == null) return
             state.clear()
@@ -393,6 +397,14 @@ class PhoneActivationService : Service() {
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build())
+        }
+
+        /** Возобновить ожидание машины по воздуху, если активация началась из него (отметка свежая). */
+        fun resumeWireless(context: Context, source: String) {
+            if (!WirelessDebugAuto.resumePending(context) || com.yegorkapomidorka.headswap.BridgeService.alive) return
+            if (!DelegatedDesktopAccess.isReady(context)) return
+            AppLog.i("WDA resume wireless wait src=$source")
+            com.yegorkapomidorka.headswap.link.car.CarTrigger.near(context, source)
         }
 
         fun intent(context: Context, action: String): Intent =

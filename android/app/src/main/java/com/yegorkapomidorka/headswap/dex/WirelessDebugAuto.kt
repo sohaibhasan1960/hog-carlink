@@ -42,6 +42,9 @@ internal object WirelessDebugAuto {
     const val MAX_AUTO_FAILS = 3
     /** Сколько живёт просьба «включите беспроводную отладку» с кнопки активации. */
     const val REQUEST_MS = 10 * 60_000L
+
+    /** Окно возобновления беспроводного ожидания после активации из него: процесс перезапускается за секунды. */
+    const val RESUME_MS = 5 * 60_000L
     private const val MAX_NETS = 8
 
     enum class Off { TURN_OFF, NOT_OURS, KEEP_REQUIRED, NO_PERMISSION, ALREADY_OFF }
@@ -200,13 +203,35 @@ internal object WirelessDebugAuto {
     fun accessReady(ctx: Context) {
         runCatching { ActivationPrompt.cancel(ctx) }
         prefs(ctx).edit { putInt(PREF_AUTO_FAILS, 0) }
-        // беспроводная отладка сейчас включена в этой сети - значит, Android её здесь разрешил: сеть известна
-        if (debugOn(ctx)) netKey(ctx)?.let { key ->
+        if (debugOn(ctx)) rememberNet(ctx)
+        turnOffLater(ctx, "ready")
+    }
+
+    /**
+     * Беспроводная отладка в этой сети поднялась - значит, Android её здесь разрешил: сеть известна. Зовётся и в старом
+     * процессе, как только найден порт (фикс «фп 3»): сеть машины - запрос приложения, в новом процессе её уже нет.
+     */
+    fun rememberNet(ctx: Context) {
+        netKey(ctx)?.let { key ->
             val list = (listOf(key) + nets(ctx).filter { it != key }).take(MAX_NETS)
             prefs(ctx).edit { putString(PREF_NETS, list.joinToString(",")) }
         }
-        turnOffLater(ctx, "ready")
     }
+
+    /**
+     * Активация, начатая из беспроводного ожидания машины, перезапускает процесс (`am instrument`), и ожидание умирает
+     * с ним (фп 1). Отметка до запуска; новый процесс с доступом возобновляет ожидание, пока отметка свежая.
+     */
+    fun markResume(ctx: Context) = prefs(ctx).edit(commit = true) { putLong(PREF_RESUME_AT, System.currentTimeMillis()) }
+
+    fun clearResume(ctx: Context) = prefs(ctx).edit { remove(PREF_RESUME_AT) }
+
+    fun resumeFresh(at: Long, now: Long): Boolean = at > 0 && now >= at && now - at < RESUME_MS
+
+    fun resumePending(ctx: Context): Boolean = resumeFresh(prefs(ctx).getLong(PREF_RESUME_AT, 0L), System.currentTimeMillis())
+
+    /** Почему автозапуск не пошёл - для честного текста водителю (фп 5). */
+    enum class Auto { STARTED, BUSY, NO_WIFI, STOPPED, NEW_NET, OFF }
 
     /**
      * Выключить через [OFF_DELAY_MS] на своей нити. Новая попытка в этом процессе за это время - не трогаем, её закроет
@@ -252,20 +277,28 @@ internal object WirelessDebugAuto {
     fun autoAttempts(ctx: Context): Int = prefs(ctx).getInt(PREF_AUTO_FAILS, 0)
 
     /** Машина пришла, а доступа нет: запустить активацию самим. true - запущена, человеку писать «подождите». */
-    fun autoStart(ctx: Context, why: String): Boolean {
+    fun autoStart(ctx: Context, why: String): Boolean = autoStartResult(ctx, why) == Auto.STARTED
+
+    fun autoStartResult(ctx: Context, why: String): Auto {
         val now = System.currentTimeMillis()
         val state = PhoneActivationState(ctx)
         val paired = state.paired && PhoneAdb.hasIdentity(ctx)
         val fails = prefs(ctx).getInt(PREF_AUTO_FAILS, 0)
         val known = knownNet(ctx)
-        if (!mayAutoStart(enabled(ctx), canWrite(ctx), paired, PhoneActivation.busy, now, prefs(ctx).getLong(PREF_LAST_AUTO, 0L), fails, known)) {
+        if (PhoneActivation.busy) return Auto.BUSY
+        if (!mayAutoStart(enabled(ctx), canWrite(ctx), paired, false, now, prefs(ctx).getLong(PREF_LAST_AUTO, 0L), fails, known)) {
             if (fails >= MAX_AUTO_FAILS) AppLog.i("WDA auto-start off: $fails attempts without success, manual activation needed")
             else if (!known) AppLog.i("WDA auto-start off: new network, activate once by hand here")
-            return false
+            return when {
+                !(enabled(ctx) && canWrite(ctx) && paired) -> Auto.OFF
+                fails >= MAX_AUTO_FAILS -> Auto.STOPPED
+                !known -> Auto.NEW_NET
+                else -> Auto.BUSY      // пауза между попытками: прошлая только что была
+            }
         }
         if (!PhoneAdb.wifiAvailable(ctx)) {
             AppLog.i("WDA auto-start skipped why=$why: no Wi-Fi")
-            return false
+            return Auto.NO_WIFI
         }
         // считаем до запуска и на диск: сбой после отправки команды случается уже в другом процессе и сам себя не посчитает.
         // Успех (accessReady) и ручная активация обнуляют.
@@ -273,8 +306,11 @@ internal object WirelessDebugAuto {
         val started = runCatching { PhoneActivation.start(ctx, auto = true) }
             .onFailure { AppLog.i("WDA auto-start failed ${it.javaClass.simpleName}") }.isSuccess
         AppLog.i("WDA auto-start why=$why started=$started")
-        return started
+        return if (started) Auto.STARTED else Auto.OFF
     }
+
+    /** Счётчик дошёл до предела: автозапуск стоит до ручной активации (для подписи переключателя, фп 6). */
+    fun autoStopped(ctx: Context): Boolean = prefs(ctx).getInt(PREF_AUTO_FAILS, 0) >= MAX_AUTO_FAILS
 
     /** Карточка только для протухшей отметки: окно задержки после успешной активации не пугает. */
     fun offExpected(ctx: Context): Boolean =
@@ -307,4 +343,5 @@ internal object WirelessDebugAuto {
     private const val PREF_AUTO_FAILS = "auto_fails"
     private const val PREF_REQUESTED_AT = "requested_at"
     private const val PREF_NETS = "nets"
+    private const val PREF_RESUME_AT = "resume_wait_at"
 }
