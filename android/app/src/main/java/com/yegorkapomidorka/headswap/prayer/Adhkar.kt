@@ -8,6 +8,21 @@ import org.json.JSONArray
  * Разбор и план чтения без Android - для теста.
  */
 object Adhkar {
+    /**
+     * HOG (ADR 0072, решение владельца 2026-12-13): азкары приостановлены до доработки. Код, тексты и настройки
+     * пользователя остаются; выключено всё, что их показывает или включает: экран намаза, вкладка Android Auto,
+     * будильники и уведомления утра/вечера и напоминание зикра. Азан, икама и напоминание перед азаном не затронуты.
+     * Вернуть - true.
+     */
+    @JvmField var enabled: Boolean = false
+
+    /** Что из плеера относится к азкарам: утро, вечер и короткий зикр (без намаза; с намазом это фраза перед азаном). */
+    fun isAdhkar(what: PrayerPlayer.What, prayer: Prayer?): Boolean =
+        what == PrayerPlayer.What.MORNING || what == PrayerPlayer.What.EVENING || (what == PrayerPlayer.What.DHIKR && prayer == null)
+
+    /** Азкары приостановлены, а пришла команда их включить (старое уведомление, голос, кнопка Android Auto). */
+    fun parked(what: PrayerPlayer.What, prayer: Prayer?): Boolean = !enabled && isAdhkar(what, prayer)
+
     /** [audio] - запись живым голосом (сайт «Крепости мусульманина», чтец Хамад ад-Дурейхим; три «Куль» - Мишари аль-Афаси). */
     data class Item(val type: Int, val count: Int, val text: String, val source: String, val audio: String = "")
 

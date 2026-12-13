@@ -130,6 +130,19 @@ class PrayerPlayer : Service() {
         val prayer = intent.getStringExtra(EXTRA_PRAYER)?.let { p -> Prayer.values().firstOrNull { it.name == p } }
         val text = intent.getStringExtra(EXTRA_TEXT)
         val surah = intent.getIntExtra(EXTRA_SURAH, 0)
+        // HOG (ADR 0072): азкары приостановлены - кнопка «Слушать» старого уведомления их не включает.
+        // Сервис поднят через startForegroundService: подтвердить foreground, иначе Android 14+ уронит процесс
+        if (Adhkar.parked(what, prayer)) {
+            AppLog.i("намаз: $what - азкары приостановлены (ADR 0072)")
+            if (current != null) {
+                startForeground(NOTIF_ID, notification(title, ""), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                startForeground(NOTIF_ID, notification(getString(R.string.pr_title), ""), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+            return START_NOT_STICKY
+        }
         // азан важнее: короткий зикр во время азана/азкаров не перебивает
         if (current != null && what == What.DHIKR) {
             // вызвали startForegroundService: подтвердить foreground (повтор безвреден), иначе Android 14+ уронит процесс
@@ -1701,6 +1714,7 @@ class PrayerPlayer : Service() {
         @Volatile var voiceMissing = false
 
         fun start(ctx: Context, what: What, prayer: Prayer? = null, text: String? = null) {
+            if (Adhkar.parked(what, prayer)) return AppLog.i("намаз: $what - азкары приостановлены (ADR 0072)")
             val i = Intent(ctx, PrayerPlayer::class.java).putExtra(EXTRA_WHAT, what.name).putExtra(EXTRA_PRAYER, prayer?.name).putExtra(EXTRA_TEXT, text)
             try {
                 ctx.startForegroundService(i)

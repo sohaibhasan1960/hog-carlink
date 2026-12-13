@@ -150,11 +150,12 @@ class PrayerPrefs(ctx: Context) {
         adhan = PrayerPlan.FARD.filter { adhanOn(it) }.toSet(),
         iqama = iqamaOn,
         iqamaMinutes = PrayerPlan.FARD.associateWith { iqamaMinutes(it) },
-        morning = morningOn,
+        // HOG (ADR 0072): азкары приостановлены - будильников утра, вечера и зикра нет; сохранённый выбор не трогаем
+        morning = morningOn && Adhkar.enabled,
         morningAfterFajr = morningAfterFajr,
-        evening = eveningOn,
+        evening = eveningOn && Adhkar.enabled,
         eveningAfterAsr = eveningAfterAsr,
-        dhikrEvery = dhikrEvery,
+        dhikrEvery = if (Adhkar.enabled) dhikrEvery else 0,
         preAdhanMinutes = preAdhanMinutes,
     )
 

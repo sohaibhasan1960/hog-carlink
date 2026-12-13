@@ -198,6 +198,8 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
   (`PrayerMosque`, карты с поиском; запуск из AA не проверен в машине).
 - **Инварианты:** тексты азкаров, икамы и файлы азана не меняются ни на букву (`res/raw/adhkar_ar.json`, `Adhkar.kt`,
   `adhan_*.ogg/mp3`); записи азкаров — только HTTPS (`AdhkarAudio.secure`); после `AUDIOFOCUS_LOSS` азан сам не повторяется.
+- **Азкары приостановлены** (ADR 0072): флаг `Adhkar.enabled = false` выключает их будильники (`PrayerPrefs.config`),
+  уведомления (`PrayerEvents`), запуск звука (`Adhkar.parked` в `PrayerPlayer`), экран и вкладку AA. Код и настройки на месте.
 - **Симптом → куда смотреть:** «азан не прозвучал» — карточка «صحة التنبيه», строки `намаз: будильник` / `вне машины`,
   `WL prayer sound-start granted=false` / `focus-loss`; «время не как в мечети» — `WL prayer awqaf-fetch|awqaf-diff`,
   строка источника под временами.

@@ -84,7 +84,12 @@ class AdhkarMediaService : MediaBrowserService() {
                 // HOG (05 R5): в корне только вкладки для просмотра и не больше 4 (content-hierarchy): азкары утра и
                 // вечера и аудиотека - внутри «الأذكار»
                 val tabs = ArrayList<MediaBrowser.MediaItem>()
-                tabs.add(item(ADHKAR, getString(R.string.aa_tab_adhkar), null, playable = false))
+                if (Adhkar.enabled) tabs.add(item(ADHKAR, getString(R.string.aa_tab_adhkar), null, playable = false))
+                else {
+                    // HOG (ADR 0072): азкары приостановлены - вкладки «الأذكار» нет; аудиотека, если есть, своей вкладкой
+                    val books = AudioBook.Library(this).books()
+                    if (books.isNotEmpty()) tabs.add(item(LIBRARY, getString(R.string.ab_title), resources.getQuantityString(R.plurals.ab_books_pl, books.size, books.size), playable = false))
+                }
                 tabs.add(item(QURAN, getString(R.string.qr_title), QuranPrefs(this).reciter.nameAr, playable = false))
                 val hp = HifzPrefs(this).page
                 tabs.add(item(HIFZ, getString(R.string.hf_title), getString(R.string.hf_page_title, hp, hifzNames(hp)), playable = false))
@@ -94,8 +99,10 @@ class AdhkarMediaService : MediaBrowserService() {
                 out.addAll(tabs.take(rootLimit))
             }
             ADHKAR -> {
-                out.add(item(PrayerPlayer.What.MORNING.name, getString(R.string.pr_morning), null, playable = true))
-                out.add(item(PrayerPlayer.What.EVENING.name, getString(R.string.pr_evening), null, playable = true))
+                if (Adhkar.enabled) {
+                    out.add(item(PrayerPlayer.What.MORNING.name, getString(R.string.pr_morning), null, playable = true))
+                    out.add(item(PrayerPlayer.What.EVENING.name, getString(R.string.pr_evening), null, playable = true))
+                }
                 val books = AudioBook.Library(this).books()
                 // одна книга - сразу её главы, несколько - список книг
                 if (books.size == 1) out.add(item(BOOK + books[0].id, AudioBook.displayName(books[0].name), resources.getQuantityString(R.plurals.ab_chapters_pl, books[0].chapters.size, books[0].chapters.size), playable = false))

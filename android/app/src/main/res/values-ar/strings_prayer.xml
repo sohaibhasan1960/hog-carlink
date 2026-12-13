@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- HOG CarLink: намаз, азан, икама, азкары (prayer/, ui/PrayerScreen) -->
-    <string name="pr_title">الصلاة والأذكار</string>
+    <string name="pr_title">الصلاة</string>
     <string name="pr_adhan_of">أذان %1$s</string>
     <string name="pr_iqama_of">إقامة %1$s</string>
     <string name="pr_morning">أذكار الصباح</string>
@@ -9,7 +9,7 @@
     <string name="pr_dhikr">ذكر</string>
     <string name="pr_no_voice">لا يوجد في الهاتف صوت عربي للقراءة. ثبّت الصوت العربي من «خدمات Google للكلام»؛ النص يبقى في الإشعار.</string>
     <string name="pr_stop">إيقاف</string>
-    <string name="pr_ch_play">تشغيل الأذان والأذكار</string>
+    <string name="pr_ch_play">تشغيل الأذان والتلاوة</string>
     <string name="pr_ch_info">تذكيرات الصلاة</string>
     <string name="pr_ch_adhan">إشعار الأذان</string>
     <string name="pr_fajr">الفجر</string>
@@ -23,7 +23,7 @@
     <string name="pr_listen">استماع</string>
     <string name="pr_locate">تحديد موقعي</string>
     <string name="pr_enable">الأذان والتذكيرات</string>
-    <string name="pr_enable_sub">الأذان والإقامة والأذكار حسب التوقيت المحلي، بالصوت في السيارة. خارج السيارة لا يصل تنبيه إلا إذا فعّلت «تشغيل الصوت خارج السيارة أيضًا».</string>
+    <string name="pr_enable_sub">الأذان والإقامة حسب التوقيت المحلي، بالصوت في السيارة. خارج السيارة لا يصل تنبيه إلا إذا فعّلت «تشغيل الصوت خارج السيارة أيضًا».</string>
     <string name="pr_listen_now">استمع الآن</string>
     <string name="pr_test_adhan">تجربة الأذان</string>
     <string name="pr_read_text">قراءة نص الأذكار</string>

@@ -25,6 +25,8 @@ object PrayerEvents {
         val car = PrayerAlarms.inCar(ctx)
         val sound = car || prefs.soundAlways
         AppLog.i("намаз: событие $kind ${prayer ?: ""} в машине=$car")
+        // HOG (ADR 0072): будильник азкаров, поставленный до обновления, - ни звука, ни уведомления
+        if (!Adhkar.enabled && kind in setOf(Kind.MORNING, Kind.EVENING, Kind.DHIKR)) return AppLog.i("намаз: $kind - азкары приостановлены")
         when (kind) {
             Kind.ADHAN -> if (sound) PrayerPlayer.start(ctx, What.ADHAN, prayer)
                 else post(ctx, PrayerPlayer.CH_ADHAN, ctx.getString(R.string.pr_adhan_of, name(ctx, prayer)), ctx.getString(R.string.pr_adhan_now), null)
