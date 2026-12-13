@@ -53,6 +53,8 @@ class DesktopInputs(
     val usbAudio: Boolean = false,
     /** Android 17 без «Отладки по USB»: экран машины будет гаснуть с телефоном (VdmDesktop.usbDebugMissing). */
     val needUsbDebug: Boolean = false,
+    /** HOG: машина и её сеть выбраны («По воздуху») - телефон подключится сам, кабель не обязателен. */
+    val carAuto: Boolean = false,
 )
 
 object DesktopHomeLogic {
@@ -126,10 +128,16 @@ object DesktopHomeLogic {
             listOf(DesktopButton.STOP),
         )
         else -> state(
-            DesktopPhase.WAITING, if (i.needUsbDebug) Tone.WARN else Tone.PRI, HeroIcon.PLUG, UiText.res(R.string.home_title_ready),
-            UiText.res(if (i.needUsbDebug) R.string.home_desk_sub_usb_debug else R.string.home_sub_ready),
+            DesktopPhase.WAITING, if (i.needUsbDebug) Tone.WARN else Tone.PRI,
+            if (i.carAuto && !i.needUsbDebug) HeroIcon.CAR_WIFI else HeroIcon.PLUG, UiText.res(R.string.home_title_ready),
+            UiText.res(when {
+                i.needUsbDebug -> R.string.home_desk_sub_usb_debug
+                i.carAuto -> R.string.home_desk_sub_ready_auto
+                else -> R.string.home_sub_ready
+            }),
             listOf(
-                StageState.DONE to ACTIVE, StageState.ACTIVE to UiText.res(R.string.home_stage_wait_cable),
+                StageState.DONE to ACTIVE,
+                StageState.ACTIVE to UiText.res(if (i.carAuto) R.string.home_stage_wait_car else R.string.home_stage_wait_cable),
                 StageState.PEND to NONE, StageState.PEND to NONE, StageState.PEND to NONE,
             ),
             emptyList(),
@@ -167,6 +175,8 @@ object DesktopHomeStatus {
             desktopName = desktopName(ctx),
             usbAudio = DesktopAudioState.running && DesktopAudioState.nonSilentBuffers > 0,
             needUsbDebug = VdmDesktop.usbDebugMissing(ctx),
+            carAuto = com.yegorkapomidorka.headswap.BuildConfig.WIRELESS_BETA &&
+                com.yegorkapomidorka.headswap.link.car.CarProfile(ctx).isSet && com.yegorkapomidorka.headswap.link.car.CarWifi(ctx).isSet,
         )
     }
 

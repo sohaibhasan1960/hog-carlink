@@ -52,6 +52,20 @@ class DesktopHomeLogicTest {
     }
 
     @Test
+    fun waitsForTheCarNotTheCableWhenTheCarNetworkIsChosen() {
+        val base = DesktopInputs(true, false, false, false, false, "", null)
+        val s = DesktopHomeLogic.compute(DesktopInputs(true, false, false, false, false, "", null, carAuto = true))
+        assertEquals(HeroIcon.CAR_WIFI, s.icon)
+        assertEquals(UiText.res(R.string.home_desk_sub_ready_auto), s.sub)
+        assertEquals(StageState.ACTIVE to UiText.res(R.string.home_stage_wait_car), s.stage(1))
+        assertEquals(UiText.res(R.string.home_sub_ready), DesktopHomeLogic.compute(base).sub)
+        // предупреждение об отладке по USB важнее подсказки о беспроводе
+        val warn = DesktopHomeLogic.compute(DesktopInputs(true, false, false, false, false, "", null, carAuto = true, needUsbDebug = true))
+        assertEquals(UiText.res(R.string.home_desk_sub_usb_debug), warn.sub)
+        assertEquals(HeroIcon.PLUG, warn.icon)
+    }
+
+    @Test
     fun waitsForHeadUnitWhenNothingRuns() {
         val s = DesktopHomeLogic.compute(inp())
         assertEquals(DesktopPhase.WAITING, s.phase)
