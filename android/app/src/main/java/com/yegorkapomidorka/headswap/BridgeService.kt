@@ -1484,6 +1484,7 @@ class BridgeService : Service() {
             WdaAuto.STARTED, WdaAuto.BUSY -> R.string.wda_auto_starting
             WdaAuto.COOLDOWN -> if (wireless) R.string.wda_auto_retry else R.string.desk_not_activated      // ревью 3, н4: по кабелю повтора нет
             WdaAuto.NO_WIFI -> R.string.wda_auto_no_wifi
+            WdaAuto.NEW_NET -> if (wireless) R.string.wda_auto_new_net else R.string.desk_not_activated
             WdaAuto.STOPPED -> R.string.wda_auto_stopped
             else -> R.string.desk_not_activated
         })
@@ -1521,6 +1522,16 @@ class BridgeService : Service() {
             main.postDelayed({
                 if (wifiBMode && !stopRequested && session == null && !linkWaiting) startWifiB()
             }, left)
+            return true
+        }
+        if (wireless && auto == WdaAuto.NEW_NET) {
+            // HOG (ADR 0081, поездка صهيب 2026-12-14): в новой сети автоактивации нет, нужен человек - и именно в этой
+            // сети (система спрашивает «разрешить всегда в этой сети»). failStart() отпускал сеть машины, и все 14
+            // нажатий «تفعيل» падали с NO_WIFI. Сеть держим, машину ждём снова через минуту, а не каждые 1,5 с.
+            WLog.ev(WLog.LINK, "rearm", "after" to "new-net", "ms" to NEW_NET_REARM_MS)
+            main.postDelayed({
+                if (wifiBMode && !stopRequested && session == null && !linkWaiting) startWifiB()
+            }, NEW_NET_REARM_MS)
             return true
         }
         failStart()
@@ -2373,6 +2384,8 @@ class BridgeService : Service() {
         private const val WIFI_B_REARM_MS = 1_500L
         /** Повторное ожидание машины, пока активация с телефона ещё идёт (ADR 0071). */
         private const val ACTIVATION_REARM_MS = 10_000L
+        /** ADR 0081: доступ не активирован в новой сети машины - ждём человека с телефоном, машину не дёргаем. */
+        private const val NEW_NET_REARM_MS = 60_000L
         /** Авторежим: сколько ждать нового ACL_CONNECTED после ACL_DISCONNECTED, прежде чем гасить ожидание. */
         private const val AUTO_OFF_RECHECK_MS = 1_000L
         /** HOG: запас wake lock сверх срока отбоя ([AutoOffPolicy.debounceMs] или откладывания). */
