@@ -166,7 +166,7 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 - **План заучивания:** два режима `HifzPrefs.repeatPage` (ADR 0076): «قراءة مستمرة» — очередь `QuranPages.queue` по
   `HifzPrefs.CHUNK` страниц, дальше `PrayerPlayer.hifzContinue` сам ставит следующую до хатма; «تكرار الصفحة» — одна
   страница по кругу. Страница — отрезок файла суры mp3quran от первого аята до начала следующей страницы, одной слитной
-  записью (`HifzTimed`, `AyahTimings`), чтец — любой из 33 `Quran.Reciter` (`HifzPrefs.reciter`); everyayah — только если время аятов не загрузилось. Файл источника не меняется. ADR 0052, 0076.
+  записью (`HifzTimed`, `AyahTimings`), чтец — любой из 33 `Quran.Reciter` (`HifzPrefs.reciter`); края страницы — по замеру `HifzEdges` (`assets/quran/page_edges.json`, ADR 0077); everyayah — только если время аятов не загрузилось. Файл источника не меняется. ADR 0052, 0076, 0077.
 - **Кэш:** суры mp3quran — `filesDir/hifz-surah` (500 МБ), время — `filesDir/hifz-timings`, аяты everyayah —
   `cacheDir/hifz-audio` (300 МБ), старые WAV — `cacheDir/hifz-pages/v2` (не пишется и не удаляется).
 - **Место плана:** `HifzPrefs.page` + `saveResume(страница, повтор, аят)`. В сводку поездки — `WL trip hifz ev=page-done` (ADR 0040).

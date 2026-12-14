@@ -87,7 +87,9 @@ object HifzTimed {
      * файла (не «конец» аята: он чаще попадает на хвост звука), у последней - конец файла.
      * Басмала: запись 0 суры, если есть; иначе аят 1 аль-Фатихи, как в everyayah. null - нужного времени нет.
      */
-    fun segments(queue: List<QuranPages.Item>, timings: Map<Int, List<Timing>>, url: (Int) -> String): List<HifzMath.Seg>? {
+    fun segments(
+        queue: List<QuranPages.Item>, timings: Map<Int, List<Timing>>, edges: ((Int) -> IntArray?)? = null, url: (Int) -> String,
+    ): List<HifzMath.Seg>? {
         // для каждого элемента очереди: (сура-файл, номер записи в времени этого файла)
         val at = ArrayList<Pair<Int, Int>>(queue.size)
         for ((i, item) in queue.withIndex()) {
@@ -116,9 +118,18 @@ object HifzTimed {
                 queue[j + 1].rep == queue[j].rep) j++
             val t = timings.getValue(s)
             val prevEnd = if (k0 > 0) t[k0 - 1].endMs else 0L
-            val start = maxOf(prevEnd, t[k0].startMs - LEAD_MS, 0L)
+            var start = maxOf(prevEnd, t[k0].startMs - LEAD_MS, 0L)
             val kLast = at[j].second
-            val end = t.getOrNull(kLast + 1)?.startMs
+            var end = t.getOrNull(kLast + 1)?.startMs
+            // ADR 0077: края страницы по замеру (HifzEdges): где начало или конец страницы попадали на голос - раньше,
+            // до ближайшей тишины. Только на краях блока «страница × повтор» (начало и конец отрезка страницы)
+            val pageStart = i == 0 || queue[i - 1].page != queue[i].page || queue[i - 1].rep != queue[i].rep
+            val pageEnd = j + 1 == queue.size || queue[j + 1].page != queue[j].page || queue[j + 1].rep != queue[j].rep
+            edges?.invoke(queue[i].page)?.let { e -> if (pageStart && queue[i].ayah > 0 && e[0] > 0) start = maxOf(0L, start - e[0]) }
+            edges?.invoke(queue[j].page)?.let { e ->
+                val en = end
+                if (pageEnd && en != null && e[1] > 0 && en - e[1] > start) end = en - e[1]
+            }
             val offsets = LongArray(j - i + 1) { n -> if (n == 0) 0L else t[k0 + n].startMs - start }
             out += HifzMath.Seg(url(s), start, end, i, offsets)
             i = j + 1

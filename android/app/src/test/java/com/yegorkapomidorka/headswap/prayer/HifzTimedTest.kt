@@ -24,6 +24,21 @@ class HifzTimedTest {
         assertEquals(30976L, t[4].endMs)
     }
 
+    // ADR 0077: замеренные края страницы - начало раньше на e[0], конец раньше на e[1], только на краях страницы
+    @Test fun pageEdgesMoveOnlyThePageBoundaries() {
+        val t = mapOf(112 to HifzTimed.parse(husary112)!!)
+        val q = listOf(QuranPages.Item(10, 1, "", 112002), QuranPages.Item(10, 1, "", 112003))
+        val plain = HifzTimed.segments(q, t) { "s$it" }!!.single()
+        assertEquals(14260L, plain.clipStartMs)
+        assertEquals(24920L, plain.clipEndMs)
+        val fixed = HifzTimed.segments(q, t, mapOf(10 to intArrayOf(200, 300))::get) { "s$it" }!!.single()
+        assertEquals(14060L, fixed.clipStartMs)
+        assertEquals(24620L, fixed.clipEndMs)
+        // страница без поправки и чужая страница - без изменений
+        val other = HifzTimed.segments(q, t, mapOf(11 to intArrayOf(200, 300))::get) { "s$it" }!!.single()
+        assertEquals(14260L, other.clipStartMs)
+    }
+
     @Test fun brokenJsonIsNull() = assertNull(HifzTimed.parse("""{"data":{}}"""))
 
     @Test fun validWithAndWithoutBasmala() {

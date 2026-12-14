@@ -579,7 +579,8 @@ class PrayerPlayer : Service() {
             val app = applicationContext
             hifzLoader.execute {
                 val t = AyahTimings.loadAll(app, reciter, HifzTimed.surahsFor(queue))
-                val segs = t?.let { HifzTimed.segments(queue, it) { s -> reciter.url(s) } }
+                val edges = HifzEdges.of(app, reciter.name)
+                val segs = t?.let { HifzTimed.segments(queue, it, edges::get) { s -> reciter.url(s) } }
                 main.post {
                     if (gen != hifzGen || current != What.HIFZ) return@post
                     if (segs != null) startHifz(gen, page, queue, segs, startIndex, "mp3quran ${HifzTimed.code(reciter)}", showOnCar)
