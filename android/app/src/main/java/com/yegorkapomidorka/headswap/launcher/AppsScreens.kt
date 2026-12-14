@@ -75,7 +75,7 @@ fun PageSwipeArea(page: Int, pages: Int, onPage: (Int) -> Unit, modifier: Modifi
     val onSwipe: (Float, Float) -> Boolean = remember(rtl) {
         { dx, dy ->
             PageSwipe.target(dx, dy, rtl, cur, count)?.let(go)
-            PageSwipe.isSwipe(dx, dy)
+            PageSwipe.isGesture(dx, dy)
         }
     }
     Box(modifier.pointerInput(rtl) {
