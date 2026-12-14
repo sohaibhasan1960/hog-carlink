@@ -45,6 +45,10 @@ object LauncherActions {
     }
     fun cycleCardView() { model.nextCardView() }
     fun swapTiles() { model.swapTiles() }
+    /** HOG (ADR 0080): кнопка «بجانب الخريطة» окна мусхафа - две плашки и на главный. */
+    fun mushafBesideMap() { model.mushafBesideMap(); home() }
+    /** Мусхаф открыт окном на весь экран справа от рейки (а не плашкой рядом с картой). */
+    fun mushafFullWindow(): Boolean = runCatching { model.foreign == null && (model.area as? Area.App)?.let { isMushaf(it.ref) } == true }.getOrDefault(false)
 
     /** «Развернуть» плашку-приложение: то же окно на весь экран (ключ тот же - только смена размера, без перезапуска). */
     fun openTileApp() { model.tileAppKey?.let { AppRef.parse(it) }?.let { openApp(it) } }

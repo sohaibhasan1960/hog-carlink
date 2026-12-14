@@ -39,6 +39,11 @@ class MushafActivity : Activity() {
     private lateinit var view: MushafPageView
     private lateinit var prev: Button
     private lateinit var next: Button
+    private lateinit var speed: Button
+    private lateinit var besideMap: Button
+    private lateinit var root: LinearLayout
+    private lateinit var headRow: LinearLayout
+    private var wide: Boolean? = null
     private var data: MadaniData.Data? = null
     private var page = 1
     private var userPage = false            // листал руками во время чтения - не тянуть назад к чтецу до смены аята
@@ -107,37 +112,35 @@ class MushafActivity : Activity() {
         }
         // HOG (ADR 0076, решение صهيب): один переключатель - «قراءة مستمرة» или «تكرار الصفحة», ничего больше
         modeChip = chip { toggleMode() }
-        val chips = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(8), dp(2), dp(8), 0)
-            addView(modeChip, LinearLayout.LayoutParams(0, dp(44), 1f))
-        }
         refreshChips()
         view = MushafPageView(this, font)
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(8), dp(6), dp(8), dp(8))
-        }
         // RTL: первая кнопка справа - «السابقة», последняя слева - «التالية», как страницы мусхафа
         prev = button(getString(R.string.mf_prev)) { turn(-1) }
         play = button(getString(R.string.mf_listen_short)) { onPlay() }
         next = button(getString(R.string.mf_next)) { turn(+1) }
-        val speed = button(Quran.speedLabel(com.yegorkapomidorka.headswap.prayer.QuranPrefs(this).speed)) {}
+        speed = button(Quran.speedLabel(com.yegorkapomidorka.headswap.prayer.QuranPrefs(this).speed)) {}
         speed.setOnClickListener {
             val q = com.yegorkapomidorka.headswap.prayer.QuranPrefs(this)
             q.speed = Quran.nextSpeed(q.speed)
             if (PrayerPlayer.quranActive) PrayerPlayer.control(this, PrayerPlayer.ACTION_Q_SPEED_SET)
             speed.text = Quran.speedLabel(q.speed)
         }
-        bar.addView(prev, LinearLayout.LayoutParams(0, dp(52), 1f))
-        bar.addView(play, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
-        bar.addView(speed, LinearLayout.LayoutParams(0, dp(52), 0.8f).apply { marginEnd = dp(8) })
-        bar.addView(next, LinearLayout.LayoutParams(0, dp(52), 1f))
-        root.addView(headRow, LinearLayout.LayoutParams(-1, -2))
-        root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(pageNo, LinearLayout.LayoutParams(-1, -2))
-        root.addView(chips, LinearLayout.LayoutParams(-1, -2))
-        root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        // HOG (ADR 0080): на экране машины в режиме рабочего стола - мусхаф в плашку рядом с картой одним касанием
+        besideMap = button(getString(R.string.mf_beside_map)) {
+            AppLog.i("مصحف: «بجانب الخريطة»", false)
+            runCatching { com.yegorkapomidorka.headswap.launcher.LauncherActions.mushafBesideMap() }
+                .onFailure { AppLog.e("مصحف: «بجانب الخريطة» не сработала", it) }
+        }
+        this.root = root
+        this.headRow = headRow
+        arrange(wide = false)
+        // HOG (ADR 0080): широкое и низкое окно (экран машины, плашка лаунчера) - кнопки столбцом сбоку, страница на всю
+        // высоту. Окно меняет размер без пересоздания (configChanges), поэтому раскладку выбираем по фактическому размеру.
+        root.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
+            val wide = MushafShape.wide(r - l, b - t)
+            if (wide != this.wide) main.post { arrange(wide) }
+            if (besideMap.visibility != besideMapWanted()) main.post(syncBesideMap)
+        }
         setContentView(root)
 
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -180,10 +183,12 @@ class MushafActivity : Activity() {
     override fun onResume() {
         super.onResume()
         main.post(follow)
+        main.post(syncBesideMap)
     }
 
     override fun onPause() {
         main.removeCallbacks(follow)
+        main.removeCallbacks(syncBesideMap)
         super.onPause()
     }
 
@@ -259,6 +264,72 @@ class MushafActivity : Activity() {
         prev.isEnabled = p > 1
         next.isEnabled = p < QuranPages.PAGES
     }
+
+    /**
+     * Раскладка окна. Узкое (телефон): шапка, страница, номер, режим, ряд кнопок снизу. Широкое: слева от страницы
+     * (в RTL - в конце строки) столбец кнопок, страница с шапкой и номером - на всю высоту окна.
+     */
+    private fun arrange(wide: Boolean) {
+        if (this.wide == wide) return
+        this.wide = wide
+        for (v in listOf(headRow, view, pageNo, modeChip, prev, play, speed, next, besideMap)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        root.removeAllViews()
+        if (!wide) {
+            root.orientation = LinearLayout.VERTICAL
+            val chips = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(8), dp(2), dp(8), 0)
+                addView(modeChip, LinearLayout.LayoutParams(0, dp(44), 1f))
+            }
+            val bar = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(8), dp(6), dp(8), dp(8))
+                addView(prev, LinearLayout.LayoutParams(0, dp(52), 1f))
+                addView(play, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
+                addView(speed, LinearLayout.LayoutParams(0, dp(52), 0.8f).apply { marginEnd = dp(8) })
+                addView(next, LinearLayout.LayoutParams(0, dp(52), 1f))
+            }
+            root.addView(headRow, LinearLayout.LayoutParams(-1, -2))
+            root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+            root.addView(pageNo, LinearLayout.LayoutParams(-1, -2))
+            root.addView(chips, LinearLayout.LayoutParams(-1, -2))
+            root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+            return
+        }
+        root.orientation = LinearLayout.HORIZONTAL
+        val pageCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(headRow, LinearLayout.LayoutParams(-1, -2))
+            addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(pageNo, LinearLayout.LayoutParams(-1, -2))
+        }
+        val gap = dp(8)
+        val ctl = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            // RTL сверху вниз: السابقة, استمع, скорость, التالية, режим - как ряд кнопок телефона справа налево
+            addView(prev, LinearLayout.LayoutParams(-1, dp(56)))
+            addView(play, LinearLayout.LayoutParams(-1, dp(64)).apply { topMargin = gap })
+            addView(speed, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = gap })
+            addView(next, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = gap })
+            addView(modeChip, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = gap * 2 })
+            addView(besideMap, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = gap })
+        }
+        root.addView(pageCol, LinearLayout.LayoutParams(0, -1, 1f))
+        root.addView(ctl, LinearLayout.LayoutParams(dp(MushafShape.CONTROLS_DP), -1))
+    }
+
+    /** «Рядом с картой» только в нашем лаунчере на машине, когда мушаф открыт на всё окно (не в плашке). */
+    private fun besideMapWanted(): Int =
+        if (onCarDesktop() && com.yegorkapomidorka.headswap.launcher.LauncherActions.mushafFullWindow()) View.VISIBLE else View.GONE
+    private val syncBesideMap = Runnable { if (::besideMap.isInitialized) besideMap.visibility = besideMapWanted() }
+
+    /** Окно на дисплее рабочего стола машины (лаунчер встраивает его на свой виртуальный дисплей). */
+    @Suppress("DEPRECATION")
+    private fun onCarDesktop(): Boolean =
+        com.yegorkapomidorka.headswap.dex.DexState.running &&
+            windowManager.defaultDisplay.displayId != android.view.Display.DEFAULT_DISPLAY
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label

@@ -323,6 +323,15 @@ internal object LauncherModel {
         if (layout == HomeLayout.QUAD) chooseMapLeft(left)
         setTiles(HomeTilesLogic.normalize(currentTiles, layout, installed(tileApp)))
     }
+    /**
+     * HOG (ADR 0080): «بجانب الخريطة» из окна мусхафа - главный экран в две плашки: мусхаф в большой слева, навигатор
+     * в малой справа (решение صهيب 2026-12-10: карта справа, мусхаф слева; ⇄ меняет местами).
+     */
+    fun mushafBesideMap() {
+        homeLayout = HomeLayout.WIDE_LEFT; prefs.homeLayout = HomeLayout.WIDE_LEFT
+        setTiles(HomeTilesLogic.normalize(HomeTiles(CardView.APP, CardView.NAVIGATOR, ownPkg), HomeLayout.WIDE_LEFT, installed(ownPkg)))
+        AppLog.i("LAUNCHER мусхаф рядом с картой: две плашки, мусхаф=${cardView}, малая=${smallView}", false)
+    }
     fun setNavigator(pkg: String?) { savedNavigator = pkg; prefs.navigator = pkg; applyShadowNav() }
 
     /** «Подсказки на приборке» по навигатору (h800): вкл - машинная часть / теневая AA, выкл - окно как на телефоне. */
