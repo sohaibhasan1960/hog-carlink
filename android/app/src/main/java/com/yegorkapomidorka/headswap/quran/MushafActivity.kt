@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.yegorkapomidorka.headswap.AppLog
@@ -41,6 +42,8 @@ class MushafActivity : Activity() {
     private lateinit var next: Button
     private lateinit var speed: Button
     private lateinit var besideMap: Button
+    private lateinit var reciterBtn: Button
+    private lateinit var picker: MushafPickerPanel
     private lateinit var root: LinearLayout
     private lateinit var headRow: LinearLayout
     private var wide: Boolean? = null
@@ -88,6 +91,7 @@ class MushafActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             maxLines = 1
+            pickable { openPicker(MushafPick.Tab.SURAH) }
         }
         // цифры в шрифте мусхафа рисуются знаком конца аята - джуз и номер страницы обычным шрифтом
         juzHead = TextView(this).apply {
@@ -96,12 +100,13 @@ class MushafActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
+            pickable { openPicker(MushafPick.Tab.JUZ) }
         }
         val headRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(16), dp(8), dp(16), dp(2))
             addView(head, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(juzHead, LinearLayout.LayoutParams(-2, -2))
+            addView(juzHead, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         }
         pageNo = TextView(this).apply {
             setTextColor(GOLD)
@@ -131,6 +136,24 @@ class MushafActivity : Activity() {
             runCatching { com.yegorkapomidorka.headswap.launcher.LauncherActions.mushafBesideMap() }
                 .onFailure { AppLog.e("مصحف: «بجانب الخريطة» не сработала", it) }
         }
+        // HOG (ADR 0082, решение صهيب 12-15: и на ходу): чтец для «استمع» - кнопка над столбцом, выбор в панели
+        reciterBtn = button("") { openPicker(MushafPick.Tab.RECITER) }.apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(dp(4), 0, dp(4), 0)
+            minHeight = 0
+            minimumHeight = 0
+        }
+        refreshReciter()
+        picker = MushafPickerPanel(this,
+            onPage = { p -> closePicker(); AppLog.i("مصحف: выбор -> страница $p", false); turnTo(p) },
+            onReciter = { r -> chooseReciter(r) },
+            onToggleMode = { toggleMode(); picker.setRepeat(HifzPrefs(this).repeatPage) },
+            onClose = { closePicker() }).apply {
+            visibility = View.GONE
+            fitsSystemWindows = true
+        }
         this.root = root
         this.headRow = headRow
         arrange(wide = false)
@@ -138,10 +161,14 @@ class MushafActivity : Activity() {
         // высоту. Окно меняет размер без пересоздания (configChanges), поэтому раскладку выбираем по фактическому размеру.
         root.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
             val wide = MushafShape.wide(r - l, b - t)
-            if (wide != this.wide) main.post { arrange(wide) }
+            if (wide != this.wide) main.post { arrange(wide); picker.reshape(wide) }
             if (besideMap.visibility != besideMapWanted()) main.post(syncBesideMap)
         }
-        setContentView(root)
+        setContentView(FrameLayout(this).apply {
+            setBackgroundColor(BG)
+            addView(root, FrameLayout.LayoutParams(-1, -1))
+            addView(picker, FrameLayout.LayoutParams(-1, -1))
+        })
 
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -187,6 +214,7 @@ class MushafActivity : Activity() {
     }
 
     override fun onPause() {
+        closePicker()
         main.removeCallbacks(follow)
         main.removeCallbacks(syncBesideMap)
         super.onPause()
@@ -257,8 +285,8 @@ class MushafActivity : Activity() {
         view.lit = if (PrayerPlayer.hifzNowPage == p) litCode(PrayerPlayer.hifzNowAyah, PrayerPlayer.hifzNowNext) else 0
         // как в мусхафе Медины: сура, с которой начинается страница, и джуз; номер страницы - под текстом
         val top = QuranPages.surahs(p).firstOrNull()
-        head.text = top?.let { getString(R.string.mf_head_surah, Quran.name(it)) } ?: ""
-        juzHead.text = getString(R.string.mf_head_juz, MushafText.arabicDigits(QuranPages.juzOf(p)))
+        head.text = top?.let { getString(R.string.mf_head_surah, Quran.name(it)) + PICK_MARK } ?: ""
+        juzHead.text = getString(R.string.mf_head_juz, MushafText.arabicDigits(QuranPages.juzOf(p))) + PICK_MARK
         pageNo.text = MushafText.arabicDigits(p)
         updatePlay()
         prev.isEnabled = p > 1
@@ -272,7 +300,7 @@ class MushafActivity : Activity() {
     private fun arrange(wide: Boolean) {
         if (this.wide == wide) return
         this.wide = wide
-        for (v in listOf(headRow, view, pageNo, modeChip, prev, play, speed, next, besideMap)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        for (v in listOf(headRow, view, pageNo, modeChip, reciterBtn, prev, play, speed, next, besideMap)) (v.parent as? android.view.ViewGroup)?.removeView(v)
         root.removeAllViews()
         if (!wide) {
             root.orientation = LinearLayout.VERTICAL
@@ -280,6 +308,7 @@ class MushafActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(8), dp(2), dp(8), 0)
                 addView(modeChip, LinearLayout.LayoutParams(0, dp(44), 1f))
+                addView(reciterBtn, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(8) })
             }
             val bar = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -309,7 +338,8 @@ class MushafActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(8), dp(8), dp(8))
             // RTL сверху вниз: السابقة, استمع, скорость, التالية, режим - как ряд кнопок телефона справа налево
-            addView(prev, LinearLayout.LayoutParams(-1, dp(56)))
+            addView(reciterBtn, LinearLayout.LayoutParams(-1, dp(56)))
+            addView(prev, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = gap * 2 })
             addView(play, LinearLayout.LayoutParams(-1, dp(64)).apply { topMargin = gap })
             addView(speed, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = gap })
             addView(next, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = gap })
@@ -341,8 +371,77 @@ class MushafActivity : Activity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    /** Шапка (сура, джуз) - кнопка: рамка, высота пальца, касание открывает выбор. */
+    private fun TextView.pickable(onClick: () -> Unit) {
+        minHeight = dp(48)
+        setPadding(dp(12), dp(4), dp(12), dp(4))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(1), Color.argb(0x80, 0xC9, 0xA8, 0x5C))
+        }
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
+    }
+
+    private fun refreshReciter() {
+        reciterBtn.text = getString(R.string.mf_reciter_btn, HifzPrefs(this).reciter.nameAr)
+    }
+
+    private fun openPicker(tab: MushafPick.Tab) {
+        if (data == null && tab != MushafPick.Tab.RECITER) return
+        AppLog.i("مصحف: выбор открыт ($tab)", false)
+        val h = HifzPrefs(this)
+        picker.open(tab, page, h.reciter, h.repeatPage, wide == true)
+        picker.visibility = View.VISIBLE
+        armAutoClose()
+    }
+
+    private fun closePicker() {
+        main.removeCallbacks(autoClose)
+        if (::picker.isInitialized) picker.visibility = View.GONE
+    }
+
+    /** Чтец выбран: запомнить; если звучит план - сразу продолжить новым голосом с этой страницы. */
+    private fun chooseReciter(r: Quran.Reciter) {
+        closePicker()
+        val h = HifzPrefs(this)
+        val changed = h.reciter != r
+        h.reciter = r
+        refreshReciter()
+        AppLog.i("مصحف: чтец ${r.name}${if (changed) "" else " (тот же)"}", false)
+        // звучит (не на паузе) - сразу новым голосом со звучащей страницы, даже если листал сам; на паузе - голос со следующего «استمع»
+        if (changed && hifzOn() && !PrayerPlayer.now.paused) PrayerPlayer.hifz(this, PrayerPlayer.hifzNowPage, showOnCar = false)
+    }
+
+    /** Переход из панели: как листание руками - во время чтения страница не тянется назад к чтецу. */
+    private fun turnTo(p: Int) {
+        val t = p.coerceIn(1, QuranPages.PAGES)
+        if (t == page) return
+        if (PrayerPlayer.hifzNowPage > 0) userPage = true
+        show(t)
+    }
+
+    private val autoClose = Runnable { closePicker() }
+
+    private fun armAutoClose() {
+        main.removeCallbacks(autoClose)
+        main.postDelayed(autoClose, MushafPick.AUTO_CLOSE_MS)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::picker.isInitialized && picker.visibility == View.VISIBLE) armAutoClose()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    @Deprecated("Activity.onBackPressed")
+    override fun onBackPressed() {
+        if (::picker.isInitialized && picker.visibility == View.VISIBLE) closePicker() else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
     companion object {
         const val EXTRA_PAGE = "page"
+        private const val PICK_MARK = "  ▾"
         private val BG = Color.rgb(0x14, 0x17, 0x1C)
         private val GOLD = Color.rgb(0xC9, 0xA8, 0x5C)
 

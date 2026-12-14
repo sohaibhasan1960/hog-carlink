@@ -106,6 +106,12 @@ object QuranPages {
         return lo + 1
     }
 
+    /** Страница, где начинается джуз (1..30): по его первому аяту, а не по первому аяту страницы (ADR 0082). */
+    fun juzStartPage(juz: Int): Int {
+        val c = JUZ[juz.coerceIn(1, 30) - 1]
+        return pageOf(c / 1000, c % 1000)
+    }
+
     /** Джуз (1..30) по первому аяту страницы. */
     fun juzOf(page: Int): Int {
         val c = START[page.coerceIn(1, PAGES) - 1]

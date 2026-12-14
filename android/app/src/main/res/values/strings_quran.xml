@@ -130,4 +130,17 @@
     <!-- HOG 05 R5: Android Auto root tab -->
     <string name="aa_tab_adhkar">Adhkar</string>
     <!-- HOG: surah file with verse timings, experimental and off by default until the religious check -->
+    <!-- HOG ADR 0082: выбор суры, джуза, страницы и чтеца в мусхафе -->
+    <string name="mf_reciter_btn">Reciter: %s</string>
+    <string name="mf_pick_place">Go to</string>
+    <string name="mf_pick_reciter">Choose the reciter</string>
+    <string name="mf_tab_surah">Surah</string>
+    <string name="mf_tab_juz">Juz</string>
+    <string name="mf_tab_page">Page</string>
+    <string name="mf_close">Close ✕</string>
+    <string name="mf_pick_prev">Previous</string>
+    <string name="mf_pick_next">Next</string>
+    <string name="mf_pick_range">%1$s–%2$s\nof %3$s</string>
+    <string name="mf_pick_hint_place">A tap opens the page · closes by itself after 10 s · meant for the passenger</string>
+    <string name="mf_pick_hint_reciter">A tap closes the panel; if listening, the new reciter carries on from this page · meant for the passenger</string>
 </resources>

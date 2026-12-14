@@ -130,4 +130,17 @@
     <!-- HOG 05 R5: تبويب في جذر Android Auto -->
     <string name="aa_tab_adhkar">الأذكار</string>
     <!-- HOG: ملف السورة مع توقيت الآيات، تجريبي ومطفأ افتراضياً حتى التحقق الشرعي -->
+    <!-- HOG ADR 0082: выбор суры, джуза, страницы и чтеца в мусхафе -->
+    <string name="mf_reciter_btn">القارئ: %s</string>
+    <string name="mf_pick_place">انتقل إلى</string>
+    <string name="mf_pick_reciter">اختر القارئ</string>
+    <string name="mf_tab_surah">سورة</string>
+    <string name="mf_tab_juz">جزء</string>
+    <string name="mf_tab_page">صفحة</string>
+    <string name="mf_close">إغلاق ✕</string>
+    <string name="mf_pick_prev">السابق</string>
+    <string name="mf_pick_next">التالي</string>
+    <string name="mf_pick_range">%1$s–%2$s\nمن %3$s</string>
+    <string name="mf_pick_hint_place">الضغط يفتح الصفحة · تُغلق وحدها بعد ١٠ ث · مخصّص للراكب</string>
+    <string name="mf_pick_hint_reciter">الضغط يغلق اللوحة، وإن كان الاستماع جارياً يكمل القارئ الجديد من هذه الصفحة · مخصّص للراكب</string>
 </resources>

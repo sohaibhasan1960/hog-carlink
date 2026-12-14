@@ -130,4 +130,17 @@
     <!-- HOG 05 R5: вкладка корня Android Auto -->
     <string name="aa_tab_adhkar">Азкары</string>
     <!-- HOG: файл суры по времени аятов, экспериментально и выключено до шариатской проверки -->
+    <!-- HOG ADR 0082: выбор суры, джуза, страницы и чтеца в мусхафе -->
+    <string name="mf_reciter_btn">Чтец: %s</string>
+    <string name="mf_pick_place">Перейти</string>
+    <string name="mf_pick_reciter">Выбор чтеца</string>
+    <string name="mf_tab_surah">Сура</string>
+    <string name="mf_tab_juz">Джуз</string>
+    <string name="mf_tab_page">Страница</string>
+    <string name="mf_close">Закрыть ✕</string>
+    <string name="mf_pick_prev">Назад</string>
+    <string name="mf_pick_next">Дальше</string>
+    <string name="mf_pick_range">%1$s–%2$s\nиз %3$s</string>
+    <string name="mf_pick_hint_place">Касание открывает страницу · закроется само через 10 с · для пассажира</string>
+    <string name="mf_pick_hint_reciter">Касание закрывает панель; если идёт чтение, новый чтец продолжит с этой страницы · для пассажира</string>
 </resources>
