@@ -105,11 +105,12 @@ class MushafPainter(font: Typeface) {
                     paint.textSize = g.size
                 }
                 is MadaniLayout.Basmala -> {
-                    val w = paint.measureText(BASMALA)
+                    val b = basmala(l.surah)
+                    val w = paint.measureText(b)
                     val x = g.pad + (g.width - w) / 2f
                     if (lit == -l.surah) highlight(canvas, x, x + w, bandTop, g)
                     paint.color = ink
-                    canvas.drawText(BASMALA, x, base, paint)
+                    canvas.drawText(b, x, base, paint)
                 }
                 is MadaniLayout.Words -> for ((t, left, right) in placed(l, g)) {
                     if (lit != 0 && t.code == lit) highlight(canvas, left, right, bandTop, g)
@@ -130,6 +131,11 @@ class MushafPainter(font: Typeface) {
     companion object {
         /** Басмала в написании текста Хафс (кодировка Комплекса короля Фахда). */
         const val BASMALA = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
+
+        /** В ат-Тин (95) и аль-Кадр (97) у мусхафа Комплекса над «ب» шадда (текст Хафс 3.0, ADR 0078). */
+        const val BASMALA_SHADDA = "بِّسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
+
+        fun basmala(surah: Int): String = if (surah == 95 || surah == 97) BASMALA_SHADDA else BASMALA
     }
 }
 

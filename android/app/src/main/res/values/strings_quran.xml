@@ -117,8 +117,8 @@
     <string name="hf_review_now">Review</string>
     <!-- HOG 05 R11 and R16: About — content sources and external sites -->
     <string name="about_sources">Religious content sources</string>
-    <string name="about_src_text">Quran text</string>
-    <string name="about_src_pages">Page and juz boundaries</string>
+    <string name="about_src_text">Reference for the Quran text, pages and lines (King Fahd Complex)</string>
+    <string name="about_src_pages">Juz boundaries and ayah counts</string>
     <string name="about_src_mushaf">Madinah mushaf text and line layout</string>
     <string name="about_src_font">Mushaf font</string>
     <string name="about_src_mp3quran">Surah recitations and verse timings</string>

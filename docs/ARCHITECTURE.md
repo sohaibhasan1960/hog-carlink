@@ -173,7 +173,9 @@ CONTROL0, SENSOR1, VIDEO2, INPUT3, SPEECH4, SYSTEM5, MEDIA6, MIC7, BT8, MEDIA_PL
 - **AA:** корень ≤ 4 вкладок (`الأذكار`, `القرآن`, `الحفظ`, `مواقيت`), `onPlay` после остановки — `PrayerResume.onPlayAfterStop`,
   автопродолжение при подключении по умолчанию выключено (`QuranPrefs.AUTO_RESUME_DEFAULT`, читает `BridgeService`). ADR 0054.
 - **Защищённое содержимое:** реестр `assets/licenses/SOURCES.json`, отпечатки — `ProtectedContentFingerprintTest`,
-  в `.gitattributes` `-text`. Текст Корана, `hafs.tsv`, `layout.txt`, шрифт, азкары, азаны, икаму не править. ADR 0053.
+  в `.gitattributes` `-text`. Текст Корана, `hafs.tsv`, `layout.txt`, шрифт, азкары, азаны, икаму не править (ADR 0053);
+  текст и раскладка мусхафа меняются только сверкой с эталоном Хафс 3.0 Комплекса (`tools/mushaf`, ADR 0078). Экран
+  суры показывает тот же `hafs.tsv` шрифтом мусхафа; Tanzil остался только для джузов и числа аятов.
   Источники и внешние сайты показывает «О приложении» (`About.contentSources`, `AboutScreen`).
 
 ### Намаз, азан, азкары (`$P/prayer/`, экран `ui/PrayerScreen.kt`, вкладка «مواقيت» в AA)

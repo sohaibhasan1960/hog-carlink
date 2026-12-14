@@ -117,8 +117,8 @@
     <string name="hf_review_now">مراجعة</string>
     <!-- HOG 05 R11 وR16: «حول» — مصادر المحتوى والمواقع الخارجية -->
     <string name="about_sources">مصادر المحتوى الديني</string>
-    <string name="about_src_text">نص القرآن</string>
-    <string name="about_src_pages">حدود الصفحات والأجزاء</string>
+    <string name="about_src_text">مرجع نص القرآن وصفحاته وأسطره (مجمّع الملك فهد)</string>
+    <string name="about_src_pages">حدود الأجزاء وعدد الآيات</string>
     <string name="about_src_mushaf">نص مصحف المدينة وتخطيط أسطره</string>
     <string name="about_src_font">خط المصحف</string>
     <string name="about_src_mp3quran">تلاوة السور وتوقيت الآيات</string>

@@ -7,42 +7,40 @@ import org.junit.Test
 import java.io.File
 
 class QuranTest {
-    private fun lines() = File("src/main/res/raw/quran_uthmani.txt").readLines(Charsets.UTF_8).asSequence()
+    private val ayahs = File("src/main/assets/mushaf/hafs.tsv").reader(Charsets.UTF_8).use { MadaniLayout.parseText(it) }
 
     @Test
     fun textIsComplete() {
-        // 6236 аятов, у каждой суры - свои
-        assertEquals(6236, lines().count { it.matches(Regex("""\d+\|\d+\|.+""")) })
-        assertEquals(7, Quran.ayat(lines(), 1).size)
-        assertEquals(286, Quran.ayat(lines(), 2).size)
-        assertEquals(6, Quran.ayat(lines(), 114).size)
-        val total = (1..114).sumOf { Quran.ayat(lines(), it).size }
-        assertEquals(6236, total)
-        // уведомление Tanzil на месте (условие лицензии)
-        assertTrue(lines().any { "Tanzil Project" in it })
+        // HOG (ADR 0078): текст суры - текст мусхафа; 6236 аятов, у каждой суры - свои по порядку
+        assertEquals(6236, ayahs.size)
+        for (s in 1..Quran.SURAHS) {
+            val nums = ayahs.filter { it.surah == s }.map { it.number }
+            assertEquals("сура $s", (1..QuranPages.ayahCount(s)).toList(), nums)
+        }
     }
 
     @Test
-    fun basmalaShownSeparately() {
-        val f11 = Quran.ayat(lines(), 1)[0]
-        // аль-Фатиха: басмала - первый аят, остаётся аятом
-        assertEquals(null, Quran.splitBasmala(1, Quran.ayat(lines(), 1), f11).first)
-        // ат-Тауба без басмалы
-        assertEquals(null, Quran.splitBasmala(9, Quran.ayat(lines(), 9), f11).first)
-        // все остальные 112 сур (в т.ч. 95 и 97 с шаддой): отделяется, первый аят без неё, число аятов то же
-        for (n in (2..114) - 9) {
-            val ay = Quran.ayat(lines(), n)
-            val (b, rest) = Quran.splitBasmala(n, ay, f11)
-            assertTrue("сура $n", b != null && b.endsWith(f11.takeLast(8)))
-            assertEquals(ay.size, rest.size)
-            assertTrue("сура $n: ${rest[0]}", rest[0].isNotBlank() && !rest[0].contains(f11.takeLast(8)))
-        }
-        assertEquals(Quran.ayat(lines(), 2)[0].substring(f11.length).trim(), Quran.splitBasmala(2, Quran.ayat(lines(), 2), f11).second[0])
+    fun officialWordingFixes() {
+        // как в тексте Хафс 3.0 Комплекса: «مَا لِيَ» - два слова, «كَلَّا» без татвиля
+        val t = ayahs.associate { it.code to it.text }
+        assertTrue(t.getValue(27020).contains("مَا لِيَ "))
+        assertTrue(t.getValue(36022).contains("مَا لِيَ "))
+        assertTrue(ayahs.none { it.text.contains("\u0643\u0640") })
     }
 
-        @Test
+    @Test
+    fun basmalaOfAtTinAndAlQadrHasShadda() {
+        assertEquals("\u0628\u0651" + MushafPainter.BASMALA.drop(1), MushafPainter.basmala(95))
+        assertEquals(MushafPainter.basmala(95), MushafPainter.basmala(97))
+        for (s in (2..114) - listOf(9, 95, 97)) assertEquals(MushafPainter.BASMALA, MushafPainter.basmala(s))
+    }
+
+    @Test
     fun namesAndUrls() {
         assertEquals(114, Quran.NAMES.size)
+        // همزة وصل، كما في ترويسات مصحف المجمّع
+        assertEquals("الانفطار", Quran.name(82))
+        assertEquals("الانشقاق", Quran.name(84))
         assertEquals("الفاتحة", Quran.name(1))
         assertEquals("الناس", Quran.name(114))
         assertTrue(Quran.makki(1))

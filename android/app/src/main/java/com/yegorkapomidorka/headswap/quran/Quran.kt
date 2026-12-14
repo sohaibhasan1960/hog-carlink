@@ -2,13 +2,13 @@ package com.yegorkapomidorka.headswap.quran
 
 /**
  * HOG CarLink: Коран. Звук - потоком с mp3quran.net (их API для приложений), ничего не хранится в APK и не
- * качается заранее: грузится только играющая сура. Текст - res/raw/quran_uthmani.txt (Tanzil, CC BY 3.0, без изменений),
- * читается по одной суре. Без Android - для теста.
+ * качается заранее: грузится только играющая сура. Текст суры - тот же текст Хафс, что в мусхафе (assets/mushaf/hafs.tsv,
+ * ADR 0078). Без Android - для теста.
  */
 object Quran {
     const val SURAHS = 114
 
-    /** Названия сур (mp3quran.net /api/v3/suwar). */
+    /** Названия сур (mp3quran.net /api/v3/suwar; 82 и 84 - с хамзат-уль-васль, как в заголовках мусхафа Комплекса, ADR 0078). */
     val NAMES = listOf(
         "الفاتحة",
         "البقرة",
@@ -53,7 +53,7 @@ object Quran {
         "فصلت",
         "الشورى",
         "الزخرف",
-        "الدّخان",
+        "الدخان",
         "الجاثية",
         "الأحقاف",
         "محمد",
@@ -91,9 +91,9 @@ object Quran {
         "النازعات",
         "عبس",
         "التكوير",
-        "الإنفطار",
+        "الانفطار",
         "المطففين",
-        "الإنشقاق",
+        "الانشقاق",
         "البروج",
         "الطارق",
         "الأعلى",
@@ -170,26 +170,6 @@ object Quran {
         OOSI("عبدالرحمن العوسي", "Abdulrahman Al-Oosi", "https://cdn.mp3quran.net/audio/abdulrahman-oosi/r1/");
 
         fun url(surah: Int): String = server + String.format(java.util.Locale.US, "%03d.mp3", surah)   // 08 R7: цифры 0-9 в адресе при любой локали
-    }
-
-    /** Аяты суры из текста Tanzil (строки «сура|аят|текст»). */
-    fun ayat(lines: Sequence<String>, surah: Int): List<String> {
-        val prefix = "$surah|"
-        return lines.dropWhile { !it.startsWith(prefix) }.takeWhile { it.startsWith(prefix) }
-            .map { it.substringAfter('|').substringAfter('|') }.toList()
-    }
-
-    /**
-     * В тексте Tanzil басмала стоит в начале первого аята каждой суры (кроме ат-Тауба). Аятом она является только в
-     * аль-Фатихе: для показа отделяем её отдельной строкой (сам файл не меняется - условие лицензии).
-     * Варианты написания: «بِسْمِ» и «بِّسْمِ» (95, 97).
-     */
-    fun splitBasmala(surah: Int, ayat: List<String>, fatiha1: String): Pair<String?, List<String>> {
-        if (surah == 1 || ayat.isEmpty() || fatiha1.isBlank()) return null to ayat
-        // в 95 и 97 после «ب» ещё шадда
-        val forms = listOf(fatiha1, fatiha1.take(1) + "\u0651" + fatiha1.drop(1))
-        val b = forms.firstOrNull { ayat[0].startsWith("$it ") } ?: return null to ayat
-        return b to (listOf(ayat[0].substring(b.length).trim()) + ayat.drop(1))
     }
 
     /** Следующая сура для непрерывного чтения; после ан-Наса - конец. */

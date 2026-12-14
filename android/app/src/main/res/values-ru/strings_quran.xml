@@ -117,8 +117,8 @@
     <string name="hf_review_now">Повторение</string>
     <!-- HOG 05 R11 и R16: «О приложении» - источники содержимого и внешние сайты -->
     <string name="about_sources">Источники религиозного содержимого</string>
-    <string name="about_src_text">Текст Корана</string>
-    <string name="about_src_pages">Границы страниц и джузов</string>
+    <string name="about_src_text">Эталон текста Корана, страниц и строк (Комплекс короля Фахда)</string>
+    <string name="about_src_pages">Границы джузов и число аятов</string>
     <string name="about_src_mushaf">Текст мусхафа Медины и разметка строк</string>
     <string name="about_src_font">Шрифт мусхафа</string>
     <string name="about_src_mp3quran">Чтение сур и время аятов</string>

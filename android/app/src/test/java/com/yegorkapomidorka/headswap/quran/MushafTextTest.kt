@@ -23,7 +23,7 @@ class MushafTextTest {
     }
 
     @Test
-    fun pagesAgreeWithTanzilPageData() {
+    fun pagesAgreeWithPageTable() {
         for (p in 1..QuranPages.PAGES) assertEquals("страница $p", QuranPages.ayahs(p), byPage[p].orEmpty().map { it.code })
     }
 
@@ -37,9 +37,12 @@ class MushafTextTest {
     }
 
     @Test
-    fun bannerOfAnNisaIsOnThePreviousPage() {
-        assertTrue(layout.getValue(76).roles[15] is MadaniLayout.Banner)
-        assertTrue(layout.getValue(77).roles[1] is MadaniLayout.Basmala)
+    fun anNisaStartsAtTheTopOfPage77() {
+        // как в мусхафе Комплекса (Хафс 3.0) и печатном: 76 кончается 3:200, 77 - заставка и басмала
+        val p76 = MadaniLayout.page(76, layout.getValue(76), byPage.getValue(76), false)!!
+        assertEquals(3200, (p76.lines.last() as MadaniLayout.Words).tokens.last().code)
+        assertTrue(layout.getValue(77).roles[1] is MadaniLayout.Banner)
+        assertTrue(layout.getValue(77).roles[2] is MadaniLayout.Basmala)
     }
 
     @Test

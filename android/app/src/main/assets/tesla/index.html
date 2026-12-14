@@ -63,6 +63,7 @@ html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font
 const K = new URLSearchParams(location.search).get('k') || '';
 const KQ = 'k=' + encodeURIComponent(K);
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
+const BASMALA_SHADDA = 'بِّسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ'; // 95, 97 (KFGQPC Hafs 3.0)
 let st = null, shown = 0, hold = false, data = null, reversed = false, remainAt = 0;
 const $ = id => document.getElementById(id);
 const cv = document.createElement('canvas').getContext('2d');
@@ -120,7 +121,7 @@ function render() {
     } else {
       const s = document.createElement('span');
       s.className = 'bas' + (lit === -l.s ? ' lit' : '');
-      s.textContent = BASMALA;
+      s.textContent = (l.s === 95 || l.s === 97) ? BASMALA_SHADDA : BASMALA;
       d.appendChild(s);
     }
     sheet.appendChild(d);

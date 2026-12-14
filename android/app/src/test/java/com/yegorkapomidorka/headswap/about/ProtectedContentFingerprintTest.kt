@@ -42,7 +42,7 @@ class ProtectedContentFingerprintTest {
             if (f.getBoolean("text")) assertTrue("CR в ${file.path}", file.readBytes().none { it == '\r'.code.toByte() })
         }
         // Коран, hafs.tsv, layout.txt, шрифт мусхафа, азкары, два азана, шрифт Noto Naskh (G7, ADR 0060)
-        assertEquals(8, all.size)
+        assertEquals(7, all.size)
     }
 
     /** Проверка проверки: один изменённый байт (в том числе LF -> CRLF) во временной копии - отпечаток не сходится. */
@@ -88,7 +88,7 @@ class ProtectedContentFingerprintTest {
     @Test
     fun protectedFilesAreMarkedBinaryForGitLineEndings() {
         val attrs = File("../../.gitattributes").readText(Charsets.UTF_8)
-        for (p in listOf("quran_uthmani.txt", "hafs.tsv", "layout.txt", "adhkar_ar.json", "adhan_default.ogg", "adhan_fast.mp3", "uthmanic_hafs.ttf")) {
+        for (p in listOf("hafs.tsv", "layout.txt", "adhkar_ar.json", "adhan_default.ogg", "adhan_fast.mp3", "uthmanic_hafs.ttf")) {
             // действует последняя строка с этим путём: она и должна быть с -text
             val last = attrs.lines().lastOrNull { !it.trimStart().startsWith("#") && it.contains(p) }
             assertNotNull("$p нет в .gitattributes", last)

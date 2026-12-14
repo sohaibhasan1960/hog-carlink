@@ -18,6 +18,9 @@ import com.yegorkapomidorka.headswap.R
 import com.yegorkapomidorka.headswap.prayer.HifzPrefs
 import com.yegorkapomidorka.headswap.prayer.PrayerPlayer
 import com.yegorkapomidorka.headswap.prayer.QuranPrefs
+import com.yegorkapomidorka.headswap.quran.MadaniLayout
+import com.yegorkapomidorka.headswap.quran.MushafPainter
+import com.yegorkapomidorka.headswap.quran.MushafText
 import com.yegorkapomidorka.headswap.quran.Quran
 import com.yegorkapomidorka.headswap.quran.QuranPages
 
@@ -312,26 +315,26 @@ class QuranScreen(host: MainActivity) : Screen(host) {
     private fun read(n: Int) {
         val c = ctx
         Thread({
-            var fatiha1 = ""
+            // HOG (ADR 0078): текст суры - тот же текст Хафс, что в мусхафе (сверен с текстом Комплекса 3.0), его шрифтом
             val ayat = try {
-                c.resources.openRawResource(R.raw.quran_uthmani).bufferedReader(Charsets.UTF_8).useLines { seq ->
-                    // одним проходом: 1:1 (образец басмалы) и аяты суры
-                    val wanted = "$n|"
-                    val lines = seq.filter { it.startsWith("1|1|") || it.startsWith(wanted) }.toList()
-                    fatiha1 = lines.firstOrNull { it.startsWith("1|1|") }?.substringAfter("1|1|") ?: ""
-                    Quran.ayat(lines.asSequence(), n)
-                }
+                c.assets.open("mushaf/hafs.tsv").reader(Charsets.UTF_8).use { MadaniLayout.parseText(it) }.filter { it.surah == n }
             } catch (e: Exception) {
                 AppLog.e("Коран: текст не прочитан", e)
                 emptyList()
             }
-            val (basmala, rest) = Quran.splitBasmala(n, ayat, fatiha1)
-            val body = rest.withIndex().joinToString(" ") { (i, a) -> "$a ﴿${arabicDigits(i + 1)}﴾" }
+            val font = runCatching { c.resources.getFont(R.font.uthmanic_hafs) }.getOrNull()
+            val reversed = font?.let { MushafPainter(it).markDigitsReversed } ?: false
+            val body = ayat.joinToString(" ") { a ->
+                val d = MushafText.arabicDigits(a.number)
+                if (font != null) "${a.text} ${if (reversed) d.reversed() else d}" else "${a.text} ﴿$d﴾"
+            }
+            val basmala = if (n != 1 && n != 9) MushafPainter.basmala(n) else null
             val text = if (basmala != null) "$basmala\n\n$body" else body
             main.post {
                 val builder = AlertDialog.Builder(host)
                 val tv = TextView(c).apply {
                     setText(text)
+                    if (font != null) typeface = font
                     textSize = 22f
                     setLineSpacing(0f, 1.6f)
                     setTextColor(c.dialogTextColor(builder.context))
@@ -352,5 +355,4 @@ class QuranScreen(host: MainActivity) : Screen(host) {
         const val TADARUS = "com.tadarose_quran"
     }
 
-    private fun arabicDigits(n: Int): String = n.toString().map { '٠' + (it - '0') }.joinToString("")
 }

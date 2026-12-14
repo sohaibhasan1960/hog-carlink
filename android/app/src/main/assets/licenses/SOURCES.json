@@ -2,18 +2,8 @@
   "_about": "HOG CarLink source register for protected content (sourced-content §3). sha256 = SHA-256 of the file bytes as stored in git (these paths are -text in .gitattributes, so git bytes = working-tree bytes). Checked by ProtectedContentFingerprintTest. sourceApproval = owner approval; reviewerSignoff = Sharia reviewer signature (separate fields; null = not yet). Created 2026-12-12.",
   "sources": [
     {
-      "id": "tanzil-uthmani",
-      "content": "Quran text (Uthmani), 6236 ayat, read-only display",
-      "files": [{ "path": "src/main/res/raw/quran_uthmani.txt", "sha256": "7f30c647331a61100ebf24a80507dc0fcdd9f2df97f1312b5b2dfcb982a7f326", "text": true }],
-      "source": "Tanzil Project", "url": "https://tanzil.net", "version": "Tanzil Quran Text (Uthmani) 1.1",
-      "licence": "CC BY 3.0, verbatim only (copyright block at the end of the file)", "licenceAsset": "CC-BY-3.0-Tanzil.txt",
-      "licenceStatus": "ثابتة",
-      "sourceApproval": null, "reviewerSignoff": null,
-      "notes": "The basmala is split for display in code (Quran.splitBasmala); the file itself is never changed."
-    },
-    {
       "id": "tanzil-quran-data",
-      "content": "Page, juz and ayah-count boundaries (QuranPages START/JUZ tables)",
+      "content": "Juz boundaries and ayah counts (QuranPages JUZ/AYAHS tables); page starts come from kfgqpc-hafs-3 since 2026-12-14",
       "files": [],
       "source": "Tanzil Project quran-data.js", "url": "https://tanzil.net/res/text/metadata/quran-data.js", "version": "1.0",
       "licence": "CC BY 3.0", "licenceAsset": "CC-BY-3.0-Tanzil.txt",
@@ -25,14 +15,26 @@
       "id": "mushaf-text",
       "content": "Madinah mushaf 15-line text and line layout",
       "files": [
-        { "path": "src/main/assets/mushaf/hafs.tsv", "sha256": "dbc1bac03c2ee544a735fb7e3770a4771a771a608a2d59d7a9a36427a8b13aad", "text": true },
-        { "path": "src/main/assets/mushaf/layout.txt", "sha256": "a508641bb9cf53ef0a79e5f4dbe1e95a68b75e8e3885da37520385ded5ddeddd", "text": true }
+        { "path": "src/main/assets/mushaf/hafs.tsv", "sha256": "6ed65ce4d3beee43e7854329e7e1505cad29dcde785f5b41713f292a58b1659c", "text": true },
+        { "path": "src/main/assets/mushaf/layout.txt", "sha256": "6bf71833e86743862ba6d21858fec7df1dc14cb540eb659e151f95f2d0c6ce32", "text": true }
       ],
       "source": "sherifshabans/mushaf-text", "url": "https://github.com/sherifshabans/mushaf-text", "version": "commit 9dce5d622a4c3505baebeefba807671bfb5de117",
       "licence": "MIT for the code; the Hafs text is in King Fahd Complex encoding via quran.com", "licenceAsset": "MIT-mushaf-text.txt",
       "licenceStatus": "ملتبسة",
       "sourceApproval": null, "reviewerSignoff": null,
-      "notes": "Earlier study quoted a different hafs.tsv hash: it was computed on a CRLF copy (review batch 2 §4.1). layout.txt line 1 names tools/build_mushaf_lines.py, which was never committed (git history checked 2026-12-12); the file is pinned by this hash instead. Text not yet matched byte for byte against an upstream publisher."
+      "notes": "2026-12-14 (ADR 0078): matched word by word against KFGQPC Hafs 3.0 (source kfgqpc-hafs-3). layout.txt and the page column of hafs.tsv regenerated from its page and line breaks by tools/mushaf/gen_layout.py; 27:20 and 36:22 split into «مَا لِيَ» and 33 «كَلَّا» without tatweel, as in the official text. Remaining differences are encoding only for the bundled 0.18 font (dotless ya, open tanween code points, NBSP, mark order). Earlier study quoted a different hafs.tsv hash: it was computed on a CRLF copy (review batch 2 §4.1)."
+    },
+    {
+      "id": "kfgqpc-hafs-3",
+      "content": "Reference only, not bundled: Madinah mushaf Hafs text with page and line breaks",
+      "files": [],
+      "source": "King Fahd Glorious Quran Printing Complex", "url": "https://qurancomplex.gov.sa/fonts/hafs",
+      "version": "3.0 (hafs-3.0.zip, sha256 db6329e457b912e012160ec1eaa5cf15bd2116f47ea0f466a6c8951ea5f95c29, as published on the page)",
+      "licence": "No licence stated for the text in the package; only page/line numbers and three corrections are derived",
+      "licenceAsset": "KFGQPC-Hafs-3.0-reference.txt",
+      "licenceStatus": "مستخرجة",
+      "sourceApproval": null, "reviewerSignoff": null,
+      "notes": "Used 2026-12-14 for layout.txt, the hafs.tsv page column, QuranPages START, the basmala of 95/97 and sura names 82/84 (ADR 0078)."
     },
     {
       "id": "kfgqpc-hafs-font",

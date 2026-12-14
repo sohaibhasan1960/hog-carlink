@@ -50,7 +50,6 @@ object About {
             "MIT-AdhkarDB.txt"),
         OpenSource("Beautiful adhan (Wikimedia Commons)", null, "Adam-synagda", "CC0 1.0",
             "https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg", "CC0-Adhan.txt"),
-        OpenSource("Tanzil Quran Text (Uthmani)", "1.1", "Tanzil Project", "CC BY 3.0", "https://tanzil.net", "CC-BY-3.0-Tanzil.txt"),
         OpenSource("The Adhan - Aaqib Azeez (Wikimedia Commons)", null, "Atcovi", "CC BY-SA 4.0",
             "https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3", "CC-BY-SA-4.0-Adhan.txt"),
         OpenSource("Okio", "3.18.2", "Square, Inc.", "Apache-2.0", "https://github.com/square/okio", APACHE),
@@ -88,7 +87,7 @@ object About {
      * лицензия названа; «إذن عام» - общее разрешение без названной лицензии; «بلا شروط منشورة» - условий нет.
      */
     val contentSources = listOf(
-        ContentSource("Tanzil Project", R.string.about_src_text, "CC BY 3.0", "https://tanzil.net", "CC-BY-3.0-Tanzil.txt"),
+        ContentSource("KFGQPC Hafs 3.0", R.string.about_src_text, "مرجع", "https://qurancomplex.gov.sa/fonts/hafs", "KFGQPC-Hafs-3.0-reference.txt"),
         ContentSource("Tanzil quran-data", R.string.about_src_pages, "CC BY 3.0", "https://tanzil.net/docs/", "CC-BY-3.0-Tanzil.txt"),
         ContentSource("mushaf-text (sherifshabans)", R.string.about_src_mushaf, "MIT", "https://github.com/sherifshabans/mushaf-text", "MIT-mushaf-text.txt"),
         ContentSource("KFGQPC HAFS Uthmanic Script 0.18", R.string.about_src_font, "KFGQPC", "https://qurancomplex.gov.sa", "KFGQPC-UthmanicHafs.txt"),
