@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -56,32 +58,38 @@ fun PillButton(text: String, onTap: () -> Unit, modifier: Modifier = Modifier, i
 }
 
 /**
- * Листание страниц сдвигом пальца (просьба صهيب 2026-12-14 вместо стрелок в шапке). Сдвиг дальше [SWIPE_PX] по
- * горизонтали - соседняя страница: в RTL «следующая» - сдвиг вправо, в LTR - влево. Тап по ячейке не мешает:
- * жест начинается только после порога касания.
+ * Листание страниц сдвигом пальца (просьба صهيب 2026-12-14 вместо стрелок в шапке), правило - [PageSwipe].
+ * На пустом месте жест ловит сама область. Кнопка ([Pressable]) забирает все сдвиги пальца себе (тач ГУ дрожит),
+ * поэтому родитель жеста не видит; кнопка сама спрашивает [LocalPageSwipe] на UP: сдвиг-листание листает и тап
+ * не даёт (ADR 0079, иначе сдвиг, начатый на иконке, открывал приложение - поездка صهيب 2026-12-14).
  */
-const val SWIPE_PX = 60f
+val LocalPageSwipe = staticCompositionLocalOf<((dx: Float, dy: Float) -> Boolean)?> { null }
 
+/** Область постраничного экрана: листание сдвигом по пустому месту и по кнопкам внутри ([content]). */
 @Composable
-fun Modifier.pageSwipe(page: Int, pages: Int, onPage: (Int) -> Unit): Modifier {
+fun PageSwipeArea(page: Int, pages: Int, onPage: (Int) -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val cur by rememberUpdatedState(page)
     val count by rememberUpdatedState(pages)
     val go by rememberUpdatedState(onPage)
-    return pointerInput(rtl) {
+    val onSwipe: (Float, Float) -> Boolean = remember(rtl) {
+        { dx, dy ->
+            PageSwipe.target(dx, dy, rtl, cur, count)?.let(go)
+            PageSwipe.isSwipe(dx, dy)
+        }
+    }
+    Box(modifier.pointerInput(rtl) {
         var dx = 0f
         detectHorizontalDragGestures(
             onDragStart = { dx = 0f },
-            onDragEnd = {
-                val forward = if (rtl) dx > SWIPE_PX else dx < -SWIPE_PX
-                val back = if (rtl) dx < -SWIPE_PX else dx > SWIPE_PX
-                if (forward && cur < count - 1) go(cur + 1) else if (back && cur > 0) go(cur - 1)
-            },
+            onDragEnd = { onSwipe(dx, 0f) },
         ) { change, amount -> change.consume(); dx += amount }
+    }) {
+        CompositionLocalProvider(LocalPageSwipe provides onSwipe) { content() }
     }
 }
 
-/** Шапка постраничного экрана: слева кнопки, справа «1 / 3». Страницы листаются сдвигом ([pageSwipe]). */
+/** Шапка постраничного экрана: слева кнопки, справа «1 / 3». Страницы листаются сдвигом ([PageSwipeArea]). */
 @Composable
 fun PagerHeader(page: Int, pages: Int, onPage: (Int) -> Unit, leading: @Composable () -> Unit) {
     val m = LocalMetrics.current
@@ -121,7 +129,7 @@ internal fun <T> PagedApps(
         Column(Modifier.fillMaxSize().padding(start = m.dp(padStart), top = m.dp(padTop), end = m.dp(padEnd), bottom = m.dp(padBottom)),
             verticalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
             PagerHeader(current, pages, onPage, leading)
-            Column(Modifier.weight(1f).fillMaxWidth().pageSwipe(current, pages, onPage)) {
+            PageSwipeArea(current, pages, onPage, Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize()) {
                 for (r in 0 until plan.rows) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         for (c in 0 until plan.cols) {
@@ -131,7 +139,7 @@ internal fun <T> PagedApps(
                         }
                     }
                 }
-            }
+            } }
         }
     }
 }

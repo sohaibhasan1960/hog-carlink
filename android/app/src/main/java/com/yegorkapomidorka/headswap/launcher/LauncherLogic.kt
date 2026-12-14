@@ -16,6 +16,26 @@ object Pager {
     }
 }
 
+/**
+ * Листание страниц сдвигом пальца (HOG, ADR 0079). Решение по смещению за весь жест, на UP: горизонтальный сдвиг
+ * дальше [SWIPE_PX] и больше вертикального - это листание, а не тап, даже если начался на кнопке. Мелкий дрожащий
+ * сдвиг (тач ГУ) остаётся тапом.
+ */
+object PageSwipe {
+    const val SWIPE_PX = 60f
+
+    /** Жест - листание (тап по кнопке под пальцем не нужен). */
+    fun isSwipe(dx: Float, dy: Float): Boolean = kotlin.math.abs(dx) > SWIPE_PX && kotlin.math.abs(dx) > kotlin.math.abs(dy)
+
+    /** Куда перейти после сдвига [dx], [dy]; null - остаёмся. В RTL «следующая» - сдвиг вправо, в LTR - влево. */
+    fun target(dx: Float, dy: Float, rtl: Boolean, page: Int, pages: Int): Int? {
+        if (!isSwipe(dx, dy)) return null
+        val forward = if (rtl) dx > 0 else dx < 0
+        val to = if (forward) page + 1 else page - 1
+        return to.takeIf { it in 0 until pages }
+    }
+}
+
 /** Сколько колонок и строк влезает в область при минимальной ячейке. */
 object GridPlan {
     data class Plan(val cols: Int, val rows: Int) { val perPage: Int get() = cols * rows }

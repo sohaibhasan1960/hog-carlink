@@ -346,6 +346,7 @@ fun Pressable(
     val long = rememberUpdatedState(onLong)
     val press = rememberUpdatedState(onPress)
     val swipe = rememberUpdatedState(onSwipe)
+    val pageSwipe = rememberUpdatedState(LocalPageSwipe.current)
     val shareMoves = rememberUpdatedState(cooperative)
     val on = rememberUpdatedState(enabled)
     val knob = remember { LauncherKnob.Target().apply { this.tap = { if (on.value) { press.value?.invoke(); tap.value() } } } }
@@ -388,6 +389,8 @@ fun Pressable(
                     up?.let {
                         val d = it.position - down.position
                         if (swipe.value?.invoke(d.x, d.y) == true || scrolled) return@let
+                        // ADR 0079: сдвиг-листание на постраничном экране листает, а не открывает кнопку под пальцем
+                        if (pageSwipe.value?.invoke(d.x, d.y) == true) return@let
                         val kind = PressLogic.classify(down.uptimeMillis, it.uptimeMillis, long.value != null)
                         if (kind == Press.LONG) long.value?.invoke() else tap.value()
                     }

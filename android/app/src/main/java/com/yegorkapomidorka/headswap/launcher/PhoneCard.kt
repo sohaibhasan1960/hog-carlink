@@ -211,7 +211,7 @@ fun CallsScreen() {
             TabPill(stringResource(R.string.l_favorites), selected = tab == 2) { tab = 2; page = 0 }
             TabPill(stringResource(R.string.l_contacts), selected = tab == 1) { tab = 1; page = 0 }
         })
-        Box(Modifier.weight(1f).fillMaxWidth().pageSwipe(current, pages) { page = it }) {
+        PageSwipeArea(current, pages, { page = it }, Modifier.weight(1f).fillMaxWidth()) {
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Txt(
