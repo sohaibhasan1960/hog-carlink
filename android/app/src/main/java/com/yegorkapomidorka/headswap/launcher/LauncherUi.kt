@@ -234,6 +234,8 @@ object Ico {
     /** Миниатюры «Раскладки»: YouTube (рамка с треугольником) и часы. */
     val VIDEO = listOf(roundRectPath(2f, 5.5f, 20f, 13f, 4f), "M10 9v6l5.2-3z")
     val CLOCK = listOf(circle(12, 12, 9), "M12 7v5l3 2")
+    /** HOG (ADR 0083): «بجانب الخريطة» в рейке - рамка, разделённая пополам. */
+    val SPLIT = listOf(roundRectPath(3f, 4f, 18f, 16f, 2f), "M13 4v16")
     /** Разделы настроек: «Главный экран» (раскладка) и «Система» (экран ГУ). */
     val LAYOUT = listOf(roundRectPath(3f, 4f, 18f, 16f, 2f), "M8 4v16", "M8 14h13")
     val SCREEN = listOf(roundRectPath(2f, 5f, 20f, 13f, 2f), "M8 21h8")

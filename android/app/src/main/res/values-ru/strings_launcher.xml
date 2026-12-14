@@ -195,4 +195,5 @@
     <!-- HOG: мусхаф в лаунчере только после стоянки 15 с (10 R4, ADR 0068) -->
     <string name="l_mushaf_when_stopped">Мусхаф открывается на стоянке</string>
     <string name="l_protected_screen">Приложение защитило этот экран: в машине его не показать</string>
+    <string name="l_beside_map">Рядом с картой</string>
 </resources>

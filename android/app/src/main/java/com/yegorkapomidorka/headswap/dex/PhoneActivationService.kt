@@ -411,7 +411,11 @@ class PhoneActivationService : Service() {
             val ready = DelegatedDesktopAccess.isReady(context)
             AppLog.i("WDA resume wireless wait src=$source ready=$ready")
             fun go() { if (com.yegorkapomidorka.headswap.link.car.CarTrigger.near(context, source)) WirelessDebugAuto.clearResume(context) }
-            if (requireReady) return go()
+            // HOG (ADR 0083): отметку ручной активации с экрана телефона гасим сразу (второй вызов её не увидит) и ждём машину,
+            // только если она рядом по Bluetooth; отметка сессии машины - как раньше, без проверки
+            val manual = WirelessDebugAuto.resumeManual(context)
+            if (requireReady && !manual) return go()
+            if (manual) WirelessDebugAuto.clearResume(context)
             // ревью 3, н2: после неудачи приложение могут открыть уже дома - ждём машину, только если она рядом по Bluetooth
             val mac = com.yegorkapomidorka.headswap.link.car.CarProfile(context).btMac
             com.yegorkapomidorka.headswap.link.bt.CarBtState.check(context, mac) { near ->

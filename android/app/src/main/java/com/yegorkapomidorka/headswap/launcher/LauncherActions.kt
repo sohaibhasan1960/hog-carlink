@@ -47,6 +47,14 @@ object LauncherActions {
     fun swapTiles() { model.swapTiles() }
     /** HOG (ADR 0080): кнопка «بجانب الخريطة» окна мусхафа - две плашки и на главный. */
     fun mushafBesideMap() { model.mushafBesideMap(); home() }
+
+    /** HOG (ADR 0083): кнопка рейки на экране приложения. Только в своём лаунчере и не для мусхафа (у него своя кнопка). */
+    fun besideMapAvailable(ref: AppRef): Boolean =
+        runCatching { model.foreign == null && !isMushaf(ref) && model.canTile(ref.pkg) }.getOrDefault(false)
+
+    fun appBesideMap(ref: AppRef) {
+        if (model.appBesideMap(ref.pkg)) home()
+    }
     /** Мусхаф открыт окном на весь экран справа от рейки (а не плашкой рядом с картой). */
     fun mushafFullWindow(): Boolean = runCatching { model.foreign == null && (model.area as? Area.App)?.let { isMushaf(it.ref) } == true }.getOrDefault(false)
 

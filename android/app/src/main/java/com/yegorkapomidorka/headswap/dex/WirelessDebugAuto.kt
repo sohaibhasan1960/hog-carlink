@@ -222,9 +222,21 @@ internal object WirelessDebugAuto {
      * Активация, начатая из беспроводного ожидания машины, перезапускает процесс (`am instrument`), и ожидание умирает
      * с ним (фп 1). Отметка до запуска; новый процесс с доступом возобновляет ожидание, пока отметка свежая.
      */
-    fun markResume(ctx: Context) = prefs(ctx).edit(commit = true) { putLong(PREF_RESUME_AT, System.currentTimeMillis()) }
+    fun markResume(ctx: Context) = prefs(ctx).edit(commit = true) {
+        putLong(PREF_RESUME_AT, System.currentTimeMillis()); remove(PREF_RESUME_MANUAL)
+    }
 
-    fun clearResume(ctx: Context) = prefs(ctx).edit { remove(PREF_RESUME_AT) }
+    /**
+     * HOG (ADR 0083): отметка от ручной активации с экрана телефона. Машины в этот момент может и не быть рядом, поэтому
+     * [com.yegorkapomidorka.headswap.dex.PhoneActivationService.resumeWireless] сначала проверяет её по Bluetooth.
+     */
+    fun markResumeManual(ctx: Context) = prefs(ctx).edit(commit = true) {
+        putLong(PREF_RESUME_AT, System.currentTimeMillis()); putBoolean(PREF_RESUME_MANUAL, true)
+    }
+
+    fun resumeManual(ctx: Context): Boolean = prefs(ctx).getBoolean(PREF_RESUME_MANUAL, false)
+
+    fun clearResume(ctx: Context) = prefs(ctx).edit { remove(PREF_RESUME_AT); remove(PREF_RESUME_MANUAL) }
 
     fun resumeFresh(at: Long, now: Long): Boolean = at > 0 && now >= at && now - at < RESUME_MS
 
@@ -351,4 +363,5 @@ internal object WirelessDebugAuto {
     private const val PREF_REQUESTED_AT = "requested_at"
     private const val PREF_NETS = "nets"
     private const val PREF_RESUME_AT = "resume_wait_at"
+    private const val PREF_RESUME_MANUAL = "resumeManual"
 }

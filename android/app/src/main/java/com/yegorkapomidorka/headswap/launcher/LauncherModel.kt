@@ -327,10 +327,36 @@ internal object LauncherModel {
      * HOG (ADR 0080): «بجانب الخريطة» из окна мусхафа - главный экран в две плашки: мусхаф в большой слева, навигатор
      * в малой справа (решение صهيب 2026-12-10: карта справа, мусхаф слева; ⇄ меняет местами).
      */
-    fun mushafBesideMap() {
+    fun mushafBesideMap() = appBesideMap(ownPkg)
+
+    /**
+     * HOG (ADR 0083): «بجانب الخريطة» для любого приложения (YouTube и т. п.) - то же, что у мусхафа: две плашки, приложение
+     * в большой слева, навигатор в малой справа. false - приложение нельзя поставить в плашку (нет в каталоге / навигатор).
+     */
+    fun appBesideMap(pkg: String): Boolean {
+        val ok = installed(pkg)
+        if (!ok) { AppLog.i("LAUNCHER рядом с картой: $pkg нельзя в плашку", false); return false }
         homeLayout = HomeLayout.WIDE_LEFT; prefs.homeLayout = HomeLayout.WIDE_LEFT
-        setTiles(HomeTilesLogic.normalize(HomeTiles(CardView.APP, CardView.NAVIGATOR, ownPkg), HomeLayout.WIDE_LEFT, installed(ownPkg)))
-        AppLog.i("LAUNCHER мусхаф рядом с картой: две плашки, мусхаф=${cardView}, малая=${smallView}", false)
+        setTiles(HomeTilesLogic.normalize(HomeTiles(CardView.APP, CardView.NAVIGATOR, pkg), HomeLayout.WIDE_LEFT, ok))
+        AppLog.i("LAUNCHER рядом с картой: $pkg ok=$ok, большая=${cardView}, малая=${smallView}", false)
+        return ok
+    }
+
+    /** Приложение можно поставить в плашку рядом с картой: есть в каталоге и это не навигатор. */
+    fun canTile(pkg: String): Boolean = installed(pkg)
+
+    /**
+     * HOG (ADR 0083): новый экран машины (новая сессия CarLife - новый виртуальный дисплей). Если с прошлой сессии остался
+     * экран приложения (вечером 12-14 - полноэкранный YouTube), начинаем с главного: водитель сначала видит карту.
+     */
+    private var sessionDisplay = -1
+    fun onDisplay(displayId: Int) {
+        if (displayId == sessionDisplay) return
+        sessionDisplay = displayId
+        if (area is Area.App) {
+            AppLog.i("LAUNCHER новый экран машины: $area -> главный", false)
+            home()
+        }
     }
     fun setNavigator(pkg: String?) { savedNavigator = pkg; prefs.navigator = pkg; applyShadowNav() }
 

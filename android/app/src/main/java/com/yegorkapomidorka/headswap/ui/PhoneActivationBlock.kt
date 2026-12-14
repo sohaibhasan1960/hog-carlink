@@ -248,6 +248,13 @@ class PhoneActivationBlock(
             if (!view.isAttachedToWindow) Toast.makeText(c, R.string.pa_need_notif, Toast.LENGTH_LONG).show()
             return
         }
+        // HOG (ADR 0083): активация перезапускает процесс; если машина задана, после неё вернуться к ожиданию машины по
+        // воздуху (в поездке 12-14 ожидание не вернулось, и подключение заняло 3 минуты). Ждём, только если машина рядом по BT.
+        // Только без кода сопряжения: ввод кода дольше срока отметки (5 мин).
+        if (!needsCode && com.yegorkapomidorka.headswap.BuildConfig.WIRELESS_BETA && com.yegorkapomidorka.headswap.link.car.CarProfile(c).isSet) {
+            wda.markResumeManual(c)
+            com.yegorkapomidorka.headswap.AppLog.i("PHONE activate: после активации - ожидание машины, если она рядом")
+        }
         PhoneActivation.start(c)
         // код сопряжения вводят в уведомлении над системным окном: ведём человека на экран отладки
         if (needsCode) runCatching { c.startActivity(PhoneActivation.developerSettingsIntent()) }

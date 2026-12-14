@@ -195,4 +195,5 @@
     <!-- HOG: мусхаф в лаунчере только после стоянки 15 с (10 R4, ADR 0068) -->
     <string name="l_mushaf_when_stopped">The mushaf opens when the car is stopped</string>
     <string name="l_protected_screen">This screen is protected by the app and can\'t be shown in the car</string>
+    <string name="l_beside_map">Beside the map</string>
 </resources>

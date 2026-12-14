@@ -75,6 +75,7 @@ class LauncherActivity : ComponentActivity() {
             addAction(Intent.ACTION_USER_PRESENT)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         LauncherModel.init(this)
+        LauncherModel.onDisplay(currentDisplayId())
         ForeignActions.reload(this, currentDisplayId(), goHome = false) // сразу в чужой лаунчер, если он выбран
         // дочерние окна живут с плотностью дисплея ГУ
         val dpi = resources.displayMetrics.densityDpi.coerceIn(96, 1280)

@@ -106,10 +106,10 @@ fun LauncherRoot(connected: Boolean) {
                     LauncherNotice() // «المصحف يظهر عند التوقف» и здесь (обзор G9-2, F1)
                 } else {
                     // рейка у начала строки: слева, в RTL справа. «Карта слева» - физическая сторона (HomeScreen).
-                    // Полноэкранный YouTube забирает и её место: выход - кнопкой самого YouTube (FullscreenApp)
-                    val fullscreen = model.area is Area.App && EmbedHost.app.fullscreen
+                    // HOG (ADR 0083): рейка с «Назад» и «Домой» видна всегда, и при полноэкранном YouTube тоже. Раньше он забирал
+                    // её место, а свой выход YouTube на экране машины не показывал: в поездке 12-14 водитель 67 минут не мог выйти
                     Row(Modifier.fillMaxSize()) {
-                        if (!fullscreen) Rail()
+                        Rail()
                         Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { model.areaRect = it.boundsInRoot() }) {
                             AreaContent()
                         }
@@ -222,8 +222,20 @@ private fun Rail() {
                 background = if (inSettings) accent.copy(alpha = 0.32f) else Color.Transparent) {
                 GearIcon(s.ric, if (inSettings) Pal.RAIL else Pal.SEC2) { gear.progress }
             }
-            // «Вид карточки» в рейке; в ленте с обычной рейкой - стеклянная кнопка в углу большой плашки (HomeTileButtons)
-            if (s.cardViewInRail) CardViewButton(s.rb, s.ric, Color.Transparent, Pal.SEC2)
+            // HOG (ADR 0083): на экране приложения - «بجانب الخريطة» (приложение в большой плашке, карта в малой); «Вид
+            // карточки» там бесполезен (меняет плашку главного, которой не видно), поэтому кнопка встаёт на его место - только
+            // там, где рейка рассчитана на эту кнопку (в ленте 1280x480 места нет)
+            val app = (model.area as? Area.App)?.ref
+            if (s.cardViewInRail && app != null && LauncherActions.besideMapAvailable(app)) {
+                val beside = rememberPressAnim(700)
+                RoundButton(s.rb, stringResource(R.string.l_beside_map), onTap = { LauncherActions.appBesideMap(app) },
+                    onPress = beside::play) {
+                    SvgIcon(Ico.SPLIT, s.ric, Pal.SEC2)
+                }
+            } else if (s.cardViewInRail) {
+                // «Вид карточки» в рейке; в ленте с обычной рейкой - стеклянная кнопка в углу большой плашки (HomeTileButtons)
+                CardViewButton(s.rb, s.ric, Color.Transparent, Pal.SEC2)
+            }
         }
         Pressable(
             Modifier.width(m.dp(s.rail)).height(m.dp(s.navH))
