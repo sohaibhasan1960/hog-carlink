@@ -20,9 +20,11 @@ object CarTrigger {
         WLog.ev(WLog.TRIGGER, "car-near", "src" to source)
         // HOG (01 R4): батарея, «Ограничено», корзина ожидания, привязка CDM - до старта службы: ограничение как раз ему мешает
         com.yegorkapomidorka.headswap.ui.BackgroundCheck.onCarNear(ctx, source)
-        if (com.yegorkapomidorka.headswap.support.AccountGate.required(ctx)) {      // не активировано: нет входа Google
-            AppLog.i("$source: машина рядом, но нет входа Google - мост не запускаю")
+        if (com.yegorkapomidorka.headswap.support.AccountGate.required(ctx)) {      // не активировано: нет почты / подписки
+            AppLog.i("$source: машина рядом, но приложение не активировано - мост не запускаю")
             WLog.ev(WLog.TRIGGER, "no-account", "src" to source)
+            // ADR 0091: после обновления почта нужна и тем, кто раньше обходился без неё - не молчать, позвать в приложение
+            com.yegorkapomidorka.headswap.support.AccountGate.notifyNeedEmail(ctx)
             return false
         }
         var started = false

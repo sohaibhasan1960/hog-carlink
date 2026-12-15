@@ -57,7 +57,7 @@
     <string name="acc_why">Sign in with your Google account to activate the app. The car connects only after sign-in, and your support requests stay linked to your account.</string>
     <string name="acc_note">Your name and email are used to sign in. Once a day the app also records the date it was last used, with your email and the app version, so the developer knows how many people use it; signing in sends nothing about your location, car or phone. Support requests and crash reports send what the Support screen describes. In seller builds, activation also sends your name, email, phone model and the seller name, to record your subscription. Sign-in is needed once per phone.</string>
     <!-- HOG CarLink: seller builds and subscriptions (support/Licensing, ui/LicensesScreen) -->
-    <string name="acc_no_google">Activate without a Google account</string>
+    <string name="acc_no_google">Use my email instead of Google</string>
     <string name="acc_lic_checking">Checking the subscription…</string>
     <string name="acc_lic_pending">The activation request was sent. The app works as soon as it is approved.</string>
     <string name="acc_lic_suspended">The subscription on this phone is stopped. Contact the seller.</string>
@@ -97,4 +97,16 @@
     <string name="acc_owner">Sign in with the phone owner’s account, not the technician’s.</string>
     <string name="acc_offline">No internet connection. Connect to a network, then tap sign in.</string>
     <string name="acc_back_hint">The app does not work before activation. Press back again to exit.</string>
+    <string name="acc_email_why">Enter your email to activate the app. The car connects only after activation.</string>
+    <string name="acc_email_hint">Email</string>
+    <string name="acc_phone_hint">Phone number (optional)</string>
+    <string name="acc_continue">Continue</string>
+    <string name="acc_use_google">Sign in with Google instead</string>
+    <string name="acc_email_note">Once a day the app records the date it was last used, with your email and phone number if you gave one, so the developer knows how many people use it. Nothing about your location or car is sent.</string>
+    <string name="acc_email_bad">Check the email address.</string>
+    <string name="acc_phone_bad">Check the phone number (7 to 15 digits), or leave it empty.</string>
+    <string name="acc_phone_why">Add a phone number so the developer can reach you if needed. This is optional.</string>
+    <string name="acc_phone_skip">Skip</string>
+    <string name="acc_notif_title">%1$s needs your email</string>
+    <string name="acc_notif_text">Open the app and enter your email so it can connect to the car.</string>
 </resources>

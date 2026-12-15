@@ -7,24 +7,48 @@ import org.junit.Test
 
 class AccountGateTest {
     @Test
-    fun signInRequiredUntilGoogleEmailKnown() {
-        assertTrue(AccountGate.signInRequired(34, ""))
-        assertTrue(AccountGate.signInRequired(36, "  "))
-        assertFalse(AccountGate.signInRequired(36, "driver@example.com"))
+    fun emailRequiredUntilGoogleOrTypedEmailKnown() {
+        assertTrue(AccountGate.signInRequired("", ""))
+        assertTrue(AccountGate.signInRequired("  ", " "))
+        assertFalse(AccountGate.signInRequired("driver@example.com", ""))
+        assertFalse(AccountGate.signInRequired("", "driver@example.com"))
     }
 
     @Test
-    fun phonesWithoutCredentialManagerAreNotLockedOutOfHog() {
-        assertFalse(AccountGate.signInRequired(33, ""))
-        assertFalse(AccountGate.required(29, "", seller = false, licenseOk = false))
+    fun everyoneNeedsAnEmailNowAlsoWithoutCredentialManager() {
+        // ADR 0091: раньше Android 13 и «без Google» в сборке продавца обходились без почты
+        assertTrue(AccountGate.required("", "", seller = false, licenseOk = false))
+        assertFalse(AccountGate.required("", "typed@example.com", seller = false, licenseOk = false))
     }
 
     @Test
     fun sellerBuildAlsoNeedsALicence() {
-        assertFalse(AccountGate.required(36, "a@b.c", seller = false, licenseOk = false))
-        assertTrue(AccountGate.required(36, "a@b.c", seller = true, licenseOk = false))
-        assertFalse(AccountGate.required(36, "a@b.c", seller = true, licenseOk = true))
-        assertTrue(AccountGate.required(33, "", seller = true, licenseOk = false))
+        assertFalse(AccountGate.required("a@b.co", "", seller = false, licenseOk = false))
+        assertTrue(AccountGate.required("a@b.co", "", seller = true, licenseOk = false))
+        assertFalse(AccountGate.required("a@b.co", "", seller = true, licenseOk = true))
+        assertFalse(AccountGate.required("", "a@b.co", seller = true, licenseOk = true))
+        assertTrue(AccountGate.required("", "", seller = true, licenseOk = true))
+    }
+
+    @Test
+    fun emailAndOptionalPhoneChecks() {
+        assertTrue(SupportCloud.emailOk("driver@example.com"))
+        assertTrue(SupportCloud.emailOk("  a.b@mail.jo "))
+        assertFalse(SupportCloud.emailOk(""))
+        assertFalse(SupportCloud.emailOk("driver@example"))
+        assertFalse(SupportCloud.emailOk("dri ver@example.com"))
+        assertFalse(SupportCloud.emailOk("a@b@c.com"))
+        assertTrue(SupportCloud.phoneOk(""))
+        assertTrue(SupportCloud.phoneOk("+962 79 123 4567"))
+        assertTrue(SupportCloud.phoneOk("0791234567"))
+        assertFalse(SupportCloud.phoneOk("12345"))
+        assertFalse(SupportCloud.phoneOk("07912a4567"))
+        assertFalse(SupportCloud.phoneOk("+1234567890123456"))
+        // арабские цифры и скобки с клавиатуры номера
+        assertTrue(SupportCloud.phoneOk("٠٧٩١٢٣٤٥٦٧"))
+        assertEquals("0791234567", SupportCloud.normPhone("٠٧٩١٢٣٤٥٦٧"))
+        assertEquals("+962 79 1234567", SupportCloud.normPhone("+962 (79) 123.4567"))
+        assertTrue(SupportCloud.phoneOk("(079) 123-4567"))
     }
 
     @Test

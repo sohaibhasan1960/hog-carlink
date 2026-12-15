@@ -16,10 +16,11 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * HOG CarLink: «последнее использование» для владельца (решение владельца 2026-12-09). Не чаще раза в день, только
- * для вошедшего через Google, в Firestore seen/{uid} пишется его e-mail, версия приложения и время сервера.
- * Ни места, ни машины, ни телефона. Отправка - фоновой задачей, когда есть настоящий интернет
- * (Wi-Fi машины его не даёт). Владелец смотрит коллекцию seen в консоли Firebase.
+ * HOG CarLink: «последнее использование» для владельца (решение владельца 2026-12-09). Не чаще раза в день.
+ * ADR 0091 (2026-12-15): для каждого, у кого есть почта (Google или введённая), в profiles/{uid} пишется почта, проверена
+ * ли она, телефон - только если пользователь сам его дал, версия, бренд сборки и время сервера; вошедшим через Google
+ * по-прежнему ещё и seen/{uid} (старые правила). Ни места, ни машины. Отправка - фоновой задачей, когда есть настоящий
+ * интернет (Wi-Fi машины его не даёт). Владелец считает «сегодня» по profiles.seenAt в консоли Firebase.
  */
 object UsageSeen {
     private const val PREFS = "usage_seen"
@@ -47,11 +48,21 @@ object UsageSeen {
         try {
             val day = today()
             val p = sp(ctx)
-            if (!due(day, p.getString(K_SENT, "") ?: "", SupportCloud(ctx).googleEmail)) return
+            if (!due(day, p.getString(K_SENT, "") ?: "", SupportCloud(ctx).accountEmail)) return
             if (p.getString(K_WANT, "") != day) p.edit().putString(K_WANT, day).apply()
             schedule(ctx)
         } catch (e: Exception) {
             AppLog.i("USAGE отметка не прошла: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    /** ADR 0091: почта или телефон изменились - отправить профиль заново, не дожидаясь следующего дня. */
+    fun profileChanged(ctx: Context) {
+        try {
+            sp(ctx).edit().remove(K_SENT).apply()
+            mark(ctx)
+        } catch (e: Exception) {
+            AppLog.i("USAGE профиль не запланирован: ${e.javaClass.simpleName}")
         }
     }
 
@@ -60,9 +71,15 @@ object UsageSeen {
         val p = sp(ctx)
         val day = p.getString(K_WANT, "") ?: ""
         val cloud = SupportCloud(ctx)
-        if (day.isEmpty() || !due(day, p.getString(K_SENT, "") ?: "", cloud.googleEmail)) return true
+        if (day.isEmpty() || !due(day, p.getString(K_SENT, "") ?: "", cloud.accountEmail)) return true
         return try {
-            cloud.sendSeen(BuildConfig.VERSION_NAME)
+            // старая отметка seen (только вошедшие через Google) - первой и отдельно: отказ правил profiles её не губит
+            if (cloud.googleEmail.isNotBlank()) try {
+                cloud.sendSeen(BuildConfig.VERSION_NAME)
+            } catch (e: SupportCloud.HttpError) {
+                AppLog.i("USAGE seen не принято (${e.code})")
+            }
+            cloud.sendProfile(BuildConfig.VERSION_NAME, BuildConfig.BRAND.ifEmpty { "hog" })
             p.edit().putString(K_SENT, day).apply()
             AppLog.i("USAGE отмечено за $day", true)
             true

@@ -57,7 +57,7 @@
     <string name="acc_why">سجّل الدخول بحساب Google لتفعيل التطبيق. لن يتصل بالسيارة قبل تسجيل الدخول، وتبقى طلبات الدعم مرتبطة بحسابك.</string>
     <string name="acc_note">يُستخدم اسمك وبريدك للدخول. ومرة في اليوم يسجّل التطبيق تاريخ آخر استخدام مع بريدك ورقم الإصدار، ليعرف المطوّر عدد المستخدمين، ولا يُرسل الدخول شيئًا عن موقعك أو سيارتك أو هاتفك. أما طلبات الدعم وتقارير الأعطال فترسل ما تذكره شاشة الدعم. وفي نسخ البائعين يُرسل التفعيل أيضًا اسمك وبريدك وطراز هاتفك واسم البائع، ليُسجَّل اشتراكك. يلزم الدخول مرة واحدة لكل هاتف.</string>
     <!-- HOG CarLink: seller builds and subscriptions (support/Licensing, ui/LicensesScreen) -->
-    <string name="acc_no_google">التفعيل بدون حساب Google</string>
+    <string name="acc_no_google">استخدام بريدي بدل Google</string>
     <string name="acc_lic_checking">جارٍ التحقق من الاشتراك…</string>
     <string name="acc_lic_pending">أُرسل طلب التفعيل. سيعمل التطبيق فور الموافقة عليه.</string>
     <string name="acc_lic_suspended">الاشتراك على هذا الهاتف موقوف. تواصل مع البائع.</string>
@@ -97,4 +97,16 @@
     <string name="acc_owner">سجّل بحساب صاحب الهاتف، لا بحساب الفنّي.</string>
     <string name="acc_offline">لا يوجد اتصال بالإنترنت. اتصل بشبكة ثم اضغط زر الدخول.</string>
     <string name="acc_back_hint">لا يعمل التطبيق قبل التفعيل. اضغط رجوع مرة أخرى للخروج.</string>
+    <string name="acc_email_why">أدخل بريدك الإلكتروني لتفعيل التطبيق. لن يتصل بالسيارة قبل التفعيل.</string>
+    <string name="acc_email_hint">البريد الإلكتروني</string>
+    <string name="acc_phone_hint">رقم الهاتف (اختياري)</string>
+    <string name="acc_continue">متابعة</string>
+    <string name="acc_use_google">الدخول بحساب Google بدلًا من ذلك</string>
+    <string name="acc_email_note">مرة في اليوم يسجّل التطبيق تاريخ آخر استخدام مع بريدك ورقم هاتفك إن أعطيته، ليعرف المطوّر عدد المستخدمين. لا يُرسل شيء عن موقعك أو سيارتك.</string>
+    <string name="acc_email_bad">تحقّق من البريد الإلكتروني.</string>
+    <string name="acc_phone_bad">تحقّق من رقم الهاتف (من 7 إلى 15 رقمًا)، أو اتركه فارغًا.</string>
+    <string name="acc_phone_why">أضف رقم هاتفك ليتمكن المطوّر من التواصل معك عند الحاجة. هذا اختياري.</string>
+    <string name="acc_phone_skip">تخطٍّ</string>
+    <string name="acc_notif_title">%1$s يحتاج بريدك</string>
+    <string name="acc_notif_text">افتح التطبيق وأدخل بريدك ليتصل بالسيارة.</string>
 </resources>

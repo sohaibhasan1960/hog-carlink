@@ -43,6 +43,7 @@ class SupportJob : JobService() {
         private const val CHANNEL = "support"
         private const val NOTIF_OWNER = 4712
         private const val NOTIF_REPLY = 4713
+        const val NOTIF_ACCOUNT = 4714      // ADR 0091: машина рядом, а почты нет
         /** HOG (батарея): раз в 12 часов (было 30 минут). */
         private const val PERIOD_MS = 12 * 60 * 60_000L
 
@@ -88,11 +89,11 @@ class SupportJob : JobService() {
             }
         }
 
-        internal fun notify(ctx: Context, id: Int, title: String, text: String) {
+        internal fun notify(ctx: Context, id: Int, title: String, text: String, openSupport: Boolean = true) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.sup_title), NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(
-                ctx, id, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_SUPPORT, true)
+                ctx, id, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_SUPPORT, openSupport)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )

@@ -161,13 +161,16 @@ class MainActivity : Activity() {
     /** HOG CarLink: без входа Google (часть активации) - только экран входа, поверх всего остального. */
     private fun gateAccount() {
         if (current() is com.yegorkapomidorka.headswap.ui.AccountScreen) return
-        if (!com.yegorkapomidorka.headswap.support.AccountGate.required(this)) return
+        // ADR 0091: шаг «телефон» после входа Google не закончен (пересоздание, смерть процесса) - показать снова
+        if (!com.yegorkapomidorka.headswap.support.AccountGate.required(this) &&
+            !com.yegorkapomidorka.headswap.support.SupportCloud(this).phonePending) return
         AppLog.i("активация: нет входа Google, показываю экран входа")
         push("account", com.yegorkapomidorka.headswap.ui.AccountScreen(this))
     }
 
     /** Вход выполнен: убрать экран входа из стека. */
     fun accountDone() {
+        com.yegorkapomidorka.headswap.support.AccountGate.clearNotice(this)
         for (i in stack.indices.reversed()) {
             if (stack[i] !is com.yegorkapomidorka.headswap.ui.AccountScreen || i == stack.lastIndex) continue
             stack.removeAt(i)

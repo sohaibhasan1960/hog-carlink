@@ -97,6 +97,32 @@ class SupportCloud(ctx: Context) {
     val googleEmail: String get() = sp.getString(K_G_EMAIL, "") ?: ""
     val googleName: String get() = sp.getString(K_G_NAME, "") ?: ""
 
+    /**
+     * HOG CarLink (ADR 0091): почта, введённая вручную, где вход Google недоступен (Android 13, Huawei). Не проверена:
+     * в profiles уходит с verified=false. Не привязана к uid - переживает новый анонимный аккаунт.
+     */
+    var contactEmail: String
+        get() = sp.getString(K_C_EMAIL, "") ?: ""
+        set(v) = sp.edit().putString(K_C_EMAIL, v.trim().take(120)).apply()
+
+    /** HOG CarLink (ADR 0091): телефон по желанию; пусто - не дал. Только в profiles/{uid}, в журнал не пишется. */
+    var phone: String
+        get() = sp.getString(K_PHONE, "") ?: ""
+        set(v) = sp.edit().putString(K_PHONE, normPhone(v).take(20)).apply()
+
+    /** Шаг «телефон (по желанию)» уже показан - больше не спрашиваем. */
+    var phoneAsked: Boolean
+        get() = sp.getBoolean(K_PHONE_ASKED, false)
+        set(v) = sp.edit().putBoolean(K_PHONE_ASKED, v).apply()
+
+    /** Шаг «телефон» начат после входа Google и не закончен - показать снова (пересоздание активности, смерть процесса). */
+    var phonePending: Boolean
+        get() = sp.getBoolean(K_PHONE_PENDING, false)
+        set(v) = sp.edit().putBoolean(K_PHONE_PENDING, v).apply()
+
+    /** Почта аккаунта: Google (проверена) или введённая вручную; пусто - почты нет. */
+    val accountEmail: String get() = googleEmail.ifBlank { contactEmail }
+
     /** Сборка продавца: телефон без службы входа Google - лицензия запрашивается анонимно и ждёт владельца. */
     var skipGoogle: Boolean
         get() = sp.getBoolean(K_SKIP_GOOGLE, false)
@@ -204,6 +230,24 @@ class SupportCloud(ctx: Context) {
         val fields = JSONObject().put("email", sv(email.take(120))).put("app", sv(app.take(40)))
         val write = JSONObject()
             .put("update", JSONObject().put("name", "$DOC_ROOT/seen/${uid!!}").put("fields", fields))
+            .put("updateTransforms", JSONArray().put(JSONObject().put("fieldPath", "seenAt").put("setToServerValue", "REQUEST_TIME")))
+        http("POST", "$BASE:commit", JSONObject().put("writes", JSONArray().put(write)).toString(), t)
+    }
+
+    /**
+     * HOG CarLink (ADR 0091): profiles/{uid} - почта (Google или введённая), проверена ли она, телефон по желанию, версия,
+     * бренд сборки и время сервера. Раз в день и после изменения почты/телефона, см. [UsageSeen]. Ни места, ни машины.
+     */
+    @Throws(IOException::class)
+    fun sendProfile(app: String, brand: String) {
+        val email = accountEmail
+        if (email.isBlank()) return
+        val t = token()
+        val verified = googleEmail.isNotBlank()
+        val fields = JSONObject().put("email", sv(email.take(120))).put("verified", JSONObject().put("booleanValue", verified))
+            .put("phone", sv(phone.take(20))).put("app", sv(app.take(40))).put("brand", sv(brand.take(30)))
+        val write = JSONObject()
+            .put("update", JSONObject().put("name", "$DOC_ROOT/profiles/${uid!!}").put("fields", fields))
             .put("updateTransforms", JSONArray().put(JSONObject().put("fieldPath", "seenAt").put("setToServerValue", "REQUEST_TIME")))
         http("POST", "$BASE:commit", JSONObject().put("writes", JSONArray().put(write)).toString(), t)
     }
@@ -324,7 +368,7 @@ class SupportCloud(ctx: Context) {
     fun createLicense(brand: String, model: String, active: Boolean, termDays: Int): License {
         val t = token()
         val exp = if (active) Licensing.expiryFor(System.currentTimeMillis(), termDays) else 0L
-        val fields = JSONObject().put("email", sv(googleEmail)).put("name", sv(googleName.take(80))).put("brand", sv(brand))
+        val fields = JSONObject().put("email", sv(accountEmail.take(120))).put("name", sv(googleName.take(80))).put("brand", sv(brand))
             .put("model", sv(model.take(80))).put("status", sv(if (active) "active" else "pending"))
             .put("expiresAt", JSONObject().put("timestampValue", rfc3339(Date(exp))))
         val write = JSONObject()
@@ -481,6 +525,26 @@ class SupportCloud(ctx: Context) {
         private const val K_LIC_EXP = "licExpires"
         private const val K_LIC_UID = "licUid"
         private const val K_SKIP_GOOGLE = "skipGoogle"
+        private const val K_C_EMAIL = "contactEmail"
+        private const val K_PHONE = "phone"
+        private const val K_PHONE_ASKED = "phoneAsked"
+        private const val K_PHONE_PENDING = "phonePending"
+
+        /** Чистая проверка (под тест): похоже на почту - одно @, точка в домене, без пробелов, до 120 знаков. */
+        fun emailOk(s: String): Boolean = s.trim().let { it.length in 6..120 && Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(it) }
+
+        /** Чистая проверка (под тест): телефон по желанию - пусто или 7-15 цифр, допускаются +, пробелы и дефисы. */
+        fun phoneOk(s: String): Boolean = normPhone(s).let { it.isEmpty() || (it.length <= 20 && Regex("^\\+?[0-9 -]+$").matches(it) && it.count(Char::isDigit) in 7..15) }
+
+        /** Чистая (под тест): арабские и персидские цифры - в ASCII, скобки, точки и косые черты с клавиатуры номера - прочь. */
+        fun normPhone(s: String): String = buildString {
+            for (ch in s.trim()) when (ch) {
+                in '\u0660'..'\u0669' -> append('0' + (ch - '\u0660'))
+                in '\u06F0'..'\u06F9' -> append('0' + (ch - '\u06F0'))
+                '(', ')', '.', '/' -> {}
+                else -> append(ch)
+            }
+        }.trim()
         private const val K_LIC_CHECKED = "licChecked"
 
         fun sv(s: String): JSONObject = JSONObject().put("stringValue", s)
