@@ -60,6 +60,8 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private var graceRest: View? = null
     /** HOG CarLink: подпись плитки намаза (следующая молитва), обновляется раз в минуту. */
     private val prayerSub: TextView = ctx.text("", 13f, 400, ctx.clr(R.color.on2))
+    /** Подпись плитки «تطبيقات شاشة السيارة»: зависит от режима ([syncAppsSub]). */
+    private val appsSub: TextView = ctx.text("", 15f, 400, ctx.clr(R.color.on2)).apply { maxLines = 2 }
     private var prayerSubMinute = -1L
 
     init {
@@ -148,6 +150,14 @@ class HomeScreen(host: MainActivity) : Screen(host) {
     private fun syncMode() {
         desktopMode = BridgeMode.effective(AaPrefs(ctx).bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.DESKTOP
         modeChip.visibility = if (desktopMode) View.VISIBLE else View.GONE
+        syncAppsSub()
+    }
+
+    /** HOG (ADR 0087): подпись плитки «تطبيقات شاشة السيارة» по режиму: рабочий стол - выбор, что видно; AA - видео-приложения. */
+    private fun syncAppsSub() {
+        val desk = BridgeMode.effective(AaPrefs(ctx).bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.DESKTOP
+        val text = ctx.getString(if (desk) R.string.home_tile_apps_sub_desk else R.string.home_tile_apps_sub)
+        if (appsSub.text.toString() != text) appsSub.text = text   // syncMode идёт с тика: без лишней перерисовки
     }
 
     override fun onPermissionResult() {
@@ -425,6 +435,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         }
         fun sub(res: Int) = c.text(c.getString(res), 15f, 400, c.clr(R.color.on2)).apply { maxLines = 2 }
         refreshPrayerSub()
+        syncAppsSub()
         // HOG (дизайн «تبسيط»): четыре крупных пункта - القرآن، الصلاة، تطبيقات السيارة، الدعم.
         // «مشاركة» и OBD - в настройках (не терялись, просто не на главном).
         grid.addView(c.hbox(10).apply {
@@ -432,7 +443,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             addView(tile(R.drawable.ic_moon, c.getString(R.string.pr_title), prayerSub) { host.showPrayer() }, lp(0, MATCH, 1f))
         }, lp(MATCH, WRAP))
         grid.addView(c.hbox(10).apply {
-            addView(tile(R.drawable.ic_video, c.getString(R.string.set_sec_apps), sub(R.string.home_tile_apps_sub)) { host.showCarApps() }, lp(0, MATCH, 1f))
+            addView(tile(R.drawable.ic_video, c.getString(R.string.set_sec_apps), appsSub) { host.showCarApps() }, lp(0, MATCH, 1f))
             addView(tile(R.drawable.ic_report, c.getString(R.string.sup_title), sub(R.string.home_tile_support_sub)) { host.showSupport() }, lp(0, MATCH, 1f))
         }, lp(MATCH, WRAP))
         return grid

@@ -249,6 +249,13 @@ class LauncherLogicTest {
         assertFalse(HiddenApps.isProtected(AppRef("com.hogwarts.game", "g.Main"), own, null)) // только префикс «com.hog.»
     }
 
+    @Test fun phoneToggleHidesAndLeavesQuickRow() {
+        val a = AppRef("a", "a.M"); val b = AppRef("b", "b.M")
+        assertEquals(listOf(a) to listOf(b), HiddenApps.toggle(emptyList(), listOf(a, b), a, hide = true))
+        assertEquals(emptyList<AppRef>() to listOf(b), HiddenApps.toggle(listOf(a), listOf(b), a, hide = false)) // в ряд само не возвращается
+        assertEquals(listOf(a) to listOf(b), HiddenApps.toggle(listOf(a), listOf(b), a, hide = true)) // повтор - без изменений
+    }
+
     @Test fun hideUnhideAndShownList() {
         val a = AppRef("a", "a.M"); val b = AppRef("b", "b.M"); val gone = AppRef("gone", "g.M")
         val h = HiddenApps.hide(HiddenApps.hide(HiddenApps.hide(emptyList(), a), b), a)

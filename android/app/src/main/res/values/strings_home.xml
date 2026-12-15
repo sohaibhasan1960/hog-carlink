@@ -138,4 +138,5 @@
     <string name="cc_title">Connecting to the car…</string>
     <string name="cc_sub">Joining the car Wi-Fi. This closes by itself.</string>
     <string name="home_btn_battery">Allow running in the background</string>
+    <string name="home_tile_apps_sub_desk">Choose what shows on the car screen</string>
 </resources>

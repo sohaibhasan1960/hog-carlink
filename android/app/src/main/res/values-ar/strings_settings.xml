@@ -353,4 +353,8 @@
     <string name="set_install_mode_sub">كل خطوات الإعداد مع اختبار الإيقاظ وتجربة الاتصال، ثم تقرير تشاركه بنفسك</string>
     <!-- HOG 10 R6: видео и браузер на экране машины -->
     <string name="apps_passenger_parked">مخصّص للراكب وعند التوقف</string>
+    <string name="capps_desk_note">ما تطفئه هنا يختفي من «كل التطبيقات» على شاشة السيارة، ويبقى مثبّتاً على الهاتف. تطبيقات HOG والملاحة المختارة تظهر دائماً.</string>
+    <string name="capps_desk_count">يظهر في السيارة: %1$d من %2$d</string>
+    <string name="capps_desk_always">يظهر دائماً</string>
+    <string name="capps_desk_sum">مخفية: %1$d</string>
 </resources>

@@ -144,6 +144,10 @@ object HiddenApps {
         ref.pkg == ownPkg || ref.pkg.startsWith(HOG_PREFIX) || (navPkg != null && ref.pkg == navPkg)
 
     fun hide(hidden: List<AppRef>, ref: AppRef): List<AppRef> = AppList.add(hidden, ref)
+
+    /** Переключатель «يظهر في السيارة» (ADR 0087): новые скрытые и нижний ряд. Скрытое уходит из ряда; вернуть - ряд не трогаем. */
+    fun toggle(hidden: List<AppRef>, quick: List<AppRef>, ref: AppRef, hide: Boolean): Pair<List<AppRef>, List<AppRef>> =
+        if (hide) hide(hidden, ref) to AppList.remove(quick, ref) else unhide(hidden, ref) to quick
     fun unhide(hidden: List<AppRef>, ref: AppRef): List<AppRef> = AppList.remove(hidden, ref)
 
     /** Страница «Скрытые приложения»: только те, что ещё стоят (каталог загружен), по порядку скрытия. */

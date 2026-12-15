@@ -401,8 +401,14 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
         set(SettingsSection.HEADUNIT, c.getString(R.string.set_sum_headunit, aa.certSet.uppercase()))
 
         // HOG: список приложений - не на каждом тике (дважды в секунду PackageManager на главной нити, ревью п.57)
-        if (appsCount < 0) appsCount = HuApps.detect(c).installed.size
-        set(SettingsSection.APPS, c.getString(R.string.set_sum_apps, appsCount))
+        // HOG (ADR 0087): в режиме рабочего стола раздел про экран машины - сводка «اختر ما يظهر» / сколько скрыто
+        if (BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.DESKTOP) {
+            val hidden = com.yegorkapomidorka.headswap.launcher.LauncherPrefs(c).hiddenApps.size
+            set(SettingsSection.APPS, if (hidden == 0) c.getString(R.string.home_tile_apps_sub_desk) else c.getString(R.string.capps_desk_sum, hidden))
+        } else {
+            if (appsCount < 0) appsCount = HuApps.detect(c).installed.size
+            set(SettingsSection.APPS, c.getString(R.string.set_sum_apps, appsCount))
+        }
 
         val (upd, color) = c.updateStatus()
         set(SettingsSection.UPDATES, upd, color)
@@ -482,6 +488,9 @@ private class Segmented(val ctx: Context, private val labels: List<String>, sp: 
 /** Один раздел настроек (язык и тема, видео, звук, ГУ, обновления). */
 class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : Screen(host) {
     private val aa = AaPrefs(ctx)
+    /** HOG (ADR 0087): раздел APPS в режиме рабочего стола - выбор, что видно на экране машины; иначе null. */
+    private val deskApps: CarScreenApps? = if (section == SettingsSection.APPS &&
+        BridgeMode.effective(aa.bridgeMode, Build.VERSION.SDK_INT) == BridgeMode.DESKTOP) CarScreenApps(ctx) else null
     private val langRows = LinkedHashMap<String, RadioRow>()
     private val themeRows = LinkedHashMap<String, RadioRow>()
     private val micRows = HashMap<MicMode, RadioRow>()
@@ -551,7 +560,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
             SettingsSection.SOUND -> buildSound()
             SettingsSection.EQ -> buildEq()
             SettingsSection.HEADUNIT -> buildHeadunit()
-            SettingsSection.APPS -> buildApps()
+            // HOG (ADR 0087): в режиме рабочего стола - что видно на экране машины; видео-приложения AA - только в режиме AA
+            SettingsSection.APPS -> if (deskApps != null) body.addView(deskApps.view, lp(MATCH, WRAP).margins(ctx, 0, 8, 0, 0)) else buildApps()
             SettingsSection.UPDATES -> body.addView(updateCard(), lp(MATCH, WRAP).margins(ctx, 0, 8, 0, 0))
             SettingsSection.WIRELESS -> body.addView(wirelessCard(), lp(MATCH, WRAP).margins(ctx, 0, 8, 0, 0))
             SettingsSection.SUPPORT -> {}      // открывается SupportScreen (MainActivity.showSettingsSection)
@@ -568,7 +578,8 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
         refreshApps()
         refreshUpdate()
         refreshWireless()
-        if (section == SettingsSection.APPS) {
+        deskApps?.refresh()
+        if (section == SettingsSection.APPS && deskApps == null) {
             maybeShowAppsWarning()
             // HOG CarLink: последняя версия AABrowser / Fermata - для кнопки «Обновить»
             for (app in com.yegorkapomidorka.headswap.apps.CarApp.values()) com.yegorkapomidorka.headswap.apps.CarAppInstaller.refreshLatest(ctx, app)
@@ -583,7 +594,7 @@ class SettingsSectionScreen(host: MainActivity, val section: SettingsSection) : 
 
     override fun tick() {
         if (section == SettingsSection.MODE) refreshMode()
-        if (section == SettingsSection.APPS && carAppsKey() != lastCarAppsKey) refreshApps()
+        if (section == SettingsSection.APPS && deskApps == null && carAppsKey() != lastCarAppsKey) refreshApps()
         refreshUpdate()
         refreshWireless()
     }

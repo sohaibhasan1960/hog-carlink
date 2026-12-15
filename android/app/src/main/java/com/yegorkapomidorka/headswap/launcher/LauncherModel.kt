@@ -227,22 +227,30 @@ internal object LauncherModel {
 
     fun reloadCatalog() {
         io.execute {
-            val pm = appCtx.packageManager
-            val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val found = runCatching {
-                pm.queryIntentActivities(query, 0).mapNotNull { info ->
-                    val a = info.activityInfo ?: return@mapNotNull null
-                    DesktopAppCatalog.Entry(a.packageName, a.name,
-                        runCatching { info.loadLabel(pm).toString() }.getOrDefault(a.packageName),
-                        enabled = a.enabled && a.applicationInfo.enabled, exported = a.exported)
-                }
-            }.getOrElse { AppLog.i("Launcher catalog: ${it.javaClass.simpleName}", false); emptyList() } +
-                // HOG: мусхаф на экране машины (своя activity, в лаунчер телефона не попадает)
-                DesktopAppCatalog.Entry(appCtx.packageName, DesktopAppCatalog.OWN_MUSHAF,
-                    appCtx.getString(com.yegorkapomidorka.headswap.R.string.mf_title), enabled = true, exported = true)
-            val selected = DesktopAppCatalog.select(found, appCtx.packageName)
+            val selected = queryCatalog(appCtx)
             main.post { catalog = selected; catalogLoaded = true; applyShadowNav() } // выбранный навигатор известен только с каталогом
         }
+    }
+
+    /**
+     * Каталог приложений машинного экрана (не на главной нити). Тот же список видит экран телефона «تطبيقات شاشة
+     * السيارة» в режиме рабочего стола (ADR 0087) - лаунчер для этого запускать не нужно.
+     */
+    fun queryCatalog(ctx: Context): List<DesktopAppCatalog.Entry> {
+        val pm = ctx.packageManager
+        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val found = runCatching {
+            pm.queryIntentActivities(query, 0).mapNotNull { info ->
+                val a = info.activityInfo ?: return@mapNotNull null
+                DesktopAppCatalog.Entry(a.packageName, a.name,
+                    runCatching { info.loadLabel(pm).toString() }.getOrDefault(a.packageName),
+                    enabled = a.enabled && a.applicationInfo.enabled, exported = a.exported)
+            }
+        }.getOrElse { AppLog.i("Launcher catalog: ${it.javaClass.simpleName}", false); emptyList() } +
+            // HOG: мусхаф на экране машины (своя activity, в лаунчер телефона не попадает)
+            DesktopAppCatalog.Entry(ctx.packageName, DesktopAppCatalog.OWN_MUSHAF,
+                ctx.getString(com.yegorkapomidorka.headswap.R.string.mf_title), enabled = true, exported = true)
+        return DesktopAppCatalog.select(found, ctx.packageName)
     }
 
     fun packageLabel(pkg: String): String =
@@ -297,6 +305,24 @@ internal object LauncherModel {
     fun chooseAnimations(on: Boolean) { animations = on; prefs.animations = on }
     fun chooseAutoplay(on: Boolean) { autoplay = on; prefs.autoplay = on }
     /** Из «Для разработчиков» на телефоне: лаунчер мог ещё не стартовать, поэтому префы — своим экземпляром. */
+    /**
+     * HOG (ADR 0087): скрыть/вернуть с экрана телефона. Лаунчер может не работать - пишем свои prefs (как
+     * [chooseHideStatusBar]) и, если он поднят, его состояние. Скрытое уходит и из нижнего ряда, как [hideApp].
+     */
+    fun setHiddenFromPhone(ctx: Context, ref: AppRef, hide: Boolean) {
+        val p = LauncherPrefs(ctx.applicationContext)
+        // защита и здесь, не только неактивной строкой: навигатор могли сменить в машине, пока экран телефона открыт
+        if (hide && HiddenApps.isProtected(ref, ctx.packageName, if (ready) navigatorPkg else p.navigator)) return
+        val before = p.apps
+        val (list, rest) = HiddenApps.toggle(p.hiddenApps, before, ref, hide)
+        p.hiddenApps = list
+        hiddenApps = list
+        if (rest != before) {
+            p.apps = rest
+            if (ready) apps = rest
+        }
+    }
+
     fun chooseHideStatusBar(ctx: Context, on: Boolean) { hideStatusBar = on; LauncherPrefs(ctx.applicationContext).hideStatusBar = on }
     fun chooseAliceVoiceOnly(on: Boolean) {
         if (assistantOpen) LauncherActions.closeAssistant("переключили «Алиса только голосом»")
