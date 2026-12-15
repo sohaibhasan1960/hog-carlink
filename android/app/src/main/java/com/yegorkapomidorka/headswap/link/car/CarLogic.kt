@@ -52,6 +52,14 @@ object AutoOffPolicy {
     fun debounceMs(waiting: Boolean): Long = if (waiting) WAIT_DEBOUNCE_MS else DEBOUNCE_MS
 
     /**
+     * HOG (ADR 0085): уход машины по Bluetooth гасит ожидание по воздуху, если его начал Bluetooth машины
+     * ([autoStarted]) или в этом ожидании уже шла сессия с машиной ([hadSession]). Ручной запуск без сессии - как раньше,
+     * его не гасит (ждём машину, BT мигает). Лог 2026-12-14 06:42 и 16:20: ручной запуск, поездка, выход - `auto-off
+     * stopped=false`, и сервис слушал ещё 600 с.
+     */
+    fun stopsWait(autoStarted: Boolean, hadSession: Boolean): Boolean = autoStarted || hadSession
+
+    /**
      * Срок отбоя вышел, сессии нет, идёт ожидание. null - гасить сейчас; иначе через сколько перепроверить.
      * [netAvailable] - сеть машины выдана; [sinceNetLostMs] - сколько прошло с её потери (null - не терялась в это ожидание);
      * [deferredMs] - сколько уже откладываем.

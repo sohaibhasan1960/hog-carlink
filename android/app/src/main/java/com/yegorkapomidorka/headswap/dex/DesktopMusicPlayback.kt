@@ -42,9 +42,10 @@ internal object DesktopMusicPlayback {
         }
     }
 
-    fun attach(context: Context, serviceOwner: Any, owner: Any, isUsb: Boolean,
+    /** [supported]: USB (pause on physical detach) or, HOG ADR 0085, Wi-Fi (pause when the wireless session closes). */
+    fun attach(context: Context, serviceOwner: Any, owner: Any, supported: Boolean,
         ready: () -> Boolean, audioReady: () -> Boolean) = onMain {
-        if (!isUsb || !allowed(context)) { clear("unsupported link"); return@onMain }
+        if (!supported || !allowed(context)) { clear("unsupported link"); return@onMain }
         this.context = context.applicationContext
         link.attach(serviceOwner, owner, SystemClock.elapsedRealtime())
         this.ready = ready
@@ -61,40 +62,75 @@ internal object DesktopMusicPlayback {
         scheduleNext()
     }
 
-    fun physicalDetach(serviceOwner: Any) = onMain {
-        val app = context ?: return@onMain
+    fun physicalDetach(serviceOwner: Any) = onMain { pauseOnLoss(serviceOwner, wireless = false) }
+
+    /**
+     * HOG (ADR 0085): the wireless session closed (car switched off, or a drop mid-trip). Capture is released at once and
+     * the car's player would go on in the phone speaker. Same pause and resume-when-desktop-is-back as a USB detach;
+     * the service cancels the resume when the car leaves ([cancel]). Call before the audio capture is detached.
+     * Our own Quran session is handled by the service itself, so it is left out here.
+     */
+    fun linkLost(serviceOwner: Any) = onMain { pauseOnLoss(serviceOwner, wireless = true) }
+
+    private fun pauseOnLoss(serviceOwner: Any, wireless: Boolean) {
+        val app = context ?: return
+        val event = if (wireless) "wireless session close" else "physical USB detach"
+        pauseOnLossChecked(app, serviceOwner, wireless, event)
+    }
+
+    /** Wi-Fi only: the safe single-session path did not apply - pause every other app that plays, without a resume. */
+    private fun pauseAllWithoutResume(players: List<MediaController>, why: String) {
+        if (players.isEmpty()) return
+        for (c in players) runCatching { c.transportControls.pause() }
+        AppLog.i("DESKTOP MUSIC: wireless session close - paused ${players.size} without resume ($why): ${players.joinToString { it.packageName }}", false)
+    }
+
+    private fun pauseOnLossChecked(app: Context, serviceOwner: Any, wireless: Boolean, event: String) {
         // A failed retry may replace the working session before USB reports physical detach.
         // Consume the service's proof before any Binder call so the old link cannot resume or pause twice.
-        if (link.serviceOwner !== serviceOwner || !allowed(app)) return@onMain
+        if (link.serviceOwner !== serviceOwner || !allowed(app)) return
         // The selected media-key session API is Android 13+, like the whole delegated access.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@onMain
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (receivingVideo()) link.markReady() // The first frame may arrive between readiness polls.
-        fun skip(why: String) = AppLog.i("DESKTOP MUSIC: no pause on physical USB detach ($why)", false)
-        if (!link.consumePhysicalDetach(serviceOwner, SystemClock.elapsedRealtime())) { skip("desktop was not ready"); return@onMain }
-        if (policy.hasPending) { skip("resume already pending"); return@onMain }
+        fun skip(why: String) {
+            AppLog.i("DESKTOP MUSIC: no pause on $event ($why)", false)
+            // HOG (ADR 0085): по воздуху без паузы плеер звучит из динамика телефона - ставим на паузу всё чужое, без продолжения
+            if (wireless) runCatching {
+                if (app.checkSelfPermission(android.Manifest.permission.MEDIA_CONTENT_CONTROL) != PackageManager.PERMISSION_GRANTED) return@runCatching
+                pauseAllWithoutResume(app.getSystemService(MediaSessionManager::class.java).getActiveSessions(null).filter {
+                    it.playbackState?.state == PlaybackState.STATE_PLAYING && it.packageName != app.packageName }, why)
+            }
+        }
+        if (!link.consumePhysicalDetach(serviceOwner, SystemClock.elapsedRealtime())) { skip("desktop was not ready"); return }
+        if (policy.hasPending) { skip("resume already pending"); return }
         try {
             if (app.checkSelfPermission(android.Manifest.permission.MEDIA_CONTENT_CONTROL) != PackageManager.PERMISSION_GRANTED) {
-                skip("no MEDIA_CONTENT_CONTROL"); return@onMain
+                skip("no MEDIA_CONTENT_CONTROL"); return
             }
             val manager = app.getSystemService(MediaSessionManager::class.java)
-            val selected = manager.mediaKeyEventSession ?: run { skip("no media-key session"); return@onMain }
+            val selected = manager.mediaKeyEventSession ?: run { skip("no media-key session"); return }
             val active = manager.getActiveSessions(null)
-            val playing = active.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            val playing = active.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING &&
+                (!wireless || it.packageName != app.packageName) }
             val target = playing.singleOrNull()?.takeIf { it.sessionToken == selected } ?: run {
-                skip("playing=${playing.size}: ${playing.joinToString { it.packageName }}, selected=${manager.mediaKeyEventSessionPackageName}"); return@onMain
+                val why = "playing=${playing.size}: ${playing.joinToString { it.packageName }}, selected=${manager.mediaKeyEventSessionPackageName}"
+                if (wireless) pauseAllWithoutResume(playing, why) else skip(why)
+                return
             }
             val info = target.playbackInfo
             if (info.playbackType != MediaController.PlaybackInfo.PLAYBACK_TYPE_LOCAL ||
                 info.audioAttributes.usage != AudioAttributes.USAGE_MEDIA) {
-                skip("${target.packageName}: type=${info.playbackType} usage=${info.audioAttributes.usage}"); return@onMain
+                val why = "${target.packageName}: type=${info.playbackType} usage=${info.audioAttributes.usage}"
+                if (wireless) pauseAllWithoutResume(playing, why) else skip(why)
+                return
             }
-            val before = snapshot(target) ?: run { skip("no playback state"); return@onMain }
+            val before = snapshot(target) ?: run { skip("no playback state"); return }
             releaseObserver()
-            if (!policy.pause(before, SystemClock.elapsedRealtime())) { skip("policy refused"); return@onMain }
+            if (!policy.pause(before, SystemClock.elapsedRealtime())) { skip("policy refused"); return }
             if (!policy.hasPending) {
                 target.transportControls.pause()
                 AppLog.i("DESKTOP MUSIC: paused current session; item cannot be safely resumed", false)
-                return@onMain
+                return
             }
             watched = target
             val listener = object : MediaController.Callback() {
@@ -121,7 +157,7 @@ internal object DesktopMusicPlayback {
                 }.getOrDefault(false)) cancelPending("selected player changed")
             }.also { manager.addOnMediaKeyEventSessionChangedListener(app.mainExecutor, it) }
             target.transportControls.pause()
-            AppLog.i("DESKTOP MUSIC: paused current session on physical USB detach", false)
+            AppLog.i("DESKTOP MUSIC: paused current session on $event", false)
             main.removeCallbacks(tick)
             tick.run()
         } catch (_: Exception) { cancelPending("pause unavailable") }
@@ -137,6 +173,13 @@ internal object DesktopMusicPlayback {
             AppLog.i("DESKTOP MUSIC: retaining paused session after USB service ended", false)
             scheduleNext()
         } else if (physicallyDetached) link.clear() else clear("USB service ended")
+    }
+
+    /** HOG (ADR 0085): cancel only this service's state; a stale call from an ended service must not clear a newer one. */
+    fun cancelOwned(serviceOwner: Any, reason: String) = onMain {
+        val current = link.serviceOwner
+        if (current != null && current !== serviceOwner) return@onMain
+        clear(reason)
     }
 
     /** Also called when Stop is pressed after the foreground service has already left its grace. */
