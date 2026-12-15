@@ -40,6 +40,11 @@ class LauncherPrefs(private val context: Context) {
         get() = AppList.decode(prefs.getString("apps", null))
         set(value) { prefs.edit().putString("apps", AppList.encode(value)).apply() }
 
+    /** HOG (ADR 0086): скрытые из машины приложения («пакет/класс» по строке), см. [HiddenApps]. */
+    var hiddenApps: List<AppRef>
+        get() = AppList.decode(prefs.getString("hidden_apps", null))
+        set(value) { prefs.edit().putString("hidden_apps", AppList.encode(value)).apply() }
+
     var theme: ThemeChoice
         get() = ThemeChoice.restore(prefs.getString("theme", null))
         set(value) { prefs.edit().putString("theme", value.name).apply() }

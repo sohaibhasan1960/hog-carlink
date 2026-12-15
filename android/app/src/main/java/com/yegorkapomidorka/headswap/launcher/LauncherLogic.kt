@@ -122,11 +122,33 @@ object AppList {
 
 /**
  * Списки экранов приложений из каталога установленных (порядок и фильтр нашего пакета уже сделал DesktopAppCatalog).
- * «Все приложения» - весь каталог, выбор для нижнего ряда - каталог без избранных.
+ * «Все приложения» - весь каталог, выбор для нижнего ряда - каталог без избранных. HOG (ADR 0086): скрытые из машины
+ * ([HiddenApps]) не показываются ни там, ни там.
  */
 object CatalogLists {
-    fun all(catalog: List<AppRef>): List<AppRef> = catalog.distinct()
-    fun pickable(catalog: List<AppRef>, favorites: List<AppRef>): List<AppRef> = catalog.distinct().filter { it !in favorites }
+    fun all(catalog: List<AppRef>, hidden: List<AppRef> = emptyList()): List<AppRef> =
+        catalog.distinct().filter { it !in hidden }
+    fun pickable(catalog: List<AppRef>, favorites: List<AppRef>, hidden: List<AppRef> = emptyList()): List<AppRef> =
+        catalog.distinct().filter { it !in favorites && it !in hidden }
+}
+
+/**
+ * HOG (ADR 0086): «Скрыть из машины» - приложение пропадает с экранов лаунчера, на телефоне остаётся установленным.
+ * Свои приложения HOG и выбранный навигатор скрыть нельзя: без них машинный экран теряет смысл.
+ */
+object HiddenApps {
+    const val HOG_PREFIX = "com.hog."
+
+    /** Нельзя скрыть: наш пакет (мусхаф), любое приложение HOG, текущий навигатор. */
+    fun isProtected(ref: AppRef, ownPkg: String, navPkg: String?): Boolean =
+        ref.pkg == ownPkg || ref.pkg.startsWith(HOG_PREFIX) || (navPkg != null && ref.pkg == navPkg)
+
+    fun hide(hidden: List<AppRef>, ref: AppRef): List<AppRef> = AppList.add(hidden, ref)
+    fun unhide(hidden: List<AppRef>, ref: AppRef): List<AppRef> = AppList.remove(hidden, ref)
+
+    /** Страница «Скрытые приложения»: только те, что ещё стоят (каталог загружен), по порядку скрытия. */
+    fun shown(hidden: List<AppRef>, catalog: List<AppRef>, catalogLoaded: Boolean): List<AppRef> =
+        if (!catalogLoaded) hidden else hidden.filter { it in catalog }
 }
 
 /** Выбор навигатора по умолчанию и проверка сохранённого. */
@@ -225,6 +247,7 @@ object BackNav {
      */
     fun settingsStep(page: SettingsPage, licenseOpen: Boolean): Pair<SettingsPage, Boolean>? = when {
         page == SettingsPage.COLORS -> SettingsPage.LOOK to false
+        page == SettingsPage.HIDDEN -> SettingsPage.HOME to false
         page != SettingsPage.ABOUT -> null
         licenseOpen -> SettingsPage.ABOUT to false
         else -> SettingsPage.SYSTEM to false

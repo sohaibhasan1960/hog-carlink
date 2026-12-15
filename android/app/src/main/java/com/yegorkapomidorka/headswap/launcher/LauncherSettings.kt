@@ -62,7 +62,8 @@ import kotlinx.coroutines.withContext
 
 /** Раздел настроек (колонка слева). ABOUT - «О приложении», вложен в «Система»: своей кнопки нет, подсвечена «Система». */
 /** Разделы настроек; [COLORS] и [ABOUT] - вложенные страницы «Вида» и «Системы», своей кнопки слева у них нет. */
-enum class SettingsPage { LOOK, NAVIGATOR, MUSIC, HOME, SYSTEM, ABOUT, COLORS }
+/** HIDDEN - «Скрытые приложения» внутри «Главного» (HOG, ADR 0086), как ABOUT внутри «Системы». */
+enum class SettingsPage { LOOK, NAVIGATOR, MUSIC, HOME, SYSTEM, ABOUT, COLORS, HIDDEN }
 
 /** Навигаторы раздела «Навигатор», плитки 2x2 в порядке макета. */
 private val NAV_LABELS = mapOf(
@@ -135,9 +136,10 @@ fun LauncherSettingsScreen() {
                 Box(cell(row).fillMaxWidth(), propagateMinConstraints = true) { content() }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
                 Box(Modifier.width(m.dp(d.catW)).fillMaxHeight()) {
-                    for ((i, page) in SettingsPage.entries.filter { it != SettingsPage.ABOUT && it != SettingsPage.COLORS }.withIndex()) {
+                    for ((i, page) in SettingsPage.entries.filter { it != SettingsPage.ABOUT && it != SettingsPage.COLORS && it != SettingsPage.HIDDEN }.withIndex()) {
                         val selected = model.settingsPage == page || (page == SettingsPage.SYSTEM && model.settingsPage == SettingsPage.ABOUT) ||
-                            (page == SettingsPage.LOOK && model.settingsPage == SettingsPage.COLORS)
+                            (page == SettingsPage.LOOK && model.settingsPage == SettingsPage.COLORS) ||
+                            (page == SettingsPage.HOME && model.settingsPage == SettingsPage.HIDDEN)
                         Placed(i) { CategoryButton(page, selected, d, Modifier) }
                     }
                 }
@@ -226,8 +228,10 @@ fun LauncherSettingsScreen() {
                                 verticalArrangement = Arrangement.spacedBy(m.dp(gap))) {
                                 MapSideCard(d, Modifier.fillMaxWidth().height(m.dp(layoutH)))
                                 LayersCard(layersH, Modifier.fillMaxWidth().height(m.dp(layersH)))
+                                HiddenLinkCard(d, Modifier.fillMaxWidth().height(m.dp(rowH)))
                             }
                         }
+                        SettingsPage.HIDDEN -> HiddenAppsPanel(d, rowH)
                         SettingsPage.SYSTEM -> {
                             val info = systemInfo()
                             for ((i, row) in info.withIndex()) InfoCard(row.first, row.second, d, cell(i).fillMaxWidth())
@@ -260,7 +264,7 @@ private fun CategoryButton(page: SettingsPage, selected: Boolean, d: SettingsDim
         SettingsPage.LOOK, SettingsPage.COLORS -> R.string.l_sec_look
         SettingsPage.NAVIGATOR -> R.string.l_sec_nav
         SettingsPage.MUSIC -> R.string.l_sec_music
-        SettingsPage.HOME -> R.string.l_sec_home
+        SettingsPage.HOME, SettingsPage.HIDDEN -> R.string.l_sec_home
         SettingsPage.SYSTEM, SettingsPage.ABOUT -> R.string.l_sec_system
     })
     OptionBox(selected, modifier, RoundedCornerShape(m.dp(s.radius)), description = label, unselected = Pal.SURFACE,
@@ -271,7 +275,7 @@ private fun CategoryButton(page: SettingsPage, selected: Boolean, d: SettingsDim
                 SettingsPage.LOOK, SettingsPage.COLORS -> VectorIcon(VIco.HALF_CIRCLE, 24f, d.catIcon, Pal.TEXT)
                 SettingsPage.NAVIGATOR -> SvgIcon(Ico.NAV, d.catIcon, Pal.TEXT, fill = true)
                 SettingsPage.MUSIC -> SvgIcon(Ico.MUSIC, d.catIcon, Pal.TEXT, stroke = 2f)
-                SettingsPage.HOME -> SvgIcon(Ico.LAYOUT, d.catIcon, Pal.TEXT, stroke = 2f)
+                SettingsPage.HOME, SettingsPage.HIDDEN -> SvgIcon(Ico.LAYOUT, d.catIcon, Pal.TEXT, stroke = 2f)
                 SettingsPage.SYSTEM, SettingsPage.ABOUT -> SvgIcon(Ico.SCREEN, d.catIcon, Pal.TEXT, stroke = 2f)
             }
             Txt(label, s.f2, color = Pal.TEXT, weight = FontWeight.SemiBold, ellipsis = false)
@@ -948,6 +952,59 @@ private fun RestartNavCard(d: SettingsDims, modifier: Modifier) {
     ActionCard(label, modifier, onTap = { EmbedHost.restartNav() }) {
         Row(Modifier.fillMaxSize().padding(start = m.dp(d.padStart), end = m.dp(d.padEnd)), verticalAlignment = Alignment.CenterVertically) {
             Txt(label, s.f2, ellipsis = false)
+        }
+    }
+}
+
+/** HOG (ADR 0086): «Скрытые приложения» в «Главном»: подпись, сколько скрыто, шеврон; тап - [SettingsPage.HIDDEN]. */
+@Composable
+private fun HiddenLinkCard(d: SettingsDims, modifier: Modifier) {
+    val m = LocalMetrics.current
+    val s = m.spec
+    val model = LauncherModel
+    val label = stringResource(R.string.l_hidden_apps)
+    val count = HiddenApps.shown(model.hiddenApps, model.catalog.map { AppRef(it.packageName, it.className) }, model.catalogLoaded).size
+    Pressable(modifier.clip(RoundedCornerShape(m.dp(s.radius))).background(Pal.SURFACE), description = label,
+        onTap = { model.settingsPage = SettingsPage.HIDDEN }) { pressed ->
+        if (pressed) Box(Modifier.matchParentSize().background(Pal.SURFACE_PRESSED))
+        Row(Modifier.fillMaxSize().padding(start = m.dp(d.padStart), end = m.dp(d.padEnd)), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
+            Txt(label, s.f2, Modifier.weight(1f), ellipsis = false)
+            Txt("$count", s.f2, color = Pal.SEC, weight = FontWeight.SemiBold, mono = true)
+            SvgIcon(Ico.CHEV_R, d.catIcon, Pal.SEC, Modifier.mirrorRtl(), stroke = 2.6f)
+        }
+    }
+}
+
+/**
+ * HOG (ADR 0086): «Скрытые приложения»: по строке на скрытое - иконка, название, «Вернуть». Назад - рейка (в «Главный»).
+ * Пусто - подсказка, как скрыть.
+ */
+@Composable
+private fun HiddenAppsPanel(d: SettingsDims, rowH: Int) {
+    val m = LocalMetrics.current
+    val s = m.spec
+    val model = LauncherModel
+    val list = HiddenApps.shown(model.hiddenApps, model.catalog.map { AppRef(it.packageName, it.className) }, model.catalogLoaded)
+    if (list.isEmpty()) {
+        Card(Modifier.fillMaxWidth().height(m.dp(rowH * 2))) {
+            Box(Modifier.fillMaxSize().padding(start = m.dp(d.padStart), end = m.dp(d.padEnd)), contentAlignment = Alignment.CenterStart) {
+                Txt(stringResource(R.string.l_hidden_empty), s.f2, color = Pal.SEC, maxLines = 3, ellipsis = false)
+            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(m.dp(d.gap))) {
+        for (ref in list) {
+            Card(Modifier.fillMaxWidth().height(m.dp(rowH))) {
+                Row(Modifier.fillMaxSize().padding(start = m.dp(d.padStart), end = m.dp(d.padEnd)), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
+                    AppCircle(ref, min(s.appIc, rowH - 2 * d.padV))
+                    Txt(model.label(ref) ?: ref.pkg, s.f2, Modifier.weight(1f))
+                    // пилюля высотой с контрол ряда: на экранах высотой 480 PillButton (высота T) не влезает в ряд
+                    Pill(stringResource(R.string.l_unhide), selected = true, d) { model.unhideApp(ref) }
+                }
+            }
         }
     }
 }

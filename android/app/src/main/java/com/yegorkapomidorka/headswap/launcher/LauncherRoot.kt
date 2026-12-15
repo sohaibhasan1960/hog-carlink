@@ -138,6 +138,7 @@ fun LauncherRoot(connected: Boolean) {
                             }
                         }
                         RemoveConfirm()
+                        HideConfirm()
                     }
                     LauncherNotice()
                 }

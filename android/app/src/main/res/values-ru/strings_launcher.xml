@@ -196,4 +196,11 @@
     <string name="l_mushaf_when_stopped">Мусхаф открывается на стоянке</string>
     <string name="l_protected_screen">Приложение защитило этот экран: в машине его не показать</string>
     <string name="l_beside_map">Рядом с картой</string>
+    <string name="l_ok">Хорошо</string>
+    <string name="l_hide_q">Скрыть из машины?</string>
+    <string name="l_hide_sub">На телефоне останется.</string>
+    <string name="l_hide_protected">Это приложение скрыть нельзя</string>
+    <string name="l_hidden_apps">Скрытые приложения</string>
+    <string name="l_unhide">Вернуть</string>
+    <string name="l_hidden_empty">Скрытых приложений нет. Долгий тап по приложению во «Всех приложениях» скрывает его из машины.</string>
 </resources>

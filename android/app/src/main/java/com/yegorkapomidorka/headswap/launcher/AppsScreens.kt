@@ -144,19 +144,22 @@ internal fun <T> PagedApps(
     }
 }
 
-/** «Все приложения»: все установленные приложения страницами; тап открывает. Назад - кнопка рейки. */
+/**
+ * «Все приложения»: все установленные приложения страницами; тап открывает. Назад - кнопка рейки.
+ * HOG (ADR 0086): долгий тап - «Скрыть из машины?»; скрытые сюда не попадают.
+ */
 @Composable
 fun AllAppsScreen() {
     val model = LauncherModel
     var page by remember { mutableIntStateOf(model.allAppsPage) }
-    val items = CatalogLists.all(model.catalog.map { AppRef(it.packageName, it.className) })
+    val items = CatalogLists.all(model.catalog.map { AppRef(it.packageName, it.className) }, model.hiddenApps)
     PagedApps(
         items, page, onPage = { page = it; model.allAppsPage = it },
         leading = {
             Txt(stringResource(R.string.l_all_apps), LocalMetrics.current.spec.f1, color = Pal.SEC2, weight = FontWeight.SemiBold)
         },
     ) { ref, iconPx ->
-        AppTile(ref, labelled = true, iconPx = iconPx)
+        AppTile(ref, labelled = true, iconPx = iconPx, onLong = { model.confirmHide = ref })
     }
 }
 
@@ -167,7 +170,7 @@ fun PickerScreen() {
     if (model.pickerForLayers) { LayerPickerScreen(); return }
     val f1 = LocalMetrics.current.spec.f1
     var page by remember { mutableIntStateOf(0) }
-    val items = CatalogLists.pickable(model.catalog.map { AppRef(it.packageName, it.className) }, model.apps)
+    val items = CatalogLists.pickable(model.catalog.map { AppRef(it.packageName, it.className) }, model.apps, model.hiddenApps)
     PagedApps(
         items, page, onPage = { page = it },
         leading = {
@@ -182,10 +185,36 @@ fun PickerScreen() {
 @Composable
 fun RemoveConfirm() {
     val ref = LauncherModel.confirmRemove ?: return
+    AppConfirm(ref, stringResource(R.string.l_remove_q), null, onYes = { LauncherActions.confirmRemove() },
+        onNo = { LauncherModel.confirmRemove = null })
+}
+
+/**
+ * HOG (ADR 0086): «Скрыть из машины?» после долгого тапа во «Всех приложениях». Своё приложение HOG и текущий
+ * навигатор скрыть нельзя - вместо вопроса объяснение и одна кнопка.
+ */
+@Composable
+fun HideConfirm() {
+    val model = LauncherModel
+    val ref = model.confirmHide ?: return
+    val close = { model.confirmHide = null }
+    // ушли со «Всех приложений» («Назад» руля, рейка) - вопрос не висит над другим экраном
+    if (model.area != Area.AllApps) { androidx.compose.runtime.SideEffect { close() }; return }
+    if (model.hideProtected(ref)) {
+        AppConfirm(ref, stringResource(R.string.l_hide_protected), null, onYes = null, onNo = close)
+    } else {
+        AppConfirm(ref, stringResource(R.string.l_hide_q), stringResource(R.string.l_hide_sub),
+            onYes = { model.hideApp(ref); close() }, onNo = close)
+    }
+}
+
+/** Окно-вопрос над экраном: заголовок, иконка с подписью, «Да»/«Нет» ([onYes] null - одна кнопка «Хорошо»). */
+@Composable
+private fun AppConfirm(ref: AppRef, title: String, sub: String?, onYes: (() -> Unit)?, onNo: () -> Unit) {
     val m = LocalMetrics.current
     val s = m.spec
     val label = LauncherModel.label(ref) ?: ref.pkg
-    Pressable(Modifier.fillMaxSize().background(Color(0xAA000000)), onTap = { LauncherModel.confirmRemove = null }) {
+    Pressable(Modifier.fillMaxSize().background(Color(0xAA000000)), onTap = onNo) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Pressable(
                 Modifier.clip(RoundedCornerShape(m.dp(s.radius))).background(LocalPalette.current.bgSolid),
@@ -193,14 +222,19 @@ fun RemoveConfirm() {
             ) {
                 Column(Modifier.padding(m.dp(s.g * 2)), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
-                    Txt(stringResource(R.string.l_remove_q), s.f1, weight = FontWeight.Bold)
+                    Txt(title, s.f1, weight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
                         AppCircle(ref, s.appIc)
                         Txt(label, s.f1, color = Pal.SEC2)
                     }
+                    if (sub != null) Txt(sub, s.f2, color = Pal.SEC)
                     Row(horizontalArrangement = Arrangement.spacedBy(m.dp(s.g))) {
-                        PillButton(stringResource(R.string.l_yes), { LauncherActions.confirmRemove() })
-                        PillButton(stringResource(R.string.l_no), { LauncherModel.confirmRemove = null }, filled = false)
+                        if (onYes != null) {
+                            PillButton(stringResource(R.string.l_yes), onYes)
+                            PillButton(stringResource(R.string.l_no), onNo, filled = false)
+                        } else {
+                            PillButton(stringResource(R.string.l_ok), onNo)
+                        }
                     }
                 }
             }

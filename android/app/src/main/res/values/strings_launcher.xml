@@ -196,4 +196,11 @@
     <string name="l_mushaf_when_stopped">The mushaf opens when the car is stopped</string>
     <string name="l_protected_screen">This screen is protected by the app and can\'t be shown in the car</string>
     <string name="l_beside_map">Beside the map</string>
+    <string name="l_ok">OK</string>
+    <string name="l_hide_q">Hide from the car?</string>
+    <string name="l_hide_sub">It stays installed on the phone.</string>
+    <string name="l_hide_protected">This app can\'t be hidden</string>
+    <string name="l_hidden_apps">Hidden apps</string>
+    <string name="l_unhide">Restore</string>
+    <string name="l_hidden_empty">No hidden apps. Long-press an app in All apps to hide it from the car.</string>
 </resources>

@@ -197,4 +197,11 @@
     <string name="l_mushaf_when_stopped">المصحف يظهر عند التوقف</string>
     <string name="l_protected_screen">هذه الصفحة يحميها التطبيق ولا تُعرض في السيارة</string>
     <string name="l_beside_map">بجانب الخريطة</string>
+    <string name="l_ok">حسناً</string>
+    <string name="l_hide_q">إخفاء من السيارة؟</string>
+    <string name="l_hide_sub">يبقى مثبّتاً على الهاتف.</string>
+    <string name="l_hide_protected">لا يمكن إخفاء هذا التطبيق</string>
+    <string name="l_hidden_apps">التطبيقات المخفية</string>
+    <string name="l_unhide">إرجاع</string>
+    <string name="l_hidden_empty">لا تطبيقات مخفية. اضغط مطوّلاً على تطبيق في «كل التطبيقات» لإخفائه من السيارة.</string>
 </resources>

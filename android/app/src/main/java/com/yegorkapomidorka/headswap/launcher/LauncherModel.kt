@@ -117,6 +117,10 @@ internal object LauncherModel {
     /** Прокрутка раздела «Экран»: после выбора слоя возвращаемся туда же, где «Слои». */
     var settingsHomeScroll = 0
     var apps by mutableStateOf<List<AppRef>>(emptyList())
+    /** HOG (ADR 0086): скрытые из машины приложения. */
+    var hiddenApps by mutableStateOf<List<AppRef>>(emptyList())
+    /** Подтверждение «Скрыть из машины?» после долгого тапа во «Всех приложениях». */
+    var confirmHide by mutableStateOf<AppRef?>(null)
     var savedNavigator by mutableStateOf<String?>(null)
     var musicPlayer by mutableStateOf<String?>(null)
     var lastOnlinePlayer by mutableStateOf<String?>(null)
@@ -206,6 +210,7 @@ internal object LauncherModel {
         layers = prefs.layers
         tileApp = prefs.tileApp
         apps = prefs.apps
+        hiddenApps = prefs.hiddenApps
         savedNavigator = prefs.navigator
         musicPlayer = prefs.musicPlayer
         lastOnlinePlayer = prefs.lastOnlinePlayer
@@ -266,6 +271,19 @@ internal object LauncherModel {
 
     fun addApp(ref: AppRef) { apps = AppList.add(apps, ref).also { prefs.apps = it } }
     fun removeApp(ref: AppRef) { apps = AppList.remove(apps, ref).also { prefs.apps = it } }
+
+    /** Скрыть нельзя: своё приложение HOG или текущий навигатор ([HiddenApps.isProtected]). */
+    fun hideProtected(ref: AppRef): Boolean = HiddenApps.isProtected(ref, ownPkg, navigatorPkg)
+
+    /** Скрыть из машины: прочь из «Всех приложений», выбора и нижнего ряда; на телефоне остаётся. */
+    fun hideApp(ref: AppRef) {
+        if (hideProtected(ref)) return
+        hiddenApps = HiddenApps.hide(hiddenApps, ref).also { prefs.hiddenApps = it }
+        if (ref in apps) removeApp(ref)
+    }
+
+    /** Вернуть скрытое: снова во «Всех приложениях» и выборе; в нижний ряд - заново через «+». */
+    fun unhideApp(ref: AppRef) { hiddenApps = HiddenApps.unhide(hiddenApps, ref).also { prefs.hiddenApps = it } }
 
     fun chooseTheme(value: ThemeChoice) { theme = value; prefs.theme = value }
     /** Слайдер «Цвета» двигается: только состояние, без записи; запись - [saveColors] по отпусканию. */

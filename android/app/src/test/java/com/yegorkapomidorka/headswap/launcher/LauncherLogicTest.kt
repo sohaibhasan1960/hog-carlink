@@ -221,9 +221,43 @@ class LauncherLogicTest {
         // открыт текст лицензии -> список лицензий -> «Система» -> шагов внутри настроек больше нет
         assertEquals(SettingsPage.ABOUT to false, BackNav.settingsStep(SettingsPage.ABOUT, licenseOpen = true))
         assertEquals(SettingsPage.SYSTEM to false, BackNav.settingsStep(SettingsPage.ABOUT, licenseOpen = false))
-        for (p in SettingsPage.entries.filter { it != SettingsPage.ABOUT && it != SettingsPage.COLORS }) {
+        for (p in SettingsPage.entries.filter { it != SettingsPage.ABOUT && it != SettingsPage.COLORS && it != SettingsPage.HIDDEN }) {
             assertNull(BackNav.settingsStep(p, licenseOpen = false))
         }
+    }
+
+    @Test fun backFromHiddenAppsGoesToHome() {
+        assertEquals(SettingsPage.HOME to false, BackNav.settingsStep(SettingsPage.HIDDEN, licenseOpen = false))
+    }
+
+    @Test fun hiddenAppsLeaveAllAppsAndPicker() {
+        val c = (1..6).map { AppRef("p$it", "p$it.Main") }
+        val hidden = listOf(c[2], AppRef("gone", "gone.Main"))
+        assertEquals(c - c[2], CatalogLists.all(c, hidden))
+        assertEquals(listOf(c[0], c[3], c[4], c[5]), CatalogLists.pickable(c, listOf(c[1]), hidden))
+        // скрыт другой компонент того же пакета - этот остаётся
+        assertEquals(c, CatalogLists.all(c, listOf(AppRef("p3", "p3.Other"))))
+    }
+
+    @Test fun hogAppsAndNavigatorCannotBeHidden() {
+        val own = "com.hog.carlink"
+        assertTrue(HiddenApps.isProtected(AppRef(own, "x.MushafActivity"), own, null))
+        assertTrue(HiddenApps.isProtected(AppRef("com.hog.app", "a.Main"), own, null))
+        assertTrue(HiddenApps.isProtected(AppRef(NavigatorPick.WAZE, "w.Main"), own, NavigatorPick.WAZE))
+        assertFalse(HiddenApps.isProtected(AppRef(NavigatorPick.WAZE, "w.Main"), own, NavigatorPick.GOOGLE_MAPS))
+        assertFalse(HiddenApps.isProtected(AppRef("com.whatsapp", "w.Main"), own, null))
+        assertFalse(HiddenApps.isProtected(AppRef("com.hogwarts.game", "g.Main"), own, null)) // только префикс «com.hog.»
+    }
+
+    @Test fun hideUnhideAndShownList() {
+        val a = AppRef("a", "a.M"); val b = AppRef("b", "b.M"); val gone = AppRef("gone", "g.M")
+        val h = HiddenApps.hide(HiddenApps.hide(HiddenApps.hide(emptyList(), a), b), a)
+        assertEquals(listOf(a, b), h) // без дублей, по порядку скрытия
+        assertEquals(listOf(b), HiddenApps.unhide(h, a))
+        val withGone = h + gone
+        assertEquals(listOf(a, b), HiddenApps.shown(withGone, listOf(a, b), catalogLoaded = true)) // удалённое с телефона не показываем
+        assertEquals(withGone, HiddenApps.shown(withGone, emptyList(), catalogLoaded = false))
+        assertEquals(listOf(a, b), AppList.decode(AppList.encode(h))) // хранение в prefs
     }
 
     @Test fun backFromColorsReturnsToLook() {
