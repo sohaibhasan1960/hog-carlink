@@ -35,4 +35,15 @@ class CarExitAudioTest {
         // ручное ожидание машины, сессии ещё не было: мигание BT его не гасит, как раньше
         assertFalse(AutoOffPolicy.stopsWait(autoStarted = false, hadSession = false))
     }
+
+    @Test
+    fun sessionCloseRearmsAManualWaitUnlessTheCarLeftDuringTheSession() {
+        // ручной запуск, сессия была, BT машины на месте: обрыв посреди поездки - снова ждём машину
+        assertFalse(AutoOffPolicy.stopAfterSession(autoStarted = false, autoMode = false, hadSession = true, btLeftDuringSession = false))
+        // ручной запуск, отбой по BT пришёл во время сессии (Wi-Fi ГУ пережил Bluetooth): не ждём
+        assertTrue(AutoOffPolicy.stopAfterSession(autoStarted = false, autoMode = false, hadSession = true, btLeftDuringSession = true))
+        // авторежим: как раньше - не ждём только после отбоя (autoMode снят)
+        assertTrue(AutoOffPolicy.stopAfterSession(autoStarted = true, autoMode = false, hadSession = true, btLeftDuringSession = true))
+        assertFalse(AutoOffPolicy.stopAfterSession(autoStarted = true, autoMode = true, hadSession = true, btLeftDuringSession = false))
+    }
 }

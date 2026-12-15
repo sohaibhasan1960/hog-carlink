@@ -60,6 +60,15 @@ object AutoOffPolicy {
     fun stopsWait(autoStarted: Boolean, hadSession: Boolean): Boolean = autoStarted || hadSession
 
     /**
+     * Сессия по воздуху закрылась: ожидание заново не начинаем, только если отбой по BT уже сработал во время сессии
+     * ([autoMode] снят). Авторежим - как раньше; ручной запуск - только если отбой пришёл именно во время этой сессии
+     * ([btLeftDuringSession]): у ручного запуска [autoMode] ложен с самого начала, и обрыв посреди поездки при машине
+     * рядом должен снова ждать машину.
+     */
+    fun stopAfterSession(autoStarted: Boolean, autoMode: Boolean, hadSession: Boolean, btLeftDuringSession: Boolean): Boolean =
+        !autoMode && (autoStarted || (hadSession && btLeftDuringSession))
+
+    /**
      * Срок отбоя вышел, сессии нет, идёт ожидание. null - гасить сейчас; иначе через сколько перепроверить.
      * [netAvailable] - сеть машины выдана; [sinceNetLostMs] - сколько прошло с её потери (null - не терялась в это ожидание);
      * [deferredMs] - сколько уже откладываем.

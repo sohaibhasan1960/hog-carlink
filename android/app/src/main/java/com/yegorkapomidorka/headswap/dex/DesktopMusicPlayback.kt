@@ -24,6 +24,8 @@ internal object DesktopMusicPlayback {
     private var ready: (() -> Boolean)? = null
     private var audioReady: (() -> Boolean)? = null
     private var watched: MediaController? = null
+    /** HOG (ADR 0085): the pending resume was created by a wireless close (cancelOwned may drop it). */
+    private var pendingWireless = false
     private var callback: MediaController.Callback? = null
     private var mediaManager: MediaSessionManager? = null
     private var sessionsListener: MediaSessionManager.OnActiveSessionsChangedListener? = null
@@ -132,6 +134,7 @@ internal object DesktopMusicPlayback {
                 AppLog.i("DESKTOP MUSIC: paused current session; item cannot be safely resumed", false)
                 return
             }
+            pendingWireless = wireless
             watched = target
             val listener = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -179,6 +182,7 @@ internal object DesktopMusicPlayback {
     fun cancelOwned(serviceOwner: Any, reason: String) = onMain {
         val current = link.serviceOwner
         if (current != null && current !== serviceOwner) return@onMain
+        if (policy.hasPending && !pendingWireless) return@onMain   // a USB resume waits for the cable, not for the car's BT
         clear(reason)
     }
 

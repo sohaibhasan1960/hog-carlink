@@ -150,6 +150,8 @@ class BridgeService : Service() {
     private var autoStarted = false
     /** HOG (ADR 0085): в этом ожидании по воздуху уже была сессия с машиной; уход машины гасит и ручной запуск. Главная нить. */
     private var wifiBHadSession = false
+    /** HOG (ADR 0085): отбой по BT сработал, пока шла сессия по воздуху (машина ушла, ГУ ещё держала Wi-Fi). Главная нить. */
+    private var btLeftDuringSession = false
     /** HOG (ADR 0085): когда мы поставили Коран на паузу при закрытии сессии по воздуху (elapsedRealtime); 0 - не ставили. */
     private var quranPausedByCloseAt = 0L
     /** USB-сессия кончилась при машине рядом: через [USB_TO_AIR_MS] начнём ждать по воздуху. Только главная нить. */
@@ -665,6 +667,7 @@ class BridgeService : Service() {
         notePrevWaitP2p()
         waitSince = SystemClock.elapsedRealtime()
         wifiBHadSession = false
+        btLeftDuringSession = false
         netStageLogged = false
         carBtNear = false
         carNetRetries = 0
@@ -925,6 +928,7 @@ class BridgeService : Service() {
         cancelAutoOff()
         autoMode = true
         autoStarted = true
+        btLeftDuringSession = false
         if (session != null) {
             WLog.ev(WLog.TRIGGER, "auto-mark", "why" to "session", "kind" to session?.transportKind)
             return
@@ -1065,6 +1069,7 @@ class BridgeService : Service() {
         if (session != null) {
             // сессия идёт (воздух: ГУ может держать Wi-Fi дольше Bluetooth; кабель - не наше дело); после её конца ожидание не возобновим
             WLog.ev(WLog.TRIGGER, "auto-off", "session" to true)
+            btLeftDuringSession = true
             return
         }
         forgetCarAudioResume("машина ушла")      // HOG (ADR 0085): поездка кончилась - поставленное на паузу не продолжаем
@@ -1925,13 +1930,14 @@ class BridgeService : Service() {
         // HOG (ревью 09 R12, ADR 0063): конец поездки - проверка обновления и уведомление; ничего не качает и не ставит
         if (s.everStarted) com.yegorkapomidorka.headswap.update.Updater.onCarSessionEnd(this)
         CarLifeState.wirelessSession = false
-        if (wifiBMode && AutoOffPolicy.stopsWait(autoStarted, wifiBHadSession) && !autoMode && !stopRequested) {
+        if (wifiBMode && AutoOffPolicy.stopAfterSession(autoStarted, autoMode, wifiBHadSession, btLeftDuringSession) && !stopRequested) {
             // машина ушла по Bluetooth, пока шла беспроводная сессия (ГУ держала Wi-Fi): ожидание заново не начинаем
             // (ADR 0085: и после ручного запуска, если сессия была; поставленное на паузу не продолжаем)
             forgetCarAudioResume("машина ушла во время сессии")
             wifiBMode = false
             autoStarted = false
             wifiBHadSession = false
+            btLeftDuringSession = false
             CarLifeState.wireless = null
             btProbe.stop("машина ушла")
             stopCarNet(CarNetEvent.AUTO_OFF, "auto-off")
@@ -2251,7 +2257,10 @@ class BridgeService : Service() {
         }
     }
 
-    /** Конец окна продолжения чужого плеера (elapsedRealtime): Handler считает uptime и в глубоком сне стоит. */
+    /**
+     * Конец окна продолжения чужого плеера (elapsedRealtime). Handler считает uptime: в глубоком сне срок может опоздать,
+     * зато по пробуждении он сработает сразу и только снимет продолжение (вреда нет). Повтор - если Handler поспешил.
+     */
     private var carAudioResumeUntil = 0L
     private val carAudioResumeExpiry: Runnable = object : Runnable {
         override fun run() {
