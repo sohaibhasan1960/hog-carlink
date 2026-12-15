@@ -171,8 +171,8 @@ class BridgeService : Service() {
     private var hintShown = false
     private val hintTick = Runnable { showWifiHint() }
     /**
-     * HOG (ADR 0092): машина рядом по Bluetooth, а её сеть Wi-Fi не нашлась за весь запрос (90 с): ГУ не подняла точку
-     * доступа. Статус и уведомление говорят это прямо и дают шаг решения. Читает и нить маяка (onIfaces).
+     * HOG (ADR 0092): машина рядом по Bluetooth, а в её сеть Wi-Fi не вошли за весь запрос (90 с; 2026-12-15 - нет адреса по DHCP).
+     * и уведомление говорят это прямо и дают шаг решения. Читает и нить маяка (onIfaces).
      */
     @Volatile private var carWifiDown = false
     private var carWifiDownShown = false
@@ -1215,7 +1215,7 @@ class BridgeService : Service() {
     }
 
     /**
-     * HOG (ADR 0092): раз за ожидание - «ГУ не включила Wi-Fi» с шагом решения. Нажатие открывает приложение.
+     * HOG (ADR 0092): раз за ожидание - «телефон не смог войти в Wi-Fi машины» с шагом решения. Нажатие открывает приложение.
      * Старая подсказка «подключи Wi-Fi сам» после этого не нужна: она вела не туда (лог 2026-12-15 22:55).
      */
     private fun showCarWifiDown() {

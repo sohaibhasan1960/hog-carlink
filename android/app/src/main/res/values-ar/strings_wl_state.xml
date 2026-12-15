@@ -16,7 +16,7 @@
     <string name="wl_usb_to_air_title">انفصل الكابل</string>
     <string name="wl_usb_to_air_text">السيارة قريبة عبر Bluetooth، جارٍ الاتصال لاسلكيًا.</string>
     <string name="wl_state_gave_up">لم تتصل السيارة خلال %1$d د</string>
-    <string name="wl_state_car_wifi_down">السيارة قريبة لكن شاشتها لم تشغّل Wi-Fi</string>
-    <string name="wl_car_wifi_down_title">شاشة السيارة لم تشغّل الواي فاي</string>
-    <string name="wl_car_wifi_down_text">الهاتف متصل بالسيارة عبر Bluetooth، لكن شبكة Wi-Fi السيارة لم تظهر. أطفئ السيارة وأقفلها دقيقة ثم شغّلها من جديد، أو افتح CarLife من شاشة السيارة.</string>
+    <string name="wl_state_car_wifi_down">السيارة قريبة لكن الهاتف لم يدخل شبكة Wi-Fi الخاصة بها</string>
+    <string name="wl_car_wifi_down_title">تعذّر دخول شبكة Wi-Fi السيارة</string>
+    <string name="wl_car_wifi_down_text">الهاتف متصل بالسيارة عبر Bluetooth، لكنه لم يستطع دخول شبكة Wi-Fi السيارة. أطفئ السيارة وأقفلها حتى تنطفئ الشاشة تماماً، ثم شغّلها من جديد.</string>
 </resources>

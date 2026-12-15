@@ -17,7 +17,7 @@
     <string name="wl_usb_to_air_title">Cable disconnected</string>
     <string name="wl_usb_to_air_text">The car is near over Bluetooth, connecting wirelessly.</string>
     <string name="wl_state_gave_up">the car did not connect within %1$d min</string>
-    <string name="wl_state_car_wifi_down">car is near, but its screen has not turned on Wi-Fi</string>
-    <string name="wl_car_wifi_down_title">The car\'s screen has not turned on its Wi-Fi</string>
-    <string name="wl_car_wifi_down_text">The phone is connected to the car over Bluetooth, but the car\'s Wi-Fi did not appear. Turn the car off, lock it for a minute, then start it again. Or open CarLife on the car screen.</string>
+    <string name="wl_state_car_wifi_down">car is near, but the phone could not join its Wi-Fi</string>
+    <string name="wl_car_wifi_down_title">Could not join the car\'s Wi-Fi</string>
+    <string name="wl_car_wifi_down_text">The phone is connected to the car over Bluetooth, but it could not join the car\'s Wi-Fi. Turn the car off and lock it until the screen goes dark, then start it again.</string>
 </resources>
