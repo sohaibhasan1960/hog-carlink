@@ -35,6 +35,14 @@ class MushafActivity : Activity() {
     private lateinit var head: TextView
     private lateinit var juzHead: TextView
     private lateinit var pageNo: TextView
+    /** HOG (ADR 0088): на экране машины вместо шапки и номера - сура и страница мелко вверху столбца кнопок. */
+    private lateinit var carHead: TextView
+    /** Раскладка экрана машины: без шапки, страница на всю высоту, узкий столбец кнопок-значков. */
+    private var compact = false
+    private var ctlCol: LinearLayout? = null
+    private var playIcon = 0
+    /** Поля кнопок до раскладки машины (тема устройства, у чтеца свои): вне машины возвращаем их как были. */
+    private val basePad = HashMap<Button, Pair<Int, Int>>()
     private lateinit var play: Button
     private lateinit var modeChip: Button
     private lateinit var view: MushafPageView
@@ -119,6 +127,22 @@ class MushafActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(2))
         }
+        // шрифт мусхафа рисует цифры знаком конца аята - здесь обычный (как у номера страницы)
+        carHead = TextView(this).apply {
+            setTextColor(GOLD)
+            typeface = Typeface.SERIF
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            maxLines = 3
+            pickable { openPicker(MushafPick.Tab.SURAH) }
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            accessibilityDelegate = object : View.AccessibilityDelegate() {
+                override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
+                }
+            }
+        }
         // HOG (ADR 0076, решение صهيب): один переключатель - «قراءة مستمرة» или «تكرار الصفحة», ничего больше
         modeChip = chip { toggleMode() }
         refreshChips()
@@ -167,7 +191,8 @@ class MushafActivity : Activity() {
             val wide = MushafShape.wide(r - l, b - t)
             val pw = pickerWide()
             winW = r - l
-            if (wide != this.wide) main.post { arrange(wide); picker.reshape(pickerWide()) }
+            // ADR 0088: раскладка машины зависит и от дисплея рабочего стола - пересобираем, если он сменился
+            if (wide != this.wide || (wide && onCarDesktop()) != compact) main.post { arrange(wide); picker.reshape(pickerWide()) }
             else if (pw != pickerWide()) main.post { picker.reshape(pickerWide()) }
             if (besideMap.visibility != besideMapWanted()) main.post(syncBesideMap)
         }
@@ -254,11 +279,19 @@ class MushafActivity : Activity() {
             PrayerPlayer.now.paused -> getString(R.string.mf_resume)
             else -> getString(R.string.mf_pause)
         }
+        if (compact) {
+            val res = if (label == getString(R.string.mf_pause)) R.drawable.ic_mf_pause else R.drawable.ic_mf_play
+            if (res != playIcon) { playIcon = res; icon(play, res, label) } else play.contentDescription = label
+            return
+        }
         if (play.text != label) play.text = label
     }
 
     private fun refreshChips() {
-        modeChip.text = getString(if (HifzPrefs(this).repeatPage) R.string.mf_mode_repeat else R.string.mf_mode_continuous)
+        val repeat = HifzPrefs(this).repeatPage
+        val label = getString(if (repeat) R.string.mf_mode_repeat else R.string.mf_mode_continuous)
+        if (compact) icon(modeChip, if (repeat) R.drawable.ic_mf_repeat_page else R.drawable.ic_mf_continuous, label)
+        else modeChip.text = label
     }
 
     /** Смена режима; если звучит план - сразу в новом режиме с того же места этой страницы. */
@@ -297,6 +330,7 @@ class MushafActivity : Activity() {
         head.text = top?.let { getString(R.string.mf_head_surah, Quran.name(it)) + PICK_MARK } ?: ""
         juzHead.text = getString(R.string.mf_head_juz, MushafText.arabicDigits(QuranPages.juzOf(p))) + PICK_MARK
         pageNo.text = MushafText.arabicDigits(p)
+        carHead.text = (top?.let { Quran.name(it) + "\n" } ?: "") + MushafText.arabicDigits(p)
         updatePlay()
         prev.isEnabled = p > 1
         next.isEnabled = p < QuranPages.PAGES
@@ -307,9 +341,12 @@ class MushafActivity : Activity() {
      * (в RTL - в конце строки) столбец кнопок, страница с шапкой и номером - на всю высоту окна.
      */
     private fun arrange(wide: Boolean) {
-        if (this.wide == wide) return
+        val car = wide && onCarDesktop()
+        if (this.wide == wide && compact == car) return
         this.wide = wide
-        for (v in listOf(headRow, view, pageNo, modeChip, reciterBtn, prev, play, speed, next, besideMap)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        compact = car
+        ctlCol = null
+        for (v in listOf(headRow, view, pageNo, carHead, modeChip, reciterBtn, prev, play, speed, next, besideMap)) (v.parent as? android.view.ViewGroup)?.removeView(v)
         root.removeAllViews()
         if (!wide) {
             root.orientation = LinearLayout.VERTICAL
@@ -333,6 +370,38 @@ class MushafActivity : Activity() {
             root.addView(pageNo, LinearLayout.LayoutParams(-1, -2))
             root.addView(chips, LinearLayout.LayoutParams(-1, -2))
             root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+            applyLabels()
+            tileInset()
+            return
+        }
+        if (car) {
+            // HOG (ADR 0088, фото صهيب 12-15): шрифт страницы ограничен высотой (15 строк), поэтому на машине шапки и
+            // номера нет - страница на всю высоту; сура и номер - вверху узкого столбца значков (касание - выбор суры)
+            root.orientation = LinearLayout.HORIZONTAL
+            bar = null
+            val g = dp(6)
+            val ctl = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                addView(carHead, LinearLayout.LayoutParams(-1, -2))
+                addView(reciterBtn, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = g })
+                addView(prev, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = g * 2 })
+                addView(play, LinearLayout.LayoutParams(-1, dp(60)).apply { topMargin = g })
+                addView(speed, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = g })
+                addView(next, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = g })
+                addView(modeChip, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = g * 2 })
+                addView(besideMap, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = g })
+            }
+            ctlCol = ctl
+            root.addView(view, LinearLayout.LayoutParams(0, -1, 1f))
+            // экраны высотой 480 (другие машины): столбец не влезает - прокручивается, а не обрезается
+            root.addView(android.widget.ScrollView(this).apply {
+                isFillViewport = true
+                isVerticalScrollBarEnabled = false
+                addView(ctl, FrameLayout.LayoutParams(-1, -2))
+            }, LinearLayout.LayoutParams(dp(MushafShape.CAR_CONTROLS_DP), -1))
+            applyLabels()
             tileInset()
             return
         }
@@ -360,7 +429,50 @@ class MushafActivity : Activity() {
         }
         root.addView(pageCol, LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(ctl, LinearLayout.LayoutParams(dp(MushafShape.CONTROLS_DP), -1))
+        applyLabels()
         tileInset()
+    }
+
+    /** Подписи кнопок: на машине ([compact]) - значки с описанием для TalkBack, иначе - слова, как было. */
+    private fun applyLabels() {
+        for (b in listOf(prev, next, besideMap, speed, play, modeChip, reciterBtn)) {
+            val base = basePad.getOrPut(b) { b.paddingLeft to b.paddingRight }
+            if (compact) b.setPadding(dp(2), b.paddingTop, dp(2), b.paddingBottom)
+            else b.setPadding(base.first, b.paddingTop, base.second, b.paddingBottom)
+        }
+        if (compact) {
+            icon(prev, R.drawable.ic_mf_prev, getString(R.string.mf_prev))
+            icon(next, R.drawable.ic_mf_next, getString(R.string.mf_next))
+            icon(besideMap, R.drawable.ic_mf_map, getString(R.string.mf_beside_map))
+        } else {
+            for ((b, res) in listOf(prev to R.string.mf_prev, next to R.string.mf_next, besideMap to R.string.mf_beside_map)) {
+                b.foreground = null
+                b.contentDescription = null
+                b.text = getString(res)
+            }
+            play.foreground = null
+            play.contentDescription = null
+            modeChip.foreground = null
+            modeChip.contentDescription = null
+            reciterBtn.foreground = null
+            reciterBtn.contentDescription = null
+        }
+        playIcon = 0
+        play.text = ""
+        updatePlay()
+        refreshChips()
+        refreshReciter()
+    }
+
+    /** Значок по центру кнопки (передний план поверх фона-ripple); цвет - цвет текста кнопки, тускнеет вместе с ней. */
+    private fun icon(b: Button, res: Int, desc: String) {
+        b.text = ""
+        b.contentDescription = desc
+        val d = getDrawable(res)?.mutate()?.apply { setTintList(b.textColors) } ?: return
+        b.foreground = android.graphics.drawable.LayerDrawable(arrayOf(d)).apply {
+            setLayerGravity(0, Gravity.CENTER)
+            setLayerSize(0, dp(28), dp(28))
+        }
     }
 
     /**
@@ -380,6 +492,8 @@ class MushafActivity : Activity() {
         picker.setPadding(0, 0, 0, if (tile) dp(TILE_CORNER_DP) else 0)
         // узкая плашка (малая рядом с картой): ряд кнопок снизу отступает от угла слева, «التالية» не под ⤢
         bar?.let { it.setPadding(if (tile) dp(TILE_CORNER_DP) else dp(8), it.paddingTop, dp(8), it.paddingBottom) }
+        // ADR 0088: узкий столбец значков стоит в левом углу плашки - нижняя кнопка не под ⤢ лаунчера
+        ctlCol?.let { it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, if (tile) dp(TILE_CORNER_DP) else dp(4)) }
     }
 
     /** «Рядом с картой» только в нашем лаунчере на машине, когда мушаф открыт на всё окно (не в плашке). */
@@ -417,7 +531,8 @@ class MushafActivity : Activity() {
     }
 
     private fun refreshReciter() {
-        reciterBtn.text = getString(R.string.mf_reciter_btn, HifzPrefs(this).reciter.nameAr)
+        val label = getString(R.string.mf_reciter_btn, HifzPrefs(this).reciter.nameAr)
+        if (compact) icon(reciterBtn, R.drawable.ic_mf_reciter, label) else reciterBtn.text = label
     }
 
     private fun openPicker(tab: MushafPick.Tab) {
