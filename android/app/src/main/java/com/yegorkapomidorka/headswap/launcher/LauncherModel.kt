@@ -472,6 +472,19 @@ internal object LauncherModel {
         }
         area = next
     }
+
+    /**
+     * HOG (ADR 0090): водитель сам ушёл из приложения на главный (домой, Назад при полноэкранном / двойное) - оно остаётся
+     * в плашке-приложении, если та на главном. Не зовётся, когда окно ушло само (процесс, защищённый экран, новая сессия).
+     */
+    fun keepLastApp() {
+        val pkg = (area as? Area.App)?.ref?.pkg ?: return
+        if (!catalogLoaded) return
+        val t = HomeTilesLogic.keepLastApp(currentTiles, homeLayout, installed(tileApp), pkg, installed(pkg))
+        if (t.app == tileApp) return
+        AppLog.i("LAUNCHER плашка-приложение: $tileApp -> $pkg (последнее открытое)", false)
+        setTiles(t)
+    }
     fun home() { go(Area.Home); previous = null }
 
     /** HOG: короткое сообщение внизу экрана (например «المصحف يظهر عند التوقف»), гаснет через [NOTICE_MS]. */

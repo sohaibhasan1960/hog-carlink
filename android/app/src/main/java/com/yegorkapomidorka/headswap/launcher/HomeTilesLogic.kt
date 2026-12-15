@@ -87,6 +87,17 @@ data class HomeTiles(val big: CardView, val small: CardView, val app: String = F
  * экране одна. Приложение не ставится, если его нет на телефоне ([appOk] / [installed] false).
  */
 object HomeTilesLogic {
+    /**
+     * HOG (ADR 0090, выбор صهيب 2026-12-15 «آخر تطبيق يبقى»): вернулись на главный из приложения [opened] - если на главном
+     * видна плашка-приложение, в ней остаётся последнее открытое (YouTube рядом с картой вместо мусхафа), а не прежнее.
+     * Окно приложения одно: раньше главный снова запускал мусхаф и выкидывал YouTube. [openedOk] - его можно в плашку.
+     */
+    fun keepLastApp(t: HomeTiles, layout: HomeLayout, appOk: Boolean, opened: String, openedOk: Boolean): HomeTiles {
+        if (opened == t.app || !openedOk) return t
+        val n = normalize(t, layout, appOk)
+        return if (n.big == CardView.APP || n.small == CardView.APP) t.copy(app = opened) else t
+    }
+
     fun normalize(t: HomeTiles, layout: HomeLayout, appOk: Boolean): HomeTiles {
         val big = t.big.takeIf { appOk || it != CardView.APP } ?: CardView.NAVIGATOR
         if (!layout.two) return HomeTiles(if (big == CardView.MUSIC) CardView.NAVIGATOR else big, CardView.MUSIC, t.app)

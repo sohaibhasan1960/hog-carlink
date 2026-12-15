@@ -101,4 +101,26 @@ class HomeTilesLogicTest {
         assertEquals(listOf(yt), LayerList.pickableApps(listOf(yt), LayerList.DEFAULT, null))
         assertEquals(emptyList<String>(), LayerList.pickableApps(listOf(yt), LayerList.DEFAULT + Layer.App(tg), null))
     }
+
+    @Test fun lastOpenedAppStaysBesideMap() {
+        // мусхаф рядом с картой, открыли YouTube и вернулись: в плашке остаётся YouTube
+        val beside = HomeTiles(CardView.APP, CardView.NAVIGATOR, "com.hog.carlink")
+        assertEquals(beside.copy(app = "com.google.android.youtube"),
+            HomeTilesLogic.keepLastApp(beside, HomeLayout.WIDE_LEFT, true, "com.google.android.youtube", true))
+        // и обратно: открыли мусхаф - снова мусхаф
+        val yt = beside.copy(app = "com.google.android.youtube")
+        assertEquals(beside, HomeTilesLogic.keepLastApp(yt, HomeLayout.WIDE_LEFT, true, "com.hog.carlink", true))
+    }
+
+    @Test fun lastOpenedAppIgnoredWithoutAppTileOrWhenNotTileable() {
+        val mapClock = HomeTiles(CardView.NAVIGATOR, CardView.MUSIC, "com.hog.carlink")
+        assertEquals(mapClock, HomeTilesLogic.keepLastApp(mapClock, HomeLayout.WIDE_LEFT, true, "com.google.android.youtube", true))
+        val beside = HomeTiles(CardView.APP, CardView.NAVIGATOR, "com.hog.carlink")
+        // навигатор / мусхаф на ходу / нет в каталоге - нельзя в плашку
+        assertEquals(beside, HomeTilesLogic.keepLastApp(beside, HomeLayout.WIDE_LEFT, true, "com.google.android.apps.maps", false))
+        // четыре плашки: приложение в большой тоже считается
+        val quad = HomeTiles(CardView.APP, CardView.MUSIC, "com.hog.carlink")
+        assertEquals("com.google.android.youtube",
+            HomeTilesLogic.keepLastApp(quad, HomeLayout.QUAD, true, "com.google.android.youtube", true).app)
+    }
 }

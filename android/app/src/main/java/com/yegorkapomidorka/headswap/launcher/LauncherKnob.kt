@@ -123,7 +123,7 @@ object LauncherKnob : DesktopKeys.Sink {
                     t.tap()
                 } else reveal()
             }
-            Knob.HOME -> act(k) { LauncherActions.home() }
+            Knob.HOME -> act(k) { LauncherActions.userHome() }
             Knob.NAVI -> act(k) { LauncherActions.openNavigator() }
             Knob.MUSIC -> act(k) { LauncherActions.openMusic() }
             else -> if (!visible || target == null) reveal() else {

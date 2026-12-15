@@ -12,7 +12,10 @@ object LauncherActions {
     private val model get() = LauncherModel
 
     /** Логотип на рейке: на главном - «Все приложения», на любом другом экране (и в открытом приложении) - домой. */
-    fun logo() { if (model.area == Area.Home) model.go(Area.AllApps) else home() }
+    fun logo() { if (model.area == Area.Home) model.go(Area.AllApps) else userHome() }
+
+    /** Домой по кнопке водителя: открытое приложение остаётся в плашке-приложении (ADR 0090). */
+    fun userHome() { if (model.foreign == null) model.keepLastApp(); home() }
 
     /** Домой, единственная точка возврата на главный экран. */
     fun home() { if (model.foreign != null) ForeignActions.home() else model.home() }
@@ -445,10 +448,12 @@ object LauncherActions {
                     // в YouTube снимал полноэкранный режим на миг, и окно машины (альбомное) тут же возвращало его (стенд 12-15)
                     lastAppBackAt = 0L
                     AppLog.i("LAUNCHER Назад при полноэкранном приложении: на главный", false)
+                    model.keepLastApp()
                     backClosed(EmbedHost.app)
                 } else if (DoubleBack.isDouble(lastAppBackAt, now)) {
                     lastAppBackAt = 0L
                     AppLog.i("LAUNCHER двойное Назад: на главный, приложение в фоне", false)
+                    model.keepLastApp()
                     backClosed(EmbedHost.app)
                 } else {
                     lastAppBackAt = now
