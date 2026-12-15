@@ -327,7 +327,7 @@ class BridgeService : Service() {
             // HOG: приложение на экране - сейчас Android даст тип microphone (из фона - нет, и AA слышит тишину)
             val fromNotif = intent.getBooleanExtra(EXTRA_FROM_NOTIF, false)
             if (fromNotif) WLog.ev(WLog.LINK, "mic-fg-notif", "session" to (session != null || host != null), "waiting" to linkWaiting)
-            if (session != null || host != null || linkWaiting) {
+            if (!ServiceKeep.idle(session != null, host != null, linkWaiting, wifiBMode, stopRequested)) {
                 startForegroundTyped(HeadswapNotification.build(this, CHANNEL, NOTIF_ID))
                 if (micTyped) getSystemService(NotificationManager::class.java).cancel(MIC_NOTIF_ID)
                 if (fromNotif) WLog.ev(WLog.LINK, "mic-fg-notif-result", "micTyped" to micTyped)
@@ -351,13 +351,13 @@ class BridgeService : Service() {
             // команда относится только к живой desktop-сессии: опоздавший клик не должен поднимать сервис и новый рабочий стол
             val accepted = !stopRequested && session != null && host?.showDesktop() == true
             AppLog.i("DESKTOP home request accepted=$accepted", false)
-            if (session == null && host == null && !linkWaiting) stopSelfResult(startId)
+            if (ServiceKeep.idle(session != null, host != null, linkWaiting, wifiBMode, stopRequested)) stopSelfResult(startId)
             return stickiness()
         }
         if (intent?.action == ACTION_LAUNCHER_DEBUG) {
             // стенд лаунчера: экран, раздел, тема и карта без тапов и без окна MainActivity поверх рабочего стола
             com.yegorkapomidorka.headswap.launcher.LauncherDebug.apply(this, intent)
-            if (session == null && host == null && !linkWaiting) stopSelfResult(startId)
+            if (ServiceKeep.idle(session != null, host != null, linkWaiting, wifiBMode, stopRequested)) stopSelfResult(startId)
             return stickiness()
         }
         DexState.desktopSession = foregroundMode() == BridgeMode.DESKTOP
