@@ -78,6 +78,7 @@ import com.yegorkapomidorka.headswap.link.car.CAR_NET_DELAY_MS
 import com.yegorkapomidorka.headswap.link.car.CAR_NET_KICK_MS
 import com.yegorkapomidorka.headswap.link.car.CAR_NET_TIMEOUT_MS
 import com.yegorkapomidorka.headswap.link.car.CarConnMode
+import com.yegorkapomidorka.headswap.link.car.CarExitAudio
 import com.yegorkapomidorka.headswap.link.car.CarMac
 import com.yegorkapomidorka.headswap.link.car.CarNetEvent
 import com.yegorkapomidorka.headswap.link.car.CarNetPolicy
@@ -147,6 +148,12 @@ class BridgeService : Service() {
         }
     /** Ожидание запущено/принято авторежимом: после ухода машины его не возобновляем. Только главная нить. */
     private var autoStarted = false
+    /** HOG (ADR 0085): в этом ожидании по воздуху уже была сессия с машиной; уход машины гасит и ручной запуск. Главная нить. */
+    private var wifiBHadSession = false
+    /** HOG (ADR 0085): отбой по BT сработал, пока шла сессия по воздуху (машина ушла, ГУ ещё держала Wi-Fi). Главная нить. */
+    private var btLeftDuringSession = false
+    /** HOG (ADR 0085): когда мы поставили Коран на паузу при закрытии сессии по воздуху (elapsedRealtime); 0 - не ставили. */
+    private var quranPausedByCloseAt = 0L
     /** USB-сессия кончилась при машине рядом: через [USB_TO_AIR_MS] начнём ждать по воздуху. Только главная нить. */
     private var usbToAirPending = false
     private val usbToAirTick = Runnable { usbToAir() }
@@ -659,6 +666,8 @@ class BridgeService : Service() {
         staOpenLogged.set(false)
         notePrevWaitP2p()
         waitSince = SystemClock.elapsedRealtime()
+        wifiBHadSession = false
+        btLeftDuringSession = false
         netStageLogged = false
         carBtNear = false
         carNetRetries = 0
@@ -919,6 +928,7 @@ class BridgeService : Service() {
         cancelAutoOff()
         autoMode = true
         autoStarted = true
+        btLeftDuringSession = false
         if (session != null) {
             WLog.ev(WLog.TRIGGER, "auto-mark", "why" to "session", "kind" to session?.transportKind)
             return
@@ -951,7 +961,7 @@ class BridgeService : Service() {
         btGoneAt = SystemClock.elapsedRealtime()
         checkHuReboot()
         // HOG (01 R3, ADR 0044): пока ждём ГУ без сессии, BT мигает вместе с радио ГУ - отбой дольше
-        val ms = AutoOffPolicy.debounceMs(waiting = session == null && wifiBMode && autoStarted)
+        val ms = AutoOffPolicy.debounceMs(waiting = session == null && wifiBMode && AutoOffPolicy.stopsWait(autoStarted, wifiBHadSession))
         autoOffDeferSince = 0L
         autoOff.arm(ms)
         main.removeCallbacks(autoOffTick)
@@ -1009,7 +1019,7 @@ class BridgeService : Service() {
      * машина не ушла, BT мигнул вместе с радио ГУ: откладываем ([AutoOffPolicy.deferMs], не дольше 5 мин), иначе как раньше.
      */
     private fun onAutoOffDue() {
-        if (session == null && wifiBMode && autoStarted && !stopRequested) {
+        if (session == null && wifiBMode && AutoOffPolicy.stopsWait(autoStarted, wifiBHadSession) && !stopRequested) {
             val now = SystemClock.elapsedRealtime()
             if (autoOffDeferSince == 0L) autoOffDeferSince = now
             val deferred = now - autoOffDeferSince
@@ -1059,12 +1069,15 @@ class BridgeService : Service() {
         if (session != null) {
             // сессия идёт (воздух: ГУ может держать Wi-Fi дольше Bluetooth; кабель - не наше дело); после её конца ожидание не возобновим
             WLog.ev(WLog.TRIGGER, "auto-off", "session" to true)
+            btLeftDuringSession = true
             return
         }
-        if (wifiBMode && autoStarted) {
+        forgetCarAudioResume("машина ушла")      // HOG (ADR 0085): поездка кончилась - поставленное на паузу не продолжаем
+        if (wifiBMode && AutoOffPolicy.stopsWait(autoStarted, wifiBHadSession)) {
             // порядок важен: режим выключен до abort, ветка отказа в startTcp6 увидит wifiBMode=false
             wifiBMode = false
             autoStarted = false
+            wifiBHadSession = false
             CarLifeState.wireless = null
             btProbe.stop("машина ушла")
             stopCarNet(CarNetEvent.AUTO_OFF, "auto-off")
@@ -1596,7 +1609,8 @@ class BridgeService : Service() {
         session = s
         // tcp-debug есть только в debug/smoke (эмулятор ГУ): для звука считаем его USB, чтобы проверять захват на стенде
         val audioUsb = isUsb || transport.caps === TransportCaps.TCP_DEBUG
-        DesktopMusicPlayback.attach(applicationContext, this, s, audioUsb,
+        // HOG (ADR 0085): и по воздуху - пауза плеера при закрытии сессии, продолжение, когда рабочий стол вернулся
+        DesktopMusicPlayback.attach(applicationContext, this, s, audioUsb || transport.caps.kind == TransportCaps.TCP6.kind,
             ready = { session === s && DexState.running && s.hasFreshDesktopVideo() },
             audioReady = { !DexPrefs(this).usbPlaybackAudio || !owner.core.audioViaUsb || DesktopAudioState.running })
         // h658: по Wi-Fi (tcp6) звук CarLife в режиме AA ходит, а BT A2DP ГУ рвёт сама — захват рабочего стола тоже пускаем в tcp6
@@ -1624,6 +1638,7 @@ class BridgeService : Service() {
                 disconnectedText = getString(R.string.desk_disconnected),
             )
             core.micModeProvider = { MicMode.CAR }
+            core.onFirstCarlifeStart = { main.post { resumeQuranAfterClose() } }      // HOG (ADR 0085): обрыв посреди поездки
             core.phoneMic = null
             core.usbAudioEnabled = false
             core.mapHomeKey = true
@@ -1770,6 +1785,7 @@ class BridgeService : Service() {
             core.mushafWhileDriving = { com.yegorkapomidorka.headswap.prayer.QuranPrefs(this).mushafDriving }
             core.onCarMedia = { main.post { checkBtMedia("AA MEDIA START") } }
             core.onFirstCarlifeStart = { main.post {
+                resumeQuranAfterClose()      // HOG (ADR 0085): раньше автопродолжения - оно не перебивает загруженную суру
                 scheduleQuranResume()
                 com.yegorkapomidorka.headswap.prayer.PrayerLocation.refreshIfMoved(this)      // HOG: время намаза после поездки
             } }
@@ -1904,16 +1920,24 @@ class BridgeService : Service() {
         // HOG: сессии нет - процессор не держим (ожидание машины по Wi-Fi может идти часами)
         wakeLock?.let { if (it.isHeld) it.release() }
         btMediaHinted = false
+        // HOG (ADR 0085): до снятия захвата звука, иначе плеер машины уже звучит из динамика телефона
+        val wireless = s.transportKind == TransportCaps.TCP6.kind
+        if (wifiBMode && wireless && s.everStarted) wifiBHadSession = true
+        if (CarExitAudio.pauseOnClose(wireless, s.everStarted, stopRequested)) pauseCarAudio(desktop = sessionMode == BridgeMode.DESKTOP)
         if (sessionMode == BridgeMode.DESKTOP) onDesktopSessionClosing(s)
         session = null
         markCarSeen()
         // HOG (ревью 09 R12, ADR 0063): конец поездки - проверка обновления и уведомление; ничего не качает и не ставит
         if (s.everStarted) com.yegorkapomidorka.headswap.update.Updater.onCarSessionEnd(this)
         CarLifeState.wirelessSession = false
-        if (wifiBMode && autoStarted && !autoMode && !stopRequested) {
+        if (wifiBMode && AutoOffPolicy.stopAfterSession(autoStarted, autoMode, wifiBHadSession, btLeftDuringSession) && !stopRequested) {
             // машина ушла по Bluetooth, пока шла беспроводная сессия (ГУ держала Wi-Fi): ожидание заново не начинаем
+            // (ADR 0085: и после ручного запуска, если сессия была; поставленное на паузу не продолжаем)
+            forgetCarAudioResume("машина ушла во время сессии")
             wifiBMode = false
             autoStarted = false
+            wifiBHadSession = false
+            btLeftDuringSession = false
             CarLifeState.wireless = null
             btProbe.stop("машина ушла")
             stopCarNet(CarNetEvent.AUTO_OFF, "auto-off")
@@ -2209,6 +2233,71 @@ class BridgeService : Service() {
         }
     }
 
+    /**
+     * HOG (ADR 0085): сессия по воздуху закрылась - захват звука снимается, и всё, что играло в машине, ушло бы в динамик
+     * телефона. Чужой плеер - через DesktopMusicPlayback (пауза и продолжение, когда рабочий стол вернулся), свой Коран и
+     * азкары - здесь. Продолжаем только Коран и только если машина вернулась за [CarExitAudio.RESUME_WINDOW_MS].
+     */
+    private fun pauseCarAudio(desktop: Boolean) {
+        if (desktop) {
+            DesktopMusicPlayback.linkLost(this)
+            // машина не вернулась за окно и отбой по Bluetooth не пришёл - продолжение чужого плеера тоже снимаем
+            carAudioResumeUntil = SystemClock.elapsedRealtime() + CarExitAudio.RESUME_WINDOW_MS
+            main.removeCallbacks(carAudioResumeExpiry)
+            main.postDelayed(carAudioResumeExpiry, CarExitAudio.RESUME_WINDOW_MS)
+        }
+        val pp = com.yegorkapomidorka.headswap.prayer.PrayerPlayer
+        if (pp.quranActive && !pp.quranPausedNow) {
+            quranPausedByCloseAt = SystemClock.elapsedRealtime()
+            AppLog.i("CAREXIT pause: сессия по воздуху закрылась - Коран на паузу", true)
+            pp.control(this, pp.ACTION_Q_PAUSE)
+        } else if (pp.adhkarActive) {
+            AppLog.i("CAREXIT pause: сессия по воздуху закрылась - азкары на паузу", true)
+            pp.control(this, pp.ACTION_Q_PAUSE)      // азкары короткие: после обрыва сами не продолжаем
+        }
+    }
+
+    /**
+     * Конец окна продолжения чужого плеера (elapsedRealtime). Handler считает uptime: в глубоком сне срок может опоздать,
+     * зато по пробуждении он сработает сразу и только снимет продолжение (вреда нет). Повтор - если Handler поспешил.
+     */
+    private var carAudioResumeUntil = 0L
+    private val carAudioResumeExpiry: Runnable = object : Runnable {
+        override fun run() {
+            if (!alive || session != null || carAudioResumeUntil == 0L) return
+            val left = carAudioResumeUntil - SystemClock.elapsedRealtime()
+            if (left > 0L) main.postDelayed(this, left) else forgetCarAudioResume("окно продолжения вышло")
+        }
+    }
+
+    /** HOG (ADR 0085): машина снова приняла экран - продолжить Коран, который мы поставили на паузу при обрыве. */
+    private fun resumeQuranAfterClose() {
+        val at = quranPausedByCloseAt
+        if (at == 0L) return
+        quranPausedByCloseAt = 0L
+        val pp = com.yegorkapomidorka.headswap.prayer.PrayerPlayer
+        if (!CarExitAudio.resumeQuran(at, SystemClock.elapsedRealtime(), pp.quranActive, pp.quranPausedNow)) {
+            AppLog.i("CAREXIT resume: Коран не продолжаю (окно вышло или сура уже не на паузе)", false)
+            return
+        }
+        quranResumeDone = true      // автопродолжение с сохранённого места в этой сессии уже не нужно
+        main.postDelayed({
+            if (session != null && pp.quranActive && pp.quranPausedNow) {
+                AppLog.i("CAREXIT resume: машина вернулась - Коран продолжаю", true)
+                pp.control(this, pp.ACTION_Q_RESUME)
+            }
+        }, QURAN_RESUME_DELAY_MS)
+    }
+
+    /** HOG (ADR 0085): машина ушла по Bluetooth (отбой сработал) - поставленное нами на паузу больше не продолжаем. */
+    private fun forgetCarAudioResume(why: String) {
+        if (quranPausedByCloseAt != 0L) AppLog.i("CAREXIT car-gone: Коран остаётся на паузе ($why)", false)
+        quranPausedByCloseAt = 0L
+        carAudioResumeUntil = 0L
+        main.removeCallbacks(carAudioResumeExpiry)
+        if (!lastSessionWasUsb) DesktopMusicPlayback.cancelOwned(this, why)      // у кабеля своё продолжение после переподключения
+    }
+
     /** HOG: Коран в этой сессии уже продолжали (или решили не продолжать). */
     private var quranResumeDone = false
 
@@ -2254,6 +2343,7 @@ class BridgeService : Service() {
         }
         stopRequested = true
         alive = false
+        main.removeCallbacks(carAudioResumeExpiry)      // HOG (ADR 0085): старый срок не снимает состояние нового сервиса
         carbitProbe?.cancel()
         carbitProbe = null
         com.yegorkapomidorka.headswap.aa.PhoneSpeed.stop()
@@ -2268,6 +2358,8 @@ class BridgeService : Service() {
         if (desktopUsed) {
             cancelDesktopRecovery()
             desktopAudioImpl?.close()
+            // HOG (ADR 0085): продолжение по воздуху не переживает сервис (иначе PLAY в поездке на следующий день)
+            if (!lastSessionWasUsb) forgetCarAudioResume("сервис остановлен")
             DesktopMusicPlayback.serviceDestroyed(this, physicalUsbDetached)
         }
         session?.close("сервис уничтожен")
