@@ -214,7 +214,11 @@ internal object WirelessDebugAuto {
     fun rememberNet(ctx: Context) {
         netKey(ctx)?.let { key ->
             val list = (listOf(key) + nets(ctx).filter { it != key }).take(MAX_NETS)
-            prefs(ctx).edit { putString(PREF_NETS, list.joinToString(",")) }
+            // HOG: commit, не apply - в старом процессе сразу за этим `am instrument` с force-stop, и apply не успевал
+            // дойти до диска: сеть машины так и не запоминалась (лог 2026-12-15: «new network» в 15:21 и 19:29 после
+            // ручной активации в той же сети в 15:22)
+            prefs(ctx).edit(commit = true) { putString(PREF_NETS, list.joinToString(",")) }
+            AppLog.i("WDA net remembered n=${list.size}")
         }
     }
 
@@ -307,7 +311,8 @@ internal object WirelessDebugAuto {
         if (PhoneActivation.busy) return Auto.BUSY
         if (!mayAutoStart(enabled(ctx), canWrite(ctx), paired, false, now, prefs(ctx).getLong(PREF_LAST_AUTO, 0L), fails, known)) {
             if (fails >= MAX_AUTO_FAILS) AppLog.i("WDA auto-start off: $fails attempts without success, manual activation needed")
-            else if (!known) AppLog.i("WDA auto-start off: new network, activate once by hand here")
+            else if (!known) AppLog.i("WDA auto-start off: new network, activate once by hand here " +
+                "(key=${if (netKey(ctx) == null) "none" else "unknown"} saved=${nets(ctx).size})")
             return when {
                 !(enabled(ctx) && canWrite(ctx) && paired) -> Auto.OFF
                 fails >= MAX_AUTO_FAILS -> Auto.STOPPED
