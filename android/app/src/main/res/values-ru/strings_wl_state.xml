@@ -17,4 +17,7 @@
     <string name="wl_usb_to_air_title">Кабель отключён</string>
     <string name="wl_usb_to_air_text">Машина рядом по Bluetooth, подключаюсь по воздуху.</string>
     <string name="wl_state_gave_up">машина не подключилась за %1$d мин</string>
+    <string name="wl_state_car_wifi_down">машина рядом, но её экран не включил Wi-Fi</string>
+    <string name="wl_car_wifi_down_title">Экран машины не включил Wi-Fi</string>
+    <string name="wl_car_wifi_down_text">Телефон связан с машиной по Bluetooth, но Wi-Fi машины не появился. Заглушите машину, заприте её на минуту и заведите снова. Или откройте CarLife на экране машины.</string>
 </resources>

@@ -31,4 +31,12 @@ class EarlyFailRetryTest {
         org.junit.Assert.assertEquals("bg-refused", CarNetPolicy.missKind(true))
         org.junit.Assert.assertEquals("not-found", CarNetPolicy.missKind(false))
     }
+
+    /** ADR 0092: «экран машины не включил Wi-Fi» - только машина рядом и сеть не нашлась за весь запрос. */
+    @Test fun carWifiDownOnlyWhenCarNearAndNetworkNotFound() {
+        org.junit.Assert.assertTrue(CarNetPolicy.carWifiDown(instant = false, reason = "no-network", carNear = true))
+        org.junit.Assert.assertFalse(CarNetPolicy.carWifiDown(instant = true, reason = "no-network", carNear = true))
+        org.junit.Assert.assertFalse(CarNetPolicy.carWifiDown(instant = false, reason = "no-network", carNear = false))
+        org.junit.Assert.assertFalse(CarNetPolicy.carWifiDown(instant = false, reason = "error:spec", carNear = true))
+    }
 }

@@ -236,6 +236,13 @@ object CarNetPolicy {
     /** HOG: вид отказа сети машины для журнала: мгновенный отказ из фона или сеть не найдена за время запроса. */
     fun missKind(instant: Boolean): String = if (instant) "bg-refused" else "not-found"
 
+    /**
+     * HOG (ADR 0092): сказать человеку, что ГУ не подняла Wi-Fi: машина рядом (Bluetooth), а сеть не нашлась за весь
+     * запрос (не мгновенный отказ из фона и не ошибка построения запроса). Лог 2026-12-15 22:55: 10 мин «not-found» молча.
+     */
+    fun carWifiDown(instant: Boolean, reason: String, carNear: Boolean): Boolean =
+        carNear && !instant && !reason.startsWith("error:")
+
     fun shouldRelease(event: CarNetEvent): Boolean = when (event) {
         CarNetEvent.AUTO_OFF, CarNetEvent.STOP, CarNetEvent.USB_WINS, CarNetEvent.DESTROY -> true
         CarNetEvent.SESSION_START, CarNetEvent.SESSION_END -> false

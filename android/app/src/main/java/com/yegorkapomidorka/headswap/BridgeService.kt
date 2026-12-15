@@ -170,6 +170,12 @@ class BridgeService : Service() {
     /** Подсказка «подключи телефон к Wi-Fi машины» уже показана (один раз на заход авторежима). */
     private var hintShown = false
     private val hintTick = Runnable { showWifiHint() }
+    /**
+     * HOG (ADR 0092): машина рядом по Bluetooth, а её сеть Wi-Fi не нашлась за весь запрос (90 с): ГУ не подняла точку
+     * доступа. Статус и уведомление говорят это прямо и дают шаг решения. Читает и нить маяка (onIfaces).
+     */
+    @Volatile private var carWifiDown = false
+    private var carWifiDownShown = false
     /** Вход в Wi-Fi машины (WifiNetworkSpecifier); создаётся при первом запросе: без сети машины (и на USB) его нет вовсе. */
     private var carNetImpl: CarNetwork? = null
     private val carNet: CarNetwork
@@ -639,7 +645,9 @@ class BridgeService : Service() {
             onIfaces = { list ->
                 // Wi-Fi Direct-машине хотспот не нужен, а включённый он занимает Wi-Fi Direct (h214): не просим его включить
                 CarLifeState.wireless = if (list.isEmpty()) {
-                    if (wifiDirectCar) waitingText("Wi-Fi Direct") else getString(R.string.wl_state_no_hotspot)
+                    if (wifiDirectCar) waitingText("Wi-Fi Direct")
+                    else if (carWifiDown) getString(R.string.wl_state_car_wifi_down)
+                    else getString(R.string.wl_state_no_hotspot)
                 }
                 else waitingText(list.joinToString(", ") { it.name })
             },
@@ -680,6 +688,8 @@ class BridgeService : Service() {
         carSkipLogged = false
         btAcceptsThisWait = 0
         btHintShown = false
+        carWifiDown = false
+        carWifiDownShown = false
         main.removeCallbacks(btHintTick)
         main.postDelayed(btHintTick, BT_HINT_MS)
     }
@@ -831,6 +841,10 @@ class BridgeService : Service() {
 
     private fun onCarNetAvailable(@Suppress("UNUSED_PARAMETER") network: Network) {
         markCarSeen()
+        if (carWifiDown) {
+            carWifiDown = false
+            if (carWifiDownShown) getSystemService(NotificationManager::class.java).cancel(HINT_NOTIF_ID)
+        }
         carBack()
         // HOG (ADR 0040): этап «телефон в сети ГУ» для сводки поездки - раз за ожидание (P2P - по `WL p2p joined`)
         if (!netStageLogged) {
@@ -871,6 +885,12 @@ class BridgeService : Service() {
             main.removeCallbacks(carNetTick)
             main.postDelayed(carNetTick, 1_000L)
             return
+        }
+        if (wifiBMode && linkWaiting && !stopRequested && session == null && !sixReady &&
+            CarNetPolicy.carWifiDown(instant, reason, carNear = autoMode || carBtNear)) {
+            carWifiDown = true
+            CarLifeState.wireless = getString(R.string.wl_state_car_wifi_down)
+            showCarWifiDown()
         }
         val retry = CarNetPolicy.retryDelayMs(carNetRetries, reason)
         // HOG: мгновенный отказ из фона (приложение не на экране) - не настоящая попытка, не тратит запас повторов;
@@ -1192,6 +1212,32 @@ class BridgeService : Service() {
             .build()
         getSystemService(NotificationManager::class.java).notify(HINT_NOTIF_ID, n)
         WLog.ev(WLog.TRIGGER, "wifi-hint")
+    }
+
+    /**
+     * HOG (ADR 0092): раз за ожидание - «ГУ не включила Wi-Fi» с шагом решения. Нажатие открывает приложение.
+     * Старая подсказка «подключи Wi-Fi сам» после этого не нужна: она вела не туда (лог 2026-12-15 22:55).
+     */
+    private fun showCarWifiDown() {
+        if (carWifiDownShown) return
+        carWifiDownShown = true
+        hintShown = true
+        main.removeCallbacks(hintTick)
+        val open = PendingIntent.getActivity(
+            this, 4, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val text = getString(R.string.wl_car_wifi_down_text)
+        val n = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_headswap)
+            .setContentTitle(getString(R.string.wl_car_wifi_down_title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(HINT_NOTIF_ID, n)
+        WLog.ev(WLog.TRIGGER, "car-wifi-down", "waitedMs" to SystemClock.elapsedRealtime() - waitSince)
     }
 
     /** 15 с ожидания, а ГУ к RFCOMM `carlife` не подключалась: если телефон с машиной по Bluetooth, просим переподключить его. */
