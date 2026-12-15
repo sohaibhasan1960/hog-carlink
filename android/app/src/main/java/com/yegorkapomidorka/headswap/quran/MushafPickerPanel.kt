@@ -20,7 +20,7 @@ import com.yegorkapomidorka.headswap.quran.MushafPick.Tab
  */
 class MushafPickerPanel(
     ctx: Context,
-    private val onPage: (Int) -> Unit,
+    private val onPage: (page: Int, surah: Int?) -> Unit,   // surah - выбор во вкладке «سورة»
     private val onReciter: (Quran.Reciter) -> Unit,
     private val onToggleMode: () -> Unit,
     private val onClose: () -> Unit,
@@ -30,6 +30,7 @@ class MushafPickerPanel(
     private var screen = 0
     private var group: Int? = null          // вкладка «صفحة»: открытый диапазон
     private var page = 1
+    private var surah: Int? = null
     private var reciter = Quran.Reciter.HUSARY
     private var repeatPage = false
     private var wide = true
@@ -93,7 +94,8 @@ class MushafPickerPanel(
     }
 
     /** Открыть на вкладке [tab]; экран - тот, где выбранное сейчас. */
-    fun open(tab: Tab, page: Int, reciter: Quran.Reciter, repeatPage: Boolean, wide: Boolean) {
+    fun open(tab: Tab, page: Int, reciter: Quran.Reciter, repeatPage: Boolean, wide: Boolean, surah: Int? = this.surah) {
+        this.surah = surah
         this.tab = tab
         this.page = page
         this.reciter = reciter
@@ -105,7 +107,7 @@ class MushafPickerPanel(
         render()
     }
 
-    private fun items() = MushafPick.items(tab, page, reciter, group)
+    private fun items() = MushafPick.items(tab, page, reciter, group, surah)
 
     /** Машина: заголовок, вкладки и «إغلاق» в один ряд. Телефон (узко): заголовок с «إغلاق», вкладки - ряд под ними. */
     private fun layoutHeader() {
@@ -211,10 +213,17 @@ class MushafPickerPanel(
         }
     }
 
+    /** Окно мусхафа шире высоты (панель до первого показа ещё не измерена - берём размер родителя). */
+    private fun lowWindow(): Boolean {
+        val host = (parent as? View)?.takeIf { it.width > 0 } ?: this
+        return host.width > host.height && host.height > 0
+    }
+
     private fun cell(item: MushafPick.Item): View {
         val num = MushafText.arabicDigits(item.num)
         val label = when (tab) {
-            Tab.SURAH -> "$num\n${item.label}"
+            // HOG (ADR 0084): узкая сетка в низком окне (плашка рядом с картой) - номер и название в одну строку
+            Tab.SURAH -> if (!wide && lowWindow()) "$num  ${item.label}" else "$num\n${item.label}"
             Tab.JUZ -> context.getString(R.string.mf_head_juz, num)
             Tab.PAGE -> if (item.group) "$num–${MushafText.arabicDigits(item.last)}" else num
             Tab.RECITER -> if (item.current) "✓ ${item.label}" else item.label
@@ -227,12 +236,14 @@ class MushafPickerPanel(
             setTextColor(if (item.current) BG else TEXT)
             background = rounded(if (item.current) GOLD else CELL_BG, if (item.current) Color.TRANSPARENT else STROKE)
             setPadding(dp(4), dp(2), dp(4), dp(2))
+            minHeight = 0
+            minimumHeight = 0
             isSelected = item.current
             setOnClickListener {
                 when {
                     tab == Tab.RECITER -> onReciter(Quran.Reciter.values()[item.target])
                     item.group -> { group = item.target; screen = 0; render() }   // второе касание - страница
-                    else -> onPage(item.target)
+                    else -> onPage(item.target, if (tab == Tab.SURAH) item.num else null)
                 }
             }
         }

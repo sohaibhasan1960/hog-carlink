@@ -9,6 +9,9 @@ object MushafShape {
     /** Ширина столбца кнопок в широком окне, dp. */
     const val CONTROLS_DP = 150
 
-    /** Окно шире высоты больше чем на 15 % - кнопки сбоку. */
-    fun wide(widthPx: Int, heightPx: Int): Boolean = heightPx > 0 && widthPx > heightPx * 1.15f
+    /** Панель выбора раскладывается широкой сеткой только в окне не уже этого (dp), ADR 0084. */
+    const val PICKER_WIDE_DP = 900
+
+    /** Окно шире высоты больше чем на 5 % - кнопки сбоку (HOG ADR 0084: плашка рядом с картой 712x629 тоже - страница крупнее). */
+    fun wide(widthPx: Int, heightPx: Int): Boolean = heightPx > 0 && widthPx > heightPx * 1.05f
 }

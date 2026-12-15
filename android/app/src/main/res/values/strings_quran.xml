@@ -141,6 +141,6 @@
     <string name="mf_pick_prev">Previous</string>
     <string name="mf_pick_next">Next</string>
     <string name="mf_pick_range">%1$s–%2$s\nof %3$s</string>
-    <string name="mf_pick_hint_place">A tap opens the page · closes by itself after 10 s · meant for the passenger</string>
+    <string name="mf_pick_hint_place">A tap opens the page · closes by itself after 20 s · meant for the passenger</string>
     <string name="mf_pick_hint_reciter">A tap closes the panel; if listening, the new reciter carries on from this page · meant for the passenger</string>
 </resources>

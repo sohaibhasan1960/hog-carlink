@@ -77,4 +77,12 @@ class MushafPickTest {
         assertEquals(114 - 4 * 24, MushafPick.slice(items, 99, 24).size)
         assertEquals(1, MushafPick.screens(0, 24))
     }
+
+    // HOG (ADR 0084): выбрали يس - на 440 (начинается концом فاطر) отмечена يس; чужая сура не на странице - как в шапке
+    @Test fun pickedSurahMarkedWhenOnPage() {
+        val husary = Quran.Reciter.values().first()
+        assertEquals(36, MushafPick.items(Tab.SURAH, 440, husary, surah = 36).single { it.current }.num)
+        assertEquals(35, MushafPick.items(Tab.SURAH, 440, husary, surah = 2).single { it.current }.num)
+        assertEquals(35, MushafPick.items(Tab.SURAH, 440, husary).single { it.current }.num)
+    }
 }

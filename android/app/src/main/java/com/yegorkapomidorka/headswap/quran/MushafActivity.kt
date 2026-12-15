@@ -47,6 +47,10 @@ class MushafActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var headRow: LinearLayout
     private var wide: Boolean? = null
+    /** HOG (ADR 0084): сура, выбранная в панели, - в шапке, пока она на открытой странице. */
+    private var pickedSurah: Int? = null
+    private var winW = 0
+    private var bar: LinearLayout? = null
     private var data: MadaniData.Data? = null
     private var page = 1
     private var userPage = false            // листал руками во время чтения - не тянуть назад к чтецу до смены аята
@@ -147,7 +151,7 @@ class MushafActivity : Activity() {
         }
         refreshReciter()
         picker = MushafPickerPanel(this,
-            onPage = { p -> closePicker(); AppLog.i("مصحف: выбор -> страница $p", false); turnTo(p) },
+            onPage = { p, s -> closePicker(); AppLog.i("مصحف: выбор -> страница $p", false); pickedSurah = s; if (p == page) show(p) else turnTo(p) },
             onReciter = { r -> chooseReciter(r) },
             onToggleMode = { toggleMode(); picker.setRepeat(HifzPrefs(this).repeatPage) },
             onClose = { closePicker() }).apply {
@@ -161,7 +165,10 @@ class MushafActivity : Activity() {
         // высоту. Окно меняет размер без пересоздания (configChanges), поэтому раскладку выбираем по фактическому размеру.
         root.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ ->
             val wide = MushafShape.wide(r - l, b - t)
-            if (wide != this.wide) main.post { arrange(wide); picker.reshape(wide) }
+            val pw = pickerWide()
+            winW = r - l
+            if (wide != this.wide) main.post { arrange(wide); picker.reshape(pickerWide()) }
+            else if (pw != pickerWide()) main.post { picker.reshape(pickerWide()) }
             if (besideMap.visibility != besideMapWanted()) main.post(syncBesideMap)
         }
         setContentView(FrameLayout(this).apply {
@@ -284,7 +291,9 @@ class MushafActivity : Activity() {
         view.page = built
         view.lit = if (PrayerPlayer.hifzNowPage == p) litCode(PrayerPlayer.hifzNowAyah, PrayerPlayer.hifzNowNext) else 0
         // как в мусхафе Медины: сура, с которой начинается страница, и джуз; номер страницы - под текстом
-        val top = QuranPages.surahs(p).firstOrNull()
+        val here = QuranPages.surahs(p)
+        if (pickedSurah != null && pickedSurah !in here) pickedSurah = null
+        val top = pickedSurah ?: here.firstOrNull()
         head.text = top?.let { getString(R.string.mf_head_surah, Quran.name(it)) + PICK_MARK } ?: ""
         juzHead.text = getString(R.string.mf_head_juz, MushafText.arabicDigits(QuranPages.juzOf(p))) + PICK_MARK
         pageNo.text = MushafText.arabicDigits(p)
@@ -313,6 +322,7 @@ class MushafActivity : Activity() {
             val bar = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 setPadding(dp(8), dp(6), dp(8), dp(8))
+                this@MushafActivity.bar = this
                 addView(prev, LinearLayout.LayoutParams(0, dp(52), 1f))
                 addView(play, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
                 addView(speed, LinearLayout.LayoutParams(0, dp(52), 0.8f).apply { marginEnd = dp(8) })
@@ -323,9 +333,11 @@ class MushafActivity : Activity() {
             root.addView(pageNo, LinearLayout.LayoutParams(-1, -2))
             root.addView(chips, LinearLayout.LayoutParams(-1, -2))
             root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+            tileInset()
             return
         }
         root.orientation = LinearLayout.HORIZONTAL
+        bar = null
         val pageCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(headRow, LinearLayout.LayoutParams(-1, -2))
@@ -348,12 +360,32 @@ class MushafActivity : Activity() {
         }
         root.addView(pageCol, LinearLayout.LayoutParams(0, -1, 1f))
         root.addView(ctl, LinearLayout.LayoutParams(dp(MushafShape.CONTROLS_DP), -1))
+        tileInset()
+    }
+
+    /**
+     * HOG (ADR 0084): в плашке главного экрана у левого нижнего угла лежит кнопка лаунчера «развернуть» (⤢): панель
+     * выбора поднимается над ней. Только на экране машины: на телефоне отступы панели задают системные полосы
+     * (fitsSystemWindows), их не трогаем. Столбец кнопок (по центру) до угла не доходит.
+     */
+    /**
+     * HOG (ADR 0084): широкая сетка панели (8 сур в ряд) - только в окне шире 900 dp. В плашке рядом с картой (712 px)
+     * названия в 8 столбцов обрезались («الأعرا»), там - узкая сетка в 3 столбца.
+     */
+    private fun pickerWide(): Boolean = wide == true && winW >= dp(MushafShape.PICKER_WIDE_DP)
+
+    private fun tileInset() {
+        if (!::picker.isInitialized || !onCarDesktop()) return
+        val tile = besideMapWanted() == View.GONE
+        picker.setPadding(0, 0, 0, if (tile) dp(TILE_CORNER_DP) else 0)
+        // узкая плашка (малая рядом с картой): ряд кнопок снизу отступает от угла слева, «التالية» не под ⤢
+        bar?.let { it.setPadding(if (tile) dp(TILE_CORNER_DP) else dp(8), it.paddingTop, dp(8), it.paddingBottom) }
     }
 
     /** «Рядом с картой» только в нашем лаунчере на машине, когда мушаф открыт на всё окно (не в плашке). */
     private fun besideMapWanted(): Int =
         if (onCarDesktop() && com.yegorkapomidorka.headswap.launcher.LauncherActions.mushafFullWindow()) View.VISIBLE else View.GONE
-    private val syncBesideMap = Runnable { if (::besideMap.isInitialized) besideMap.visibility = besideMapWanted() }
+    private val syncBesideMap = Runnable { if (::besideMap.isInitialized) { besideMap.visibility = besideMapWanted(); tileInset() } }
 
     /** Окно на дисплее рабочего стола машины (лаунчер встраивает его на свой виртуальный дисплей). */
     @Suppress("DEPRECATION")
@@ -392,7 +424,7 @@ class MushafActivity : Activity() {
         if (data == null && tab != MushafPick.Tab.RECITER) return
         AppLog.i("مصحف: выбор открыт ($tab)", false)
         val h = HifzPrefs(this)
-        picker.open(tab, page, h.reciter, h.repeatPage, wide == true)
+        picker.open(tab, page, h.reciter, h.repeatPage, pickerWide(), pickedSurah)
         picker.visibility = View.VISIBLE
         armAutoClose()
     }
@@ -442,6 +474,8 @@ class MushafActivity : Activity() {
     companion object {
         const val EXTRA_PAGE = "page"
         private const val PICK_MARK = "  ▾"
+        /** Угол плашки под кнопкой лаунчера ⤢ (56 px на экране машины, 1 dp = 1 px). */
+        private const val TILE_CORNER_DP = 64
         private val BG = Color.rgb(0x14, 0x17, 0x1C)
         private val GOLD = Color.rgb(0xC9, 0xA8, 0x5C)
 

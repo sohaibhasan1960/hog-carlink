@@ -440,7 +440,13 @@ object LauncherActions {
         when (model.area) {
             is Area.App -> {
                 val now = android.os.SystemClock.uptimeMillis()
-                if (DoubleBack.isDouble(lastAppBackAt, now)) {
+                if (EmbedHost.app.fullscreen) {
+                    // HOG (ADR 0084): видео на весь экран (YouTube) - «Назад» выходит на главный, приложение в фоне. Back
+                    // в YouTube снимал полноэкранный режим на миг, и окно машины (альбомное) тут же возвращало его (стенд 12-15)
+                    lastAppBackAt = 0L
+                    AppLog.i("LAUNCHER Назад при полноэкранном приложении: на главный", false)
+                    backClosed(EmbedHost.app)
+                } else if (DoubleBack.isDouble(lastAppBackAt, now)) {
                     lastAppBackAt = 0L
                     AppLog.i("LAUNCHER двойное Назад: на главный, приложение в фоне", false)
                     backClosed(EmbedHost.app)

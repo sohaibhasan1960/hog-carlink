@@ -141,6 +141,6 @@
     <string name="mf_pick_prev">السابق</string>
     <string name="mf_pick_next">التالي</string>
     <string name="mf_pick_range">%1$s–%2$s\nمن %3$s</string>
-    <string name="mf_pick_hint_place">الضغط يفتح الصفحة · تُغلق وحدها بعد ١٠ ث · مخصّص للراكب</string>
+    <string name="mf_pick_hint_place">الضغط يفتح الصفحة · تُغلق وحدها بعد ٢٠ ث · مخصّص للراكب</string>
     <string name="mf_pick_hint_reciter">الضغط يغلق اللوحة، وإن كان الاستماع جارياً يكمل القارئ الجديد من هذه الصفحة · مخصّص للراكب</string>
 </resources>

@@ -141,6 +141,6 @@
     <string name="mf_pick_prev">Назад</string>
     <string name="mf_pick_next">Дальше</string>
     <string name="mf_pick_range">%1$s–%2$s\nиз %3$s</string>
-    <string name="mf_pick_hint_place">Касание открывает страницу · закроется само через 10 с · для пассажира</string>
+    <string name="mf_pick_hint_place">Касание открывает страницу · закроется само через 20 с · для пассажира</string>
     <string name="mf_pick_hint_reciter">Касание закрывает панель; если идёт чтение, новый чтец продолжит с этой страницы · для пассажира</string>
 </resources>

@@ -20,7 +20,7 @@ object MushafPick {
         val perScreen get() = cols * rows
     }
 
-    const val AUTO_CLOSE_MS = 10_000L
+    const val AUTO_CLOSE_MS = 20_000L   // HOG (ADR 0084): 10 с не хватало прочитать 40 названий (стенд 12-15)
 
     /** Страниц в диапазоне вкладки «صفحة»: 31 диапазон помещается на один экран, а в диапазоне - до 24 страниц. */
     const val PAGE_GROUP = 20
@@ -42,9 +42,10 @@ object MushafPick {
     fun surahOf(page: Int): Int = QuranPages.surahs(page).firstOrNull() ?: 1
 
     /** Вкладка «صفحة»: [group] == null - диапазоны (первое касание), иначе страницы диапазона (второе). */
-    fun items(tab: Tab, page: Int, reciter: Quran.Reciter, group: Int? = null): List<Item> = when (tab) {
+    fun items(tab: Tab, page: Int, reciter: Quran.Reciter, group: Int? = null, surah: Int? = null): List<Item> = when (tab) {
         Tab.SURAH -> {
-            val cur = surahOf(page)
+            // HOG (ADR 0084): выбранная сура, если она на этой странице (يس на 440, которая начинается концом فاطر)
+            val cur = surah?.takeIf { it in QuranPages.surahs(page) } ?: surahOf(page)
             (1..Quran.SURAHS).map { s -> Item(Quran.name(s), s, QuranPages.pageOf(s, 1), s == cur) }
         }
         Tab.JUZ -> {
