@@ -1550,6 +1550,7 @@ class BridgeService : Service() {
             else -> R.string.desk_not_activated
         })
         AppLog.i("DESKTOP: сессия не стартует, доступ не активирован (${DelegatedDesktopAccess.status(this)}): $msg")
+        WLog.ev(WLog.LINK, "desktop-not-activated", "auto" to auto.name.lowercase())      // ADR 0093: этап «تفعيل»
         DexState.error = msg
         CarLifeState.status = msg
         transport.close()

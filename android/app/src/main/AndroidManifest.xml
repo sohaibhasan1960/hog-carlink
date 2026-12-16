@@ -280,6 +280,12 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- HOG CarLink (ADR 0093): connect-issue reports, sent when real internet is available -->
+        <service
+            android:name=".support.ConnectIssuesJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!-- HOG CarLink: отправка отпечатков незнакомых ГУ (с согласия) -->
         <service
             android:name=".support.CarPrintJob"

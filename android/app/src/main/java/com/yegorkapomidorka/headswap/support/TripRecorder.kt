@@ -39,6 +39,8 @@ object TripRecorder {
     private const val NOTIF_ID = 7320
 
     private val log = TripLog()
+    /** ADR 0093: до какого этапа дошла попытка связи - для отчёта connectIssues на конце рейса. */
+    private val connect = com.yegorkapomidorka.headswap.link.diag.ConnectLog()
     @Volatile private var app: Context? = null
     /** Запись и уведомление - не на нити журнала (часто главной или сетевой). */
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "trip-summary").apply { isDaemon = true } }
@@ -61,14 +63,20 @@ object TripRecorder {
         app = c
         val restored = restoreOpen(c)
         WLog.tap = { line -> onLine(line) }
+        ConnectIssues.kick(c)      // ADR 0093: очередь отчётов, оставшаяся с прошлого процесса
         if (restored) {
             WLog.ev("trip", "proc-death", "reason" to exitReason(c))
             main.postDelayed(flush, FLUSH_MS)
         }
     }
 
+    private fun finishAttempt(t: TripLog.Trip) = try { connect.finish(t.endMs) } catch (_: Exception) { null }
+
     private fun idleNow() {
-        log.idle(System.currentTimeMillis())?.let { t -> worker.execute { publish(t) } }
+        log.idle(System.currentTimeMillis())?.let { t ->
+            val att = finishAttempt(t)
+            worker.execute { publish(t, att) }
+        }
         scheduleIdle()
     }
 
@@ -121,7 +129,8 @@ object TripRecorder {
     }
 
     private fun onLine(line: String) {
-        val trip = try { log.feed(line, System.currentTimeMillis()) } catch (e: Exception) {
+        val now = System.currentTimeMillis()
+        val trip = try { log.feed(line, now) } catch (e: Exception) {
             AppLog.i("ملخص الرحلة: строка не разобрана (${e.javaClass.simpleName})")
             null
         }
@@ -134,11 +143,17 @@ object TripRecorder {
             // раз в минуту, не перевзводить на каждой строке (иначе при строке чаще минуты не сработает никогда)
             if (log.active && !main.hasCallbacks(flush)) main.postDelayed(flush, FLUSH_MS)
         }
-        if (trip != null) worker.execute { publish(trip) }
+        if (trip != null) {
+            val att = finishAttempt(trip)       // до новой строки: она уже из следующего рейса
+            worker.execute { publish(trip, att) }
+        }
+        try { connect.feed(line, now) } catch (_: Exception) { }
     }
 
-    private fun publish(trip: TripLog.Trip) {
+    private fun publish(trip: TripLog.Trip, attempt: com.yegorkapomidorka.headswap.link.diag.ConnectLog.Attempt? = null) {
         val ctx = app ?: return
+        // ADR 0093: итог попытки связи этого рейса - отчёт владельцу, если связь не удалась (или удалась после отказа)
+        if (attempt != null) try { ConnectIssues.onAttempt(ctx, attempt) } catch (_: Exception) { }
         try {
             val text = text(ctx, trip)
             save(ctx, text)

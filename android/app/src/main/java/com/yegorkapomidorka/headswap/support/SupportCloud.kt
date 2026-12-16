@@ -235,6 +235,29 @@ class SupportCloud(ctx: Context) {
     }
 
     /**
+     * HOG CarLink (ADR 0093): отчёт о неудачной связи с машиной, connectIssues/{id} - только создание. [fields] - готовые
+     * поля без uid, email и at (их ставит этот метод: uid токена, почта аккаунта, время сервера). Id документа -
+     * attemptId-kind: повтор после потерянного ответа не создаёт второй документ (exists:false -> 400, выбрасывается).
+     */
+    @Throws(IOException::class)
+    fun sendConnectIssue(fields: Map<String, Any>) {
+        val t = token()
+        val f = JSONObject()
+        for ((k, v) in fields) f.put(k, when (v) {
+            is Boolean -> JSONObject().put("booleanValue", v)
+            is Int, is Long -> JSONObject().put("integerValue", v.toString())
+            else -> sv(v.toString())
+        })
+        f.put("uid", sv(uid!!))
+        f.put("email", sv(accountEmail.trim().takeIf { emailOk(it) } ?: ""))
+        val write = JSONObject()
+            .put("update", JSONObject().put("name", "$DOC_ROOT/connectIssues/${fields["attemptId"]}-${fields["kind"]}").put("fields", f))
+            .put("currentDocument", JSONObject().put("exists", false))
+            .put("updateTransforms", JSONArray().put(JSONObject().put("fieldPath", "at").put("setToServerValue", "REQUEST_TIME")))
+        http("POST", "$BASE:commit", JSONObject().put("writes", JSONArray().put(write)).toString(), t)
+    }
+
+    /**
      * HOG CarLink (ADR 0091): profiles/{uid} - почта (Google или введённая), проверена ли она, телефон по желанию, версия,
      * бренд сборки и время сервера. Раз в день и после изменения почты/телефона, см. [UsageSeen]. Ни места, ни машины.
      */

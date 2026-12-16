@@ -473,7 +473,8 @@ class CarLifeSession(
                 huInfo = PbText.render(m.body, Schemas.deviceInfo)
                 AppLog.i("== HU_INFO: $huInfo")
                 PbReader.parse(m.body)?.let {
-                    WLog.ev(WLog.HS, "HU_INFO", "manufacturer" to PbReader.str(it, 13), "model" to PbReader.str(it, 14))
+                    WLog.ev(WLog.HS, "HU_INFO", "manufacturer" to PbReader.str(it, 13), "model" to PbReader.str(it, 14),
+                        "carlife" to PbReader.str(it, 24))
                     bridge.onHuInfo(PbReader.str(it, 13), PbReader.str(it, 14), PbReader.str(it, 15), PbReader.str(it, 2))
                     CarLifeState.huName = listOfNotNull(PbReader.str(it, 13), PbReader.str(it, 14))
                         .filter { s -> s.isNotBlank() }.joinToString(" ").ifEmpty { null }
