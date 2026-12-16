@@ -275,17 +275,21 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         if (st.primary == null && st.outline != OutlineAction.OPEN_AA) {
             footer.addView(c.outlineButton(c.getString(R.string.home_btn_open_aa), R.drawable.ic_open).apply { setOnClickListener { Actions.openAaSettings(c) } })
         }
-        // HOG: без исключения из оптимизации батареи система гасит мост в фоне (Honor возвращает ограничение сам)
-        if (!Readiness.batteryOk(c)) {
-            footer.addView(c.outlineButton(c.getString(R.string.home_btn_battery), R.drawable.ic_open).apply {
-                setOnClickListener {
-                    Readiness.requestIgnoreBattery(c)
-                    if (Readiness.isHonor()) Readiness.openHonorLaunch(c)
-                    if (Readiness.isSamsung()) Readiness.openSamsungBattery(c)
-                }
-            })
-        }
+        addBatteryButton()
         if (st.phase == Phase.RECONNECTING) updateGrace(st)
+    }
+
+    /** HOG: без исключения из оптимизации батареи система гасит мост в фоне (Honor возвращает ограничение сам). Нужна в обоих режимах. */
+    private fun addBatteryButton() {
+        val c = ctx
+        if (Readiness.batteryOk(c)) return
+        footer.addView(c.outlineButton(c.getString(R.string.home_btn_battery), R.drawable.ic_open).apply {
+            setOnClickListener {
+                Readiness.requestIgnoreBattery(c)
+                if (Readiness.isHonor()) Readiness.openHonorLaunch(c)
+                if (Readiness.isSamsung()) Readiness.openSamsungBattery(c)
+            }
+        })
     }
 
     private fun tickDesktop() {
@@ -311,6 +315,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
                 },
             )
         }
+        addBatteryButton()
     }
 
     /** Тот же поток, что у шага ACTIVATE онбординга и блока в «Режиме»: PhoneActivationBlock без показа (embedded), кнопка здесь. */
