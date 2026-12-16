@@ -15,6 +15,10 @@ object AppBrand {
     /** Сборка продавца: лицензия (подписка) проверяется только в ней, обновления с GitHub HOG не предлагаются. */
     val isSeller: Boolean get() = BuildConfig.BRAND.isNotEmpty()
 
+    /** Текст для всех сборок плюс фраза только для продавца: пользователь HOG её не видит. */
+    fun sellerNote(base: String, sellerOnly: String, seller: Boolean = isSeller): String =
+        if (seller) "$base $sellerOnly" else base
+
     /** Логотип продавца для кадра экрана машины (VideoSource); в HOG - null, рисуется свой знак. */
     @Volatile var logo: Bitmap? = null
         private set

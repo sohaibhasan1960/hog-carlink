@@ -83,7 +83,7 @@ class AccountScreen(host: MainActivity) : Screen(host) {
                     }
                 }, lp(MATCH, WRAP))
             }
-            box.addView(centered(c.getString(R.string.acc_note), 13f), lp(MATCH, WRAP).apply { topMargin = c.dp(24) })
+            box.addView(centered(AppBrand.sellerNote(c.getString(R.string.acc_note), c.getString(R.string.acc_note_seller)), 13f), lp(MATCH, WRAP).apply { topMargin = c.dp(24) })
             // HOG (07 R9): что уходит с телефона и куда
             box.addView(c.containerButton(c.getString(R.string.priv_title)).apply { setOnClickListener { host.showPrivacy() } },
                 lp(MATCH, WRAP).apply { topMargin = c.dp(8) })

@@ -30,7 +30,8 @@ class PrivacyScreen(host: MainActivity) : Screen(host) {
         val c = ctx
         val hosts = c.getString(R.string.priv_hosts) + hostsFromAbout()?.let { "\n\n$it" }.orEmpty()
         return listOf(
-            R.string.priv_account_t to c.getString(R.string.priv_account),
+            R.string.priv_account_t to com.yegorkapomidorka.headswap.AppBrand.sellerNote(
+                c.getString(R.string.priv_account), c.getString(R.string.priv_account_seller)),
             R.string.priv_support_t to c.getString(R.string.priv_support),
             R.string.priv_reports_t to c.getString(R.string.priv_reports),
             R.string.priv_share_t to c.getString(R.string.priv_share),
