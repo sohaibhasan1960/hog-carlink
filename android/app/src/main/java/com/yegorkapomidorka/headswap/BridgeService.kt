@@ -654,7 +654,17 @@ class BridgeService : Service() {
         )
         // HOG: телефон уже в сети машины - процессор не даём усыпить, пока ждём ГУ: иначе маяк редеет (2026-12-08 23:02:
         // 41 маяк за 5 мин вместо ~160) и ГУ не подключается
-        startTcp6("wifi-b", "0.0.0.0", WIFI_B_WAIT_MS, beacon, holdCpu = WaitWake.shouldHold(beacon = true, onCarNet = carNetwork != null))
+        // HOG (2026-12-17): маяк и сокеты в сети машины, но ГУ может прийти через хотспот телефона (так работали прошлые
+        // поездки, режим HOTSPOT) - её не отвергаем. Только свой хотспот, не чужой Wi-Fi: ревью п.13 в силе
+        val hostedOk: (java.net.InetAddress) -> Boolean = if (carNetwork == null) { _ -> false } else { a ->
+            // хотспот должен быть и правда включён (ревью: невидимый приложению второй STA не за хотспот)
+            com.yegorkapomidorka.headswap.link.wifi.HotspotDetect.isUp(this) &&
+            com.yegorkapomidorka.headswap.link.wifi.HotspotDetect.hostedPeer(
+                a, LanIface.scan(), com.yegorkapomidorka.headswap.link.wifi.HotspotDetect.staIfaces(this),
+            ).also { if (it) WLog.ev(WLog.LINK, "hotspot-peer", "onCarNet" to true) }
+        }
+        startTcp6("wifi-b", "0.0.0.0", WIFI_B_WAIT_MS, beacon, holdCpu = WaitWake.shouldHold(beacon = true, onCarNet = carNetwork != null),
+            extraPeer = hostedOk)
         if (linkWaiting) WLog.ev(WLog.LINK, "car-wifi", "carWifi" to if (CarWifi(this).isSet) "set" else "unset", "bound" to (carNetwork != null))
         if (autoMode && !hintShown && linkWaiting) {
             main.removeCallbacks(hintTick)
@@ -1278,7 +1288,8 @@ class BridgeService : Service() {
         WLog.ev(WLog.TRIGGER, "bt-hint", "carBt" to carBt, "mode" to mode.name)
     }
 
-    private fun startTcp6(kind: String, bind: String, waitMs: Long, beacon: HotspotBeacon?, holdCpu: Boolean) {
+    private fun startTcp6(kind: String, bind: String, waitMs: Long, beacon: HotspotBeacon?, holdCpu: Boolean,
+                          extraPeer: (java.net.InetAddress) -> Boolean = { false }) {
         if (linkWaiting) {
             AppLog.i("сервис: $kind: уже жду ГУ, повторный старт игнорирую")
             return
@@ -1291,14 +1302,18 @@ class BridgeService : Service() {
         val waitStart = SystemClock.elapsedRealtime()
         Thread({
             var hotspotPeer = false      // 6/6 собрала не P2P-группа ГУ, а подсеть маяка
+            var hostedPeer = false       // ...и пришла через хотспот телефона, а не через сеть машины (extraPeer)
             val result: Any = try {
                 val peerOk: (java.net.InetAddress) -> Boolean =
-                    if (beacon == null) { _ -> true } else { a -> beacon.current.any { it.contains(a) } || btProbe.ownsPeer(a) }
+                    if (beacon == null) { _ -> true } else { a -> beacon.current.any { it.contains(a) } || btProbe.ownsPeer(a) || extraPeer(a) }
                 val l = Tcp6Listener(java.net.InetAddress.getByName(bind), peerOk = peerOk).open()
                 pendingTcp6 = l
                 beacon?.start()
                 if (holdCpu) holdWaitWake(waitMs)
-                l.await(waitMs, "$kind $bind").also { hotspotPeer = beacon != null && l.peerAddress?.let { !btProbe.ownsPeer(it) } == true }
+                l.await(waitMs, "$kind $bind").also {
+                    hotspotPeer = beacon != null && l.peerAddress?.let { !btProbe.ownsPeer(it) } == true
+                    hostedPeer = hotspotPeer && l.peerAddress?.let { a -> beacon?.current?.none { it.contains(a) } } == true
+                }
             } catch (e: Exception) {
                 e
             } finally {
@@ -1317,7 +1332,8 @@ class BridgeService : Service() {
                         // подключение без Wi-Fi Direct: этой машине P2P не нужен (если в этом ожидании TARGET_INFO был, режим не трогаем)
                         if (hotspotPeer && !p2pThisWait) CarProfile(this).connMode = CarConnMode.HOTSPOT
                         // 6/6 пришли из сети машины (маяк ходил только в ней): дальше просим её сразу, без CAR_NET_DELAY_MS
-                        if (hotspotPeer && carNetImpl?.current != null) CarWifi(this).let { w ->
+                        // через хотспот телефона - сеть машины этим не проверена
+                        if (hotspotPeer && !hostedPeer && carNetImpl?.current != null) CarWifi(this).let { w ->
                             if (w.isSet && !w.proven) {
                                 w.markProven()
                                 WLog.ev(WLog.LINK, "car-net-proven")

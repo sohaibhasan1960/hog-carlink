@@ -148,12 +148,17 @@ object TripRecorder {
             worker.execute { publish(trip, att) }
         }
         try { connect.feed(line, now) } catch (_: Exception) { }
+        // ГУ пришла, телефон не пустил: отчёт сразу, до конца рейса (2026-12-17: рейс не закрылся, отчёта не было)
+        if (ctx != null) try {
+            connect.earlyFailure(line, now)?.let { a -> worker.execute { try { ConnectIssues.onAttempt(ctx, a) } catch (_: Exception) { } } }
+        } catch (_: Exception) { }
     }
 
     private fun publish(trip: TripLog.Trip, attempt: com.yegorkapomidorka.headswap.link.diag.ConnectLog.Attempt? = null) {
         val ctx = app ?: return
         // ADR 0093: итог попытки связи этого рейса - отчёт владельцу, если связь не удалась (или удалась после отказа)
-        if (attempt != null) try { ConnectIssues.onAttempt(ctx, attempt) } catch (_: Exception) { }
+        // отказ уже ушёл ранним отчётом - второй не шлём; видео после него - «восстановилось», шлём
+        if (attempt != null && !(attempt.early && attempt.isFailure)) try { ConnectIssues.onAttempt(ctx, attempt) } catch (_: Exception) { }
         try {
             val text = text(ctx, trip)
             save(ctx, text)

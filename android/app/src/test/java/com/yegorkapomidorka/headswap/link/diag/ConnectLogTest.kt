@@ -109,4 +109,47 @@ class ConnectLogTest {
         val a = run("WL trigger car-near t=0", "WL p2p no-ip t=1")
         assertTrue(Regex("^[a-z0-9.-]*$").matches(a.error))
     }
+
+    // 2026-12-17: ГУ пришла через хотспот, телефон в сети машины отверг её («subnet»), рейс не закрылся - отчёта не было
+    @Test fun subnetRejectReportsEarlyOnce() {
+        val c = ConnectLog()
+        c.feed("WL trigger auto-start t=0", 1_000)
+        c.feed("WL net car-available iface=wlan0 t=1", 2_000)
+        val rej = "WL tcp reject chan=CMD port=7240 peer=10.0.0.5 why=subnet t=2"
+        c.feed(rej, 3_000)
+        val a = c.earlyFailure(rej, 3_000)!!
+        assertTrue(a.early)
+        assertTrue(a.isFailure)
+        assertEquals(ConnectLog.Stage.CONNECT, a.stage)
+        assertEquals("tcp.reject", a.error)
+        assertNull("второй раз за попытку не шлём", c.earlyFailure(rej, 4_000))
+        val end = c.finish(10 * 60_000L)!!
+        assertTrue("конец рейса знает, что отчёт ушёл", end.early && end.isFailure)
+    }
+
+    @Test fun otherRejectsAreNotEarly() {
+        val c = ConnectLog()
+        c.feed("WL trigger auto-start t=0", 1_000)
+        assertNull(c.earlyFailure("WL tcp reject chan=CMD port=7240 peer=10.0.0.5 why=dup t=1", 2_000))
+        assertNull(c.earlyFailure("WL tcp reject chan=CMD port=7240 peer=10.0.0.5 why=peer t=1", 2_000))
+        assertFalse(c.finish(10 * 60_000L)!!.early)
+    }
+
+    @Test fun noEarlyWithoutAttemptOrAfterVideo() {
+        val rej = "WL tcp reject chan=CMD port=7240 peer=10.0.0.5 why=subnet t=2"
+        assertNull("нет попытки", ConnectLog().earlyFailure(rej, 1_000))
+        val c = ConnectLog()
+        c.feed("WL trigger auto-start t=0", 1_000)
+        c.feed("WL hs first-video t=1", 2_000)
+        assertNull("видео уже было", c.earlyFailure(rej, 3_000))
+    }
+
+    @Test fun nearOnlyDoesNotLatchEarly() {
+        val c = ConnectLog()
+        c.feed("WL trigger car-near src=bt t=0", 1_000)       // без автостарта и коротко - не отказ
+        val rej = "WL tcp reject chan=CMD port=7240 peer=10.0.0.5 why=subnet t=1"
+        assertNull(c.earlyFailure(rej, 2_000))
+        c.feed("WL trigger auto-start t=2", 3_000)
+        assertTrue("флаг не защёлкнулся: позже отчёт возможен", c.earlyFailure(rej, 4_000)!!.early)
+    }
 }

@@ -27,6 +27,8 @@ class ConnectLog {
         val stopped: Boolean,
         /** Была настоящая попытка (автостарт, сеть, сессия), а не только «машина рядом». */
         val tried: Boolean,
+        /** Об этой попытке уже ушёл ранний отчёт ([earlyFailure]): второй отказ по концу рейса не нужен. */
+        val early: Boolean = false,
     ) {
         /** Отказ, о котором стоит сообщать (ADR 0093 п.3). Стоп после неудачных попыток - всё равно отказ (сдался). */
         val isFailure: Boolean
@@ -50,6 +52,7 @@ class ConnectLog {
     private var huSize = ""
     private var stopped = false
     private var tried = false
+    private var earlySent = false
 
     val active: Boolean @Synchronized get() = start != 0L
 
@@ -107,24 +110,44 @@ class ConnectLog {
     @Synchronized
     fun finish(endMs: Long): Attempt? {
         if (!active) return null
+        val a = build(endMs).copy(early = earlySent)
+        start = 0L
+        return a
+    }
+
+    /**
+     * ГУ дошла до телефона, а телефон её не пустил (tcp reject why=subnet, 2026-12-17): ждать конца рейса нельзя -
+     * человек выключит машину или убьёт приложение, и отчёт не уйдёт. Итог попытки на сейчас, один раз за попытку;
+     * null - попытки нет, уже отправлено или было видео. Состояние не сбрасывается.
+     */
+    @Synchronized
+    fun earlyFailure(line: String, nowMs: Long): Attempt? {
+        if (start == 0L || earlySent || video) return null
+        val ev = parse(line) ?: return null
+        if (ev.phase != "tcp" || ev.event != "reject" || ev.kv["why"] != "subnet") return null
+        val a = build(nowMs).copy(early = true)
+        if (!a.isFailure) return null       // «просто рядом» - не отказ; флаг не ставим, иначе конец рейса промолчит
+        earlySent = true
+        return a
+    }
+
+    private fun build(endMs: Long): Attempt {
         val stage = when {
             video -> Stage.VIDEO
             deskNotActivated && reached < ORDER.indexOf(Stage.HANDSHAKE) -> Stage.ACTIVATION
             noAccount && reached <= ORDER.indexOf(Stage.BT) -> Stage.ACTIVATION
             else -> ORDER.getOrElse(reached + 1) { Stage.VIDEO }
         }
-        val a = Attempt(
+        return Attempt(
             stage, video, error, endClass, maxOf(1, sessions + earlyFails), maxOf(0L, endMs - start), transport,
             huMaker, huModel, carlife, huSize, stopped, tried,
         )
-        start = 0L
-        return a
     }
 
     private fun begin(now: Long) {
         start = now
         reached = -1
-        noAccount = false; deskNotActivated = false; video = false; stopped = false; tried = false
+        noAccount = false; deskNotActivated = false; video = false; stopped = false; tried = false; earlySent = false
         error = ""; endClass = ""; transport = ""
         sessions = 0; earlyFails = 0
         huMaker = ""; huModel = ""; carlife = ""; huSize = ""

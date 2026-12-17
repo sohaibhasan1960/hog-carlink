@@ -29,6 +29,13 @@ object HotspotDetect {
 
     private val SECOND_WLAN = Regex("wlan[1-9]\\d*")
 
+    /**
+     * Адрес из подсети хотспота самого телефона (своя сеть, пароль у владельца). Телефон уже в сети машины, а ГУ
+     * пришла через хотспот (2026-12-17: 6 отказов «subnet», связи не было) - пускаем. [sta] - как в [apIface].
+     */
+    fun hostedPeer(a: java.net.InetAddress, ifaces: List<LanIface>, sta: Set<String>?): Boolean =
+        ifaces.any { apIface(it.name, sta) && it.contains(a) }
+
     fun isUp(ctx: Context): Boolean = apEnabledByApi(ctx) ?: ifacesSayUp(staIfaces(ctx))
 
     /** Скрытые isWifiApEnabled()/getWifiApState(): null, если система их не отдала (hidden API, SecurityException). */
@@ -48,7 +55,7 @@ object HotspotDetect {
 
     /** Интерфейсы Wi-Fi-сетей, известных ConnectivityManager (хотспот телефона среди них не бывает). null - не вышло. */
     @Suppress("DEPRECATION")
-    private fun staIfaces(ctx: Context): Set<String>? = try {
+    fun staIfaces(ctx: Context): Set<String>? = try {
         val cm = ctx.applicationContext.getSystemService(ConnectivityManager::class.java)
         cm.allNetworks
             .filter { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
