@@ -176,4 +176,71 @@ class HotspotBeaconTest {
         val out = BeaconExperiment.targets(listOf(gw, gw, InetAddress.getByName("::1"), v4("0.0.0.0")))
         assertEquals(listOf<InetAddress>(gw), out)
     }
+
+    // 2026-12-18: телефон в сети машины, ГУ в хотспоте телефона - маяк туда тоже, отдельным сокетом
+    @Test
+    fun hostedIfaceGetsBeaconAndCountsAsHosted() {
+        val car = LanIface("wlan0", v4("192.168.50.20"), 24, v4("192.168.50.255"))
+        val lo = LanIface("wlan9", v4("127.0.0.1"), 30, v4("127.0.0.1"))
+        val first = latchFor("WL udp beacon-first iface=\"wlan9")
+        DatagramSocket(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)).use { hu ->
+            hu.soTimeout = 3000
+            val b = HotspotBeacon(ifaces = { listOf(car) }, hosted = { listOf(lo) }, intervalMs = 100, sweepMs = 60_000,
+                beaconPort = hu.localPort, probePort = 0)
+            b.start()
+            try {
+                val buf = ByteArray(64)
+                val p = DatagramPacket(buf, buf.size)
+                hu.receive(p)
+                assertEquals("CarlifeHost", String(buf, 0, p.length))
+                assertTrue(first.await(5, TimeUnit.SECONDS))
+                assertEquals(listOf(car, lo), b.current)
+                assertTrue(b.isHosted(v4("127.0.0.1")))
+                assertFalse("сеть машины - не хотспот", b.isHosted(v4("192.168.50.7")))
+            } finally {
+                b.stop("test")
+            }
+            assertTrue(b.join(5_000))
+            assertTrue(wl.any { it.startsWith("WL udp beacon-first iface=\"wlan9 127.0.0.1/30\"") && it.contains("hosted=true") })
+        }
+    }
+
+    @Test
+    fun hostedDuplicateOfBaseIsIgnored() {
+        val lo = LanIface("wlan9", v4("127.0.0.1"), 30, v4("127.0.0.1"))
+        DatagramSocket(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)).use { hu ->
+            hu.soTimeout = 3000
+            val b = HotspotBeacon(ifaces = { listOf(lo) }, hosted = { listOf(lo) }, intervalMs = 100, sweepMs = 60_000,
+                beaconPort = hu.localPort, probePort = 0)
+            b.start()
+            try {
+                hu.receive(DatagramPacket(ByteArray(64), 64))
+                assertEquals(listOf(lo), b.current)
+                assertFalse("интерфейс уже в основном списке - не хотспот", b.isHosted(v4("127.0.0.1")))
+            } finally {
+                b.stop("test")
+            }
+            assertTrue(b.join(5_000))
+        }
+    }
+
+    @Test
+    fun sharedSubnetIsNotHosted() {
+        val car = LanIface("wlan0", v4("127.0.0.2"), 8, v4("127.255.255.255"))     // та же подсеть, что и хотспот
+        val lo = LanIface("wlan9", v4("127.0.0.1"), 30, v4("127.0.0.1"))
+        DatagramSocket(InetSocketAddress(InetAddress.getLoopbackAddress(), 0)).use { hu ->
+            hu.soTimeout = 3000
+            val b = HotspotBeacon(ifaces = { listOf(car) }, hosted = { listOf(lo) }, intervalMs = 100, sweepMs = 60_000,
+                beaconPort = hu.localPort, probePort = 0)
+            b.start()
+            try {
+                hu.receive(DatagramPacket(ByteArray(64), 64))
+                assertEquals(listOf(car, lo), b.current)
+                assertFalse("адрес есть и в сети машины - не считаем хотспотом", b.isHosted(v4("127.0.0.1")))
+            } finally {
+                b.stop("test")
+            }
+            assertTrue(b.join(5_000))
+        }
+    }
 }

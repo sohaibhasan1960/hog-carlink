@@ -130,12 +130,20 @@ class HotspotBeacon(
     private val paceSince: (() -> Long)? = null,
     /** HOG (01 R6, опыт [BeaconExperiment]): кому ещё слать маяк напрямую каждый круг (шлюз сети машины); пусто - как раньше. */
     private val directTo: () -> List<InetAddress> = { emptyList() },
+    /**
+     * HOG (2026-12-18): хотспот самого телефона, пока телефон в сети машины ([bindNetwork]). Туда маяк идёт отдельным
+     * непривязанным сокетом (привязанный к сети машины туда не достаёт), со свипом. Иначе ГУ, сидящая в хотспоте, телефон
+     * не находит: 46 и 26 мин ожидания, tcp.timeout. Пусто - как раньше.
+     */
+    private val hosted: () -> List<LanIface> = { emptyList() },
 ) {
     private val running = AtomicBoolean(false)
     private var sender: Thread? = null
     private var responder: Thread? = null
     @Volatile private var probeSocket: DatagramSocket? = null
     @Volatile private var known: Set<String>? = null   // null: ещё не смотрели, первый опрос всегда сообщает
+    /** Имена интерфейсов из [hosted] в последнем опросе: им - непривязанный сокет. */
+    @Volatile private var hostedNames: Set<String> = emptySet()
 
     @Volatile var sent = 0L
         private set
@@ -156,6 +164,14 @@ class HotspotBeacon(
     /** Подсети, куда сейчас идёт маяк: по ним Tcp6Listener пускает ГУ. */
     @Volatile var current: List<LanIface> = emptyList()
         private set
+
+    /** Адрес из подсети [hosted] (хотспот телефона, не сеть машины). */
+    fun isHosted(a: InetAddress): Boolean {
+        val h = hostedNames
+        val cur = current
+        // общая /24 с сетью машины (часто 192.168.43.x): не знаем, откуда ГУ - считаем, что из сети машины (ревью)
+        return cur.any { it.name in h && it.contains(a) } && cur.none { it.name !in h && it.contains(a) }
+    }
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
@@ -179,12 +195,20 @@ class HotspotBeacon(
     }
 
     private fun refresh(): List<LanIface> {
-        val list = try {
+        val base = try {
             ifaces()
         } catch (e: Exception) {
             WLog.ev("net", "iface-fail", "err" to e.javaClass.simpleName)
-            current
+            current.filter { it.name !in hostedNames }
         }
+        val extra = try {
+            hosted().filter { h -> base.none { it.name == h.name } }
+        } catch (e: Exception) {
+            WLog.ev("net", "hosted-fail", "err" to e.javaClass.simpleName)
+            emptyList()
+        }
+        hostedNames = extra.map { it.name }.toSet()
+        val list = base + extra
         val keys = list.map { it.toString() }.toSet()
         if (keys != known) {
             val was = known.orEmpty()
@@ -212,7 +236,8 @@ class HotspotBeacon(
         var slowLogged = false
         val firstDirect = HashSet<String>()
         try {
-            openSender().use { s ->
+            var plain: DatagramSocket? = null      // для [hosted]: открываем, только когда он не пуст
+            try { openSender().use { s ->
                 s.broadcast = true
                 while (running.get()) {
                     val now = clock()
@@ -225,18 +250,31 @@ class HotspotBeacon(
                         slowLogged = true
                         WLog.ev("udp", "beacon-slow", "afterMs" to now - since, "roundMs" to now - started)
                     }
-                    val sweep = bindNetwork == null && now - lastSweep >= BeaconPace.sweepMs(sweepMs, slow)
-                    if (sweep) lastSweep = now
+                    val sweepDue = now - lastSweep >= BeaconPace.sweepMs(sweepMs, slow)
+                    if (sweepDue) lastSweep = now
+                    val hostedNow = hostedNames
                     for (i in list) {
+                        val viaPlain = i.name in hostedNow
+                        // свип в сети машины выключен (см. [bindNetwork]); в хотспот телефона - как раньше
+                        val sweep = sweepDue && (bindNetwork == null || viaPlain)
+                        val out = if (!viaPlain) s else plain ?: try {
+                            DatagramSocket().also { it.broadcast = true; plain = it }
+                        } catch (e: Exception) {
+                            // свой сокет не открылся - пропускаем только хотспот, маяк в сеть машины идёт дальше (ревью)
+                            failed++
+                            if (firstErr.add(i.name)) WLog.ev("udp", "beacon-fail", "iface" to i.toString(), "err" to "${e.javaClass.simpleName}: ${e.message}")
+                            null
+                        }
+                        if (out == null) continue
                         val targets = ArrayList<InetAddress>()
                         targets += i.broadcast
                         if (sweep && LanIface.sweepName(i.name)) targets += i.hosts()
                         for (t in targets) {
                             if (!running.get()) return   // ГУ уже подключилась: свип не досылаем
                             try {
-                                s.send(DatagramPacket(BeaconCodec.BEACON, BeaconCodec.BEACON.size, t, beaconPort))
+                                out.send(DatagramPacket(BeaconCodec.BEACON, BeaconCodec.BEACON.size, t, beaconPort))
                                 sent++
-                                if (firstOk.add(i.name)) WLog.ev("udp", "beacon-first", "iface" to i.toString(), "to" to t.hostAddress)
+                                if (firstOk.add(i.name)) WLog.ev("udp", "beacon-first", "iface" to i.toString(), "to" to t.hostAddress, "hosted" to viaPlain)
                             } catch (e: Exception) {
                                 failed++
                                 if (firstErr.add(i.name)) WLog.ev("udp", "beacon-fail", "iface" to i.toString(), "err" to "${e.javaClass.simpleName}: ${e.message}")
@@ -253,6 +291,8 @@ class HotspotBeacon(
                     }
                     Thread.sleep(BeaconPace.intervalMs(intervalMs, slow))
                 }
+            } } finally {
+                plain?.close()
             }
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
@@ -322,7 +362,10 @@ class HotspotBeacon(
                     var res = "skip"
                     if (hit) {
                         res = try {
-                            s.send(DatagramPacket(BeaconCodec.READY, BeaconCodec.READY.size, p.socketAddress))
+                            // ответчик привязан к сети машины: ГУ из хотспота телефона отвечаем непривязанным сокетом (ревью)
+                            if (bindNetwork != null && isHosted(p.address)) DatagramSocket().use {
+                                it.send(DatagramPacket(BeaconCodec.READY, BeaconCodec.READY.size, p.socketAddress))
+                            } else s.send(DatagramPacket(BeaconCodec.READY, BeaconCodec.READY.size, p.socketAddress))
                             "replied"
                         } catch (e: Exception) {
                             e.javaClass.simpleName

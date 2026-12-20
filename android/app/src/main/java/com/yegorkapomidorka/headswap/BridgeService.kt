@@ -635,6 +635,24 @@ class BridgeService : Service() {
                 }
             } },
             bindNetwork = carNetwork,
+            // HOG (2026-12-18): телефон в сети машины, но ГУ может сидеть в его хотспоте - туда маяк тоже (свой сокет)
+            hosted = if (carNetwork == null) ({ emptyList() }) else {
+                // раз в HOSTED_CACHE_MS, а не каждый круг маяка: рефлексия и опрос сетей при удержанном процессоре (ревью)
+                var at = Long.MIN_VALUE / 2
+                var cached: List<LanIface> = emptyList()
+                ({
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - at >= HOSTED_CACHE_MS) {
+                        at = now
+                        cached = if (!com.yegorkapomidorka.headswap.link.wifi.HotspotDetect.isUp(this)) emptyList()
+                        else {
+                            val sta = com.yegorkapomidorka.headswap.link.wifi.HotspotDetect.staIfaces(this)
+                            LanIface.scan().filter { it.name != carIface && com.yegorkapomidorka.headswap.link.wifi.HotspotDetect.apIface(it.name, sta) }
+                        }
+                    }
+                    cached
+                })
+            },
             paceSince = { waitSince },      // HOG (01 R7): замедление от начала ожидания машины, а не круга
             // HOG (01 R6, ADR 0046): опыт, по умолчанию выключен - маяк ещё и на шлюз сети машины (адрес ГУ)
             directTo = if (carNetwork != null && com.yegorkapomidorka.headswap.link.wifi.BeaconExperiment.directed(this)) {
@@ -1312,7 +1330,7 @@ class BridgeService : Service() {
                 if (holdCpu) holdWaitWake(waitMs)
                 l.await(waitMs, "$kind $bind").also {
                     hotspotPeer = beacon != null && l.peerAddress?.let { !btProbe.ownsPeer(it) } == true
-                    hostedPeer = hotspotPeer && l.peerAddress?.let { a -> beacon?.current?.none { it.contains(a) } } == true
+                    hostedPeer = hotspotPeer && l.peerAddress?.let { a -> beacon?.isHosted(a) == true || beacon?.current?.none { it.contains(a) } == true } == true
                 }
             } catch (e: Exception) {
                 e
@@ -2537,6 +2555,8 @@ class BridgeService : Service() {
         private const val TCP6_WAIT_MS = 60_000L
         /** Ветка B: сколько маячить и ждать ГУ (человек включает хотспот и открывает CarLife на ГУ). */
         private const val WIFI_B_WAIT_MS = 10 * 60_000L
+        /** HOG: как часто пересматривать хотспот телефона для маяка, пока телефон в сети машины. */
+        private const val HOSTED_CACHE_MS = 10_000L
         /** Пауза перед новым ожиданием после обрыва беспроводной сессии. */
         private const val WIFI_B_REARM_MS = 1_500L
         /** Повторное ожидание машины, пока активация с телефона ещё идёт (ADR 0071). */
