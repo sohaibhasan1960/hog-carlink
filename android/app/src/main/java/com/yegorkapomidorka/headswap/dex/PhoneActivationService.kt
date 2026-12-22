@@ -31,6 +31,10 @@ class PhoneActivationService : Service() {
     @Volatile private var cancelled = false
     /** HOG (ADR 0071): попытка запущена машиной - кода не просим, о сбое не шумим (человек за рулём). */
     @Volatile private var auto = false
+    /** HOG (ADR 0071, поправка 2026-12-22): тихая попытка дома после загрузки/обновления - сбой сводится к одной кнопке. */
+    @Volatile private var home = false
+    /** Система вернула беспроводную отладку в 0: Android не доверяет этой сети («разрешить в этой сети»). */
+    @Volatile private var reverted = false
     @Volatile private var pairing: AdbEndpoint? = null
     @Volatile private var connect: AdbEndpoint? = null
     private var discovery: AdbDiscovery? = null
@@ -59,6 +63,8 @@ class PhoneActivationService : Service() {
                 val code = intent.getStringExtra(EXTRA_CODE)?.takeIf { it.isNotEmpty() }
                 val connectPort = intent.getIntExtra(EXTRA_CONNECT_PORT, 0)
                 auto = intent.getBooleanExtra(EXTRA_AUTO, false)
+                home = auto && intent.getBooleanExtra(EXTRA_HOME, false)
+                reverted = false
                 ActivationPrompt.cancel(this)
                 if (!auto) WirelessDebugAuto.manualAttempt(this)
                 worker = Thread({ run(pairPort, code, connectPort) }, "headswap-phone-activation").also { it.start() }
@@ -102,7 +108,11 @@ class PhoneActivationService : Service() {
             WirelessDebugAuto.turnOnForActivation(this, firstPairing = !(state.paired && PhoneAdb.hasIdentity(this)))
             // HOG (ADR 0071): система вернула 0 - скорее всего спросила «разрешить отладку в этой сети». За рулём один
             // такой вопрос уже лишний: автозапуск выключаем до ручной активации
-            if (auto && WirelessDebugAuto.revertedBySystem(this)) throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NO_CONNECT_PORT)
+            // Дома счётчик машины не трогаем: машина пусть пробует сама
+            if (auto && WirelessDebugAuto.revertedBySystem(this, countForCar = !home)) {
+                reverted = true
+                throw AdbAccessException(AdbStage.VALIDATE, AdbReason.NO_CONNECT_PORT)
+            }
             startDiscovery()
             if (state.paired && PhoneAdb.hasIdentity(this)) {
                 try {
@@ -110,6 +120,15 @@ class PhoneActivationService : Service() {
                     return
                 } catch (e: AdbAccessException) {
                     if (e.reason != AdbReason.NOT_PAIRED) throw e
+                    // HOG (2026-12-22): NOT_PAIRED приходит и при оборванном рукопожатии TLS. Один повтор, прежде чем
+                    // забыть ключ: забытый ключ стоит человеку нового кода и похода в настройки (поездка 22.12)
+                    pauseBeforeRetry()
+                    try {
+                        connectAndActivate(manualConnect, state)
+                        return
+                    } catch (again: AdbAccessException) {
+                        if (again.reason != AdbReason.NOT_PAIRED) throw again
+                    }
                     // HOG (ADR 0071): за рулём нового кода не просим - ключ сбросится и спросится при ручной активации
                     if (auto) throw e
                     state.paired = false // the phone forgot our key: pair again with a new code
@@ -224,11 +243,24 @@ class PhoneActivationService : Service() {
         }
     }
 
+    /** Пауза перед единственным повтором после NOT_PAIRED. */
+    private fun pauseBeforeRetry() {
+        AppLog.i("PHONE not-paired: one retry before forgetting the key")
+        Thread.sleep(NOT_PAIRED_RETRY_MS)
+        if (cancelled) throw Cancelled()
+    }
+
     private fun fail(reason: AdbReason) {
         PhoneActivation.status = PhoneActivation.Status(PhoneActivation.Step.FAILED, reason)
-        AppLog.i("PHONE activation failed reason=$reason auto=$auto")
-        // HOG (ADR 0071): автопопытка из машины - без уведомления; повторы ограничивает счётчик в autoStart
-        if (!auto) postResult(getString(reason.messageRes))
+        AppLog.i("PHONE activation failed reason=$reason auto=$auto home=$home reverted=$reverted")
+        when {
+            // HOG (2026-12-22): дома - одна кнопка вместо тишины; сеть не разрешена - прямо сказать про «السماح دوماً»
+            home -> ActivationPrompt.homeFailed(this, reverted)
+            // в машине Android спросил «разрешить в этой сети»: без ответа «всегда» автозапуск здесь не пойдёт никогда
+            auto && reverted -> ActivationPrompt.homeFailed(this, true)
+            // HOG (ADR 0071): автопопытка из машины - без уведомления; повторы ограничивает счётчик в autoStart
+            !auto -> postResult(getString(reason.messageRes))
+        }
     }
 
     private fun finishWork() {
@@ -360,6 +392,7 @@ class PhoneActivationService : Service() {
         const val ACTION_CODE = "com.yegorkapomidorka.headswap.PHONE_ACTIVATION_CODE"
         const val ACTION_CANCEL = "com.yegorkapomidorka.headswap.PHONE_ACTIVATION_CANCEL"
         const val EXTRA_AUTO = "auto"
+        const val EXTRA_HOME = "home"
         const val EXTRA_PAIR_PORT = "pair_port"
         const val EXTRA_CODE = "code"
         const val EXTRA_CONNECT_PORT = "connect_port"
@@ -374,6 +407,7 @@ class PhoneActivationService : Service() {
         private const val CONNECT_WAIT_MS = 15_000L
         private const val COLLECT_WAIT_MS = 10_000L
         private const val SURVIVE_MS = 25_000L
+        private const val NOT_PAIRED_RETRY_MS = 2_000L
         private val ASK_AGAIN = setOf(AdbReason.INVALID_CODE, AdbReason.PAIR_REJECTED, AdbReason.NO_PAIRING_PORT)
 
         /**

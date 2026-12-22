@@ -45,7 +45,8 @@ internal object WirelessDebugAuto {
 
     /** Окно возобновления беспроводного ожидания после активации из него: процесс перезапускается за секунды. */
     const val RESUME_MS = 5 * 60_000L
-    private const val MAX_NETS = 8
+    /** HOG (2026-12-22): было 8 - дом, машина, точка доступа телефона и их смены вытесняли сеть машины. */
+    private const val MAX_NETS = 16
 
     enum class Off { TURN_OFF, NOT_OURS, KEEP_REQUIRED, NO_PERMISSION, ALREADY_OFF }
 
@@ -147,6 +148,18 @@ internal object WirelessDebugAuto {
 
     private fun knownNet(ctx: Context): Boolean = netKey(ctx)?.let { it in nets(ctx) } ?: false
 
+    /** Для тихой активации дома ([ActivationPrompt]). */
+    fun knownNetNow(ctx: Context): Boolean = knownNet(ctx)
+
+    /**
+     * HOG (2026-12-22): короткая метка ключа сети для журнала - понять, почему сеть машины «unknown» (ключ сменился
+     * или вытеснен из списка). Это уже хеш шлюза и префикса, имени сети и адресов в нём нет.
+     */
+    fun netTag(ctx: Context): String = netKey(ctx)?.take(6)?.let { key ->
+        val i = nets(ctx).indexOf(key)
+        if (i >= 0) "$key#$i" else "$key-new"
+    } ?: "none"
+
     private fun nets(ctx: Context): List<String> = prefs(ctx).getString(PREF_NETS, "").orEmpty().split(',').filter { it.isNotEmpty() }
 
     private fun oursAt(ctx: Context): Long = prefs(ctx).getLong(PREF_OURS_AT, 0L)
@@ -218,7 +231,7 @@ internal object WirelessDebugAuto {
             // дойти до диска: сеть машины так и не запоминалась (лог 2026-12-15: «new network» в 15:21 и 19:29 после
             // ручной активации в той же сети в 15:22)
             prefs(ctx).edit(commit = true) { putString(PREF_NETS, list.joinToString(",")) }
-            AppLog.i("WDA net remembered n=${list.size}")
+            AppLog.i("WDA net remembered n=${list.size} net=${key.take(6)}")
         }
     }
 
@@ -287,12 +300,13 @@ internal object WirelessDebugAuto {
      * Автопопытка: мы записали 1, а через полторы секунды стоит 0 - система не разрешила (новая точка доступа той же
      * сети, «разрешить» без «всегда»). Больше из машины не пробуем, пока человек не активирует сам.
      */
-    fun revertedBySystem(ctx: Context): Boolean {
+    fun revertedBySystem(ctx: Context, countForCar: Boolean = true): Boolean {
         if (!ours(ctx)) return false
         runCatching { Thread.sleep(1_500) }
         if (debugOn(ctx)) return false
-        prefs(ctx).edit(commit = true) { putInt(PREF_AUTO_FAILS, MAX_AUTO_FAILS) }
-        AppLog.i("WDA auto-start blocked: system kept wireless debugging off, manual activation needed")
+        // HOG (2026-12-22): тихая попытка дома не выключает автозапуск машины
+        if (countForCar) prefs(ctx).edit(commit = true) { putInt(PREF_AUTO_FAILS, MAX_AUTO_FAILS) }
+        AppLog.i("WDA system kept wireless debugging off (network not allowed) countForCar=$countForCar net=${netTag(ctx)}")
         return true
     }
 
@@ -312,7 +326,7 @@ internal object WirelessDebugAuto {
         if (!mayAutoStart(enabled(ctx), canWrite(ctx), paired, false, now, prefs(ctx).getLong(PREF_LAST_AUTO, 0L), fails, known)) {
             if (fails >= MAX_AUTO_FAILS) AppLog.i("WDA auto-start off: $fails attempts without success, manual activation needed")
             else if (!known) AppLog.i("WDA auto-start off: new network, activate once by hand here " +
-                "(key=${if (netKey(ctx) == null) "none" else "unknown"} saved=${nets(ctx).size})")
+                "(key=${netTag(ctx)} saved=${nets(ctx).size})")
             return when {
                 !(enabled(ctx) && canWrite(ctx) && paired) -> Auto.OFF
                 fails >= MAX_AUTO_FAILS -> Auto.STOPPED

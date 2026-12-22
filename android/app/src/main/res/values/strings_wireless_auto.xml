@@ -16,4 +16,5 @@
     <string name="wda_auto_stopped">The launcher is not activated. Automatic activation stopped after three failed attempts: tap Activate in Settings → Mode once.</string>
     <string name="wda_sub_stopped">Automatic activation in the car is stopped after failed attempts, until you tap Activate yourself once.</string>
     <string name="wda_auto_retry">Automatic activation did not work. I will try again in two minutes; you can tap Activate in Settings → Mode now.</string>
+    <string name="pa_prompt_allow_net">Automatic activation did not finish: the phone does not allow wireless debugging on this network yet. Tap Activate, and when the phone asks whether to allow wireless debugging on this network, tick "Always allow" and tap Allow. After that it activates by itself on this network.</string>
 </resources>

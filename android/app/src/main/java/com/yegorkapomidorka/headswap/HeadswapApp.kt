@@ -9,6 +9,8 @@ class HeadswapApp : Application() {
         super.onCreate()
         AppBrand.init(this)
         AppLocale.applyDefault(this)
+        // HOG (ADR 0071, поправка 2026-12-22): тихая активация дома перезапустила процесс - проверить, удалась ли
+        runCatching { com.yegorkapomidorka.headswap.dex.ActivationPrompt.afterRestart(this) }
         // current() создаёт токен через синхронный commit(): не на главном потоке
         Thread({
             try {
