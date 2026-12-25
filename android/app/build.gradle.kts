@@ -34,8 +34,8 @@ android {
         applicationId = brandProps.getProperty("applicationId") ?: "com.hog.carlink"
         minSdk = 29
         targetSdk = 37
-        versionCode = 154
-        versionName = "4.1.1-hog.74"
+        versionCode = 155
+        versionName = "4.1.1-hog.75"
         // seller build: its own version line (brand.properties), independent of HOG releases
         brandProps.getProperty("versionCode")?.let { versionCode = it.toInt() }
         brandProps.getProperty("versionName")?.let { versionName = it }
