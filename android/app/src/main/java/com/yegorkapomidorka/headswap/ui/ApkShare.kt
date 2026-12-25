@@ -1,7 +1,7 @@
 package com.yegorkapomidorka.headswap.ui
 
 /**
- * HOG CarLink: «مشاركة ملف التطبيق» - чистая часть (ADR 0094). Сам файл копирует и отдаёт [LogShare.shareApk],
+ * HOG CarLink: «مشاركة ملف التطبيق» - чистая часть (ADR 0095). Сам файл копирует и отдаёт [LogShare.shareApk],
  * диалог - SettingsScreen.
  */
 object ApkShare {

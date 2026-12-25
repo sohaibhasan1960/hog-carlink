@@ -259,9 +259,12 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             addView(link(R.drawable.ic_car, c.getString(R.string.set_install_mode), c.getString(R.string.set_install_mode_sub), false) { host.showOnboarding(install = true) })
             addView(c.divider())
             addView(link(R.drawable.ic_share, c.getString(R.string.home_share), c.getString(R.string.home_tile_share_sub), false) { shareHogApp(c) })
-            addView(c.divider())
-            // HOG CarLink (ADR 0094): сам файл этой версии - для тестовых сборок и для тех, у кого нет интернета
-            addView(link(R.drawable.ic_download, c.getString(R.string.share_apk_title), c.getString(R.string.share_apk_sub), false) { confirmShareApk() })
+            // HOG CarLink (ADR 0095): сам файл этой версии - для тестовых сборок и для тех, у кого нет интернета.
+            // В сборке продавца строки нет: её поведение эта функция не меняет.
+            if (!com.yegorkapomidorka.headswap.AppBrand.isSeller) {
+                addView(c.divider())
+                addView(link(R.drawable.ic_download, c.getString(R.string.share_apk_title), c.getString(R.string.share_apk_sub), false) { confirmShareApk() })
+            }
             addView(c.divider())
             // HOG CarLink: согласие на общую базу машин (CarPrints) - включить или отозвать
             addView(ToggleRow(c, c.getString(R.string.carprint_set_title), c.getString(R.string.carprint_set_sub),
@@ -428,7 +431,7 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
      * (реквизиты там, в приложении их нет). URL по языку: ru — СБП на /headswap/support/,
      * остальные — PayPal на /headswap/en/#donate (R.string.set_support_url).
      */
-    /** HOG CarLink (ADR 0094): «مشاركة ملف التطبيق» - показать версию (и что она тестовая), затем отдать APK. */
+    /** HOG CarLink (ADR 0095): «مشاركة ملف التطبيق» - показать версию (и что она тестовая), затем отдать APK. */
     private fun confirmShareApk() {
         val c = ctx
         val info = c.applicationInfo
@@ -444,11 +447,10 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
         val msg = c.getString(R.string.share_apk_confirm_msg, ver, size).let {
             if (test) c.getString(R.string.share_apk_test_warn) + "\n\n" + it else it
         }
-        val prefix = if (com.yegorkapomidorka.headswap.AppBrand.isSeller) com.yegorkapomidorka.headswap.AppBrand.name else ApkShare.HOG_PREFIX
         AlertDialog.Builder(c, R.style.Theme_Headswap_Dialog)
             .setTitle(if (test) R.string.share_apk_test_title else R.string.share_apk_confirm_title)
             .setMessage(msg)
-            .setPositiveButton(R.string.share_apk_send) { _, _ -> LogShare.shareApk(c, ver, prefix) }
+            .setPositiveButton(R.string.share_apk_send) { _, _ -> LogShare.shareApk(c, ver, ApkShare.HOG_PREFIX) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }

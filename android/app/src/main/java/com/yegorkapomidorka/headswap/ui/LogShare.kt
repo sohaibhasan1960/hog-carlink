@@ -86,7 +86,7 @@ object LogShare {
 
     private fun reportDir(ctx: Context): File = File(ctx.cacheDir, "reports").also { it.mkdirs() }
 
-    /** HOG (ADR 0094): копия установленного APK для «مشاركة ملف التطبيق»; отдельно от reports/, его чистит buildZip. */
+    /** HOG (ADR 0095): копия установленного APK для «مشاركة ملف التطبيق»; отдельно от reports/, его чистит buildZip. */
     private fun apkDir(ctx: Context): File = File(ctx.cacheDir, "apk").also { it.mkdirs() }
 
     fun dirs(ctx: Context): List<File> = listOf(logDir(ctx), reportDir(ctx), apkDir(ctx))
@@ -163,7 +163,7 @@ object LogShare {
     }
 
     /**
-     * HOG (ADR 0094): сам установленный APK (applicationInfo.sourceDir) - копия в cache/apk под именем
+     * HOG (ADR 0095): сам установленный APK (applicationInfo.sourceDir) - копия в cache/apk под именем
      * [ApkShare.fileName], старые копии удаляются. Split-установку сюда не передавать (ApkShare.route).
      * В лог - одна строка: версия и размер, без путей.
      */

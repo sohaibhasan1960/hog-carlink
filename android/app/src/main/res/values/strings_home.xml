@@ -139,7 +139,7 @@
     <string name="cc_sub">Joining the car Wi-Fi. This closes by itself.</string>
     <string name="home_btn_battery">Allow running in the background</string>
     <string name="home_tile_apps_sub_desk">Choose what shows on the car screen</string>
-    <!-- HOG CarLink: «مشاركة ملف التطبيق» (ADR 0094) -->
+    <!-- HOG CarLink: «مشاركة ملف التطبيق» (ADR 0095) -->
     <string name="share_apk_title">Share the app file</string>
     <string name="share_apk_sub">Works offline</string>
     <string name="share_apk_confirm_title">Send the app file?</string>

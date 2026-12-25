@@ -137,7 +137,7 @@
     <string name="cc_sub">Вхожу в Wi-Fi машины. Экран закроется сам.</string>
     <string name="home_btn_battery">Разрешить работу в фоне</string>
     <string name="home_tile_apps_sub_desk">Выберите, что видно на экране машины</string>
-    <!-- HOG CarLink: «مشاركة ملف التطبيق» (ADR 0094) -->
+    <!-- HOG CarLink: «مشاركة ملف التطبيق» (ADR 0095) -->
     <string name="share_apk_title">Поделиться файлом приложения</string>
     <string name="share_apk_sub">Без интернета</string>
     <string name="share_apk_confirm_title">Отправить файл приложения?</string>
