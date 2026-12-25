@@ -260,6 +260,9 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             addView(c.divider())
             addView(link(R.drawable.ic_share, c.getString(R.string.home_share), c.getString(R.string.home_tile_share_sub), false) { shareHogApp(c) })
             addView(c.divider())
+            // HOG CarLink (ADR 0094): сам файл этой версии - для тестовых сборок и для тех, у кого нет интернета
+            addView(link(R.drawable.ic_download, c.getString(R.string.share_apk_title), c.getString(R.string.share_apk_sub), false) { confirmShareApk() })
+            addView(c.divider())
             // HOG CarLink: согласие на общую базу машин (CarPrints) - включить или отозвать
             addView(ToggleRow(c, c.getString(R.string.carprint_set_title), c.getString(R.string.carprint_set_sub),
                 com.yegorkapomidorka.headswap.support.CarPrints.consentOn(c), standalone = false) { on ->
@@ -425,6 +428,31 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
      * (реквизиты там, в приложении их нет). URL по языку: ru — СБП на /headswap/support/,
      * остальные — PayPal на /headswap/en/#donate (R.string.set_support_url).
      */
+    /** HOG CarLink (ADR 0094): «مشاركة ملف التطبيق» - показать версию (и что она тестовая), затем отдать APK. */
+    private fun confirmShareApk() {
+        val c = ctx
+        val info = c.applicationInfo
+        if (ApkShare.route(info.splitSourceDirs) == ApkShare.Route.LINK) {
+            com.yegorkapomidorka.headswap.AppLog.i("поделиться APK: split-установка, вместо файла ссылка")
+            android.widget.Toast.makeText(c, R.string.share_apk_split, android.widget.Toast.LENGTH_LONG).show()
+            shareHogApp(c)
+            return
+        }
+        val ver = com.yegorkapomidorka.headswap.BuildConfig.VERSION_NAME
+        val size = android.text.format.Formatter.formatShortFileSize(c, java.io.File(info.sourceDir).length())
+        val test = ApkShare.isTestBuild(ver)
+        val msg = c.getString(R.string.share_apk_confirm_msg, ver, size).let {
+            if (test) c.getString(R.string.share_apk_test_warn, ver) + "\n\n" + it else it
+        }
+        val prefix = if (com.yegorkapomidorka.headswap.AppBrand.isSeller) com.yegorkapomidorka.headswap.AppBrand.name else ApkShare.HOG_PREFIX
+        AlertDialog.Builder(c, R.style.Theme_Headswap_Dialog)
+            .setTitle(if (test) R.string.share_apk_test_title else R.string.share_apk_confirm_title)
+            .setMessage(msg)
+            .setPositiveButton(R.string.share_apk_send) { _, _ -> LogShare.shareApk(c, ver, prefix) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun link(icon: Int, title: String, note: String?, chevron: Boolean, onClick: () -> Unit): View {
         val c = ctx
         return c.hbox(14).apply {

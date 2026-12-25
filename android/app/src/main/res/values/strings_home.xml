@@ -139,4 +139,14 @@
     <string name="cc_sub">Joining the car Wi-Fi. This closes by itself.</string>
     <string name="home_btn_battery">Allow running in the background</string>
     <string name="home_tile_apps_sub_desk">Choose what shows on the car screen</string>
+    <!-- HOG CarLink: «مشاركة ملف التطبيق» (ADR 0094) -->
+    <string name="share_apk_title">Share the app file</string>
+    <string name="share_apk_sub">Send this version\'s file itself, works without internet</string>
+    <string name="share_apk_confirm_title">Send the app file?</string>
+    <string name="share_apk_confirm_msg">Version \u2066%1$s\u2069 will be sent (%2$s). The receiver opens the file, then taps \"Install\".</string>
+    <string name="share_apk_test_title">This is a test build</string>
+    <string name="share_apk_test_warn">Version \u2066%1$s\u2069 is a test build, not the published release. Send it only to someone testing it with you.</string>
+    <string name="share_apk_send">Send file</string>
+    <string name="share_apk_split">This install can\'t be sent as one file. Sharing the download link instead.</string>
+    <string name="share_apk_subject">%1$s %2$s (APK)</string>
 </resources>

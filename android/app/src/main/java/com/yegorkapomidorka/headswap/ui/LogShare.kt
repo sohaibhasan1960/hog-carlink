@@ -59,8 +59,11 @@ class LogProvider : ContentProvider() {
         return MatrixCursor(cols).apply { addRow(row) }
     }
 
-    override fun getType(uri: Uri): String? =
-        if (uri.lastPathSegment?.endsWith(".zip") == true) "application/zip" else "text/plain"
+    override fun getType(uri: Uri): String? = when {
+        uri.lastPathSegment?.endsWith(".zip") == true -> "application/zip"
+        uri.lastPathSegment?.endsWith(".apk") == true -> ApkShare.MIME
+        else -> "text/plain"
+    }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val f = resolve(uri) ?: throw java.io.FileNotFoundException(uri.toString())
@@ -83,7 +86,10 @@ object LogShare {
 
     private fun reportDir(ctx: Context): File = File(ctx.cacheDir, "reports").also { it.mkdirs() }
 
-    fun dirs(ctx: Context): List<File> = listOf(logDir(ctx), reportDir(ctx))
+    /** HOG (ADR 0094): копия установленного APK для «مشاركة ملف التطبيق»; отдельно от reports/, его чистит buildZip. */
+    private fun apkDir(ctx: Context): File = File(ctx.cacheDir, "apk").also { it.mkdirs() }
+
+    fun dirs(ctx: Context): List<File> = listOf(logDir(ctx), reportDir(ctx), apkDir(ctx))
 
     /** Файлы headswap-*.log, новые первыми. */
     fun logFiles(ctx: Context): List<File> =
@@ -154,6 +160,26 @@ object LogShare {
             return@offMain { }
         }
         return@offMain { shareFile(ctx, copy, "text/plain", ctx.getString(R.string.share_subject_log, f.name)) }
+    }
+
+    /**
+     * HOG (ADR 0094): сам установленный APK (applicationInfo.sourceDir) - копия в cache/apk под именем
+     * [ApkShare.fileName], старые копии удаляются. Split-установку сюда не передавать (ApkShare.route).
+     * В лог - одна строка: версия и размер, без путей.
+     */
+    fun shareApk(ctx: Context, versionName: String, prefix: String) = offMain(ctx, "share-apk") {
+        val copy = try {
+            val dir = apkDir(ctx)
+            dir.listFiles()?.forEach { it.delete() }
+            val out = File(dir, ApkShare.fileName(versionName, prefix))
+            File(ctx.applicationInfo.sourceDir).inputStream().use { i -> out.outputStream().use { o -> i.copyTo(o, 256 * 1024) } }
+            out
+        } catch (e: Exception) {
+            AppLog.i("поделиться APK: не вышло ver=$versionName ${e.javaClass.simpleName}")
+            return@offMain { Toast.makeText(ctx, ctx.getString(R.string.share_failed, e.javaClass.simpleName), Toast.LENGTH_LONG).show() }
+        }
+        AppLog.i("поделиться APK: готово ver=$versionName bytes=${copy.length()}")
+        return@offMain { shareFile(ctx, copy, ApkShare.MIME, ctx.getString(R.string.share_apk_subject, prefix, versionName)) }
     }
 
     /** Архив: логи + сведения об устройстве и настройках. Без контактов и геопозиции. */

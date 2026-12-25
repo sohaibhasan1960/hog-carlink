@@ -133,4 +133,14 @@
     <string name="cc_sub">يتصل الهاتف بشبكة واي فاي السيارة. ستُغلق هذه النافذة وحدها.</string>
     <string name="home_btn_battery">السماح بالعمل في الخلفية (البطارية)</string>
     <string name="home_tile_apps_sub_desk">اختر ما يظهر على شاشة السيارة</string>
+    <!-- HOG CarLink: «مشاركة ملف التطبيق» (ADR 0094) -->
+    <string name="share_apk_title">مشاركة ملف التطبيق</string>
+    <string name="share_apk_sub">أرسل ملف هذه النسخة نفسه، يعمل بلا إنترنت</string>
+    <string name="share_apk_confirm_title">إرسال ملف التطبيق؟</string>
+    <string name="share_apk_confirm_msg">سيُرسل الإصدار \u2066%1$s\u2069 (%2$s). يفتح المستلم الملف ثم يضغط «تثبيت».</string>
+    <string name="share_apk_test_title">هذه نسخة تجريبية</string>
+    <string name="share_apk_test_warn">الإصدار \u2066%1$s\u2069 نسخة تجريبية وليس الإصدار المنشور. أرسله فقط لمن يجرّبه معك.</string>
+    <string name="share_apk_send">إرسال الملف</string>
+    <string name="share_apk_split">لا يمكن إرسال هذه النسخة كملف واحد، سنرسل رابط التحميل بدلًا منه.</string>
+    <string name="share_apk_subject">%1$s %2$s (APK)</string>
 </resources>

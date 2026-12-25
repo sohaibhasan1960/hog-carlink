@@ -137,4 +137,14 @@
     <string name="cc_sub">Вхожу в Wi-Fi машины. Экран закроется сам.</string>
     <string name="home_btn_battery">Разрешить работу в фоне</string>
     <string name="home_tile_apps_sub_desk">Выберите, что видно на экране машины</string>
+    <!-- HOG CarLink: «مشاركة ملف التطبيق» (ADR 0094) -->
+    <string name="share_apk_title">Поделиться файлом приложения</string>
+    <string name="share_apk_sub">Отправить сам файл этой версии, без интернета</string>
+    <string name="share_apk_confirm_title">Отправить файл приложения?</string>
+    <string name="share_apk_confirm_msg">Будет отправлена версия \u2066%1$s\u2069 (%2$s). Получатель открывает файл и нажимает «Установить».</string>
+    <string name="share_apk_test_title">Это тестовая сборка</string>
+    <string name="share_apk_test_warn">Версия \u2066%1$s\u2069 тестовая, не опубликованный релиз. Отправляйте её только тому, кто тестирует вместе с вами.</string>
+    <string name="share_apk_send">Отправить файл</string>
+    <string name="share_apk_split">Эту установку нельзя отправить одним файлом. Отправляю ссылку на загрузку.</string>
+    <string name="share_apk_subject">%1$s %2$s (APK)</string>
 </resources>
