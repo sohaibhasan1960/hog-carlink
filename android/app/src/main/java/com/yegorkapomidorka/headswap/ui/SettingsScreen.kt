@@ -439,10 +439,10 @@ class SettingsScreen(host: MainActivity) : Screen(host) {
             return
         }
         val ver = com.yegorkapomidorka.headswap.BuildConfig.VERSION_NAME
-        val size = android.text.format.Formatter.formatShortFileSize(c, java.io.File(info.sourceDir).length())
+        val size = android.text.format.Formatter.formatShortFileSize(c, java.io.File(info.sourceDir).length()).replace(' ', '\u00A0')
         val test = ApkShare.isTestBuild(ver)
         val msg = c.getString(R.string.share_apk_confirm_msg, ver, size).let {
-            if (test) c.getString(R.string.share_apk_test_warn, ver) + "\n\n" + it else it
+            if (test) c.getString(R.string.share_apk_test_warn) + "\n\n" + it else it
         }
         val prefix = if (com.yegorkapomidorka.headswap.AppBrand.isSeller) com.yegorkapomidorka.headswap.AppBrand.name else ApkShare.HOG_PREFIX
         AlertDialog.Builder(c, R.style.Theme_Headswap_Dialog)
