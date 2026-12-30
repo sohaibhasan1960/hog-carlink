@@ -45,7 +45,7 @@ class SupportAccountRaceTest {
         override fun getLong(k: String, d: Long): Long = m[k] as Long? ?: d
         override fun getFloat(k: String, d: Float): Float = m[k] as Float? ?: d
         override fun getBoolean(k: String, d: Boolean): Boolean = m[k] as Boolean? ?: d
-        override fun contains(k: String): Boolean = k in m
+        override fun contains(k: String): Boolean = m.containsKey(k)
         override fun registerOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
         override fun unregisterOnSharedPreferenceChangeListener(l: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
         override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
