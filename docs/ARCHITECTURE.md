@@ -61,6 +61,7 @@
 | `src/debug`, `src/release` | `DebugTransport.kt`: в debug — TCP к эмулятору ГУ, в release — заглушка. |
 | `pc-headunit/` | Python. `hu.py` — AA-ГУ для ПК (эталоны `golden.txt` для тестов). `carlife_hu.py` — эмулятор ГУ CarLife для проверки моста. |
 | `tools/` | `logdiag.py` + `logdiag_rules.json` (причина обрыва по логу), `logdigest.py` (сводка лога). |
+| `.claude/skills/` | Навыки Claude: `stand` (стенд) и методика управления проектом владельца, вход — `project-manager`, привязка к этому репо — `project-manager/references/hog-carlink.md` (ADR 0096). |
 
 Три файла-ядра большие: `AaBridge.kt` (~3800 строк), `CarLifeSession.kt` (~1800), `BridgeService.kt` (~2200).
 Читать по нужной функции, не целиком.
