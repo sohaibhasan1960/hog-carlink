@@ -28,10 +28,10 @@
 |---|---|
 | الفهم والتشخيص | سجل الرحلة وناتج `logdiag`، لا الوصف وحده |
 | الرسم | رسم شاشة حقيقي معتمد، بالعربية والإنجليزية (والروسية إن تغيّر نصها) |
-| الاختبار | من `android/`: ‏`./gradlew testDebugUnitTest`. ومن الجذر: `python -X utf8 -m unittest tools/test_logdiag.py tools/test_logdigest.py`. وCI أخضر |
+| الاختبار | من `android/`: `./gradlew testDebugUnitTest`. ومن الجذر: `python -X utf8 -m unittest tools/test_logdiag.py tools/test_logdigest.py`. وCI أخضر |
 | التجربة بلا سيارة | المنصّة (مهارة `stand`) |
 | التجربة في السيارة | سجل رحلة حقيقية من الشاشة المعنية. **المنصّة لا تثبت ما في السيارة** |
-| قبل النشر | خطوات `docs/RUNBOOK.md` كلها: ‏`smokeRelease`، والتوقيع، والشهادات داخل الـ APK |
+| قبل النشر | خطوات `docs/RUNBOOK.md` كلها: `smokeRelease`، والتوقيع، والشهادات داخل الـ APK |
 | النشر | بإذن صاحب المشروع |
 
 ## ثلاث درجات للدليل
