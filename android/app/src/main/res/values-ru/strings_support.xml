@@ -108,6 +108,7 @@
     <string name="acc_phone_bad">Проверьте номер (от 7 до 15 цифр) или оставьте поле пустым.</string>
     <string name="acc_phone_why">Добавьте номер телефона, чтобы разработчик мог связаться с вами при необходимости. Это необязательно.</string>
     <string name="acc_phone_skip">Пропустить</string>
+    <string name="acc_notif_lic_title">%1$s не подключился к машине</string>
     <string name="acc_notif_title">%1$s: нужна почта</string>
     <string name="acc_notif_text">Откройте приложение и укажите почту, чтобы оно подключалось к машине.</string>
 </resources>

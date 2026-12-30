@@ -108,6 +108,7 @@
     <string name="acc_phone_bad">تحقّق من رقم الهاتف (من 7 إلى 15 رقمًا)، أو اتركه فارغًا.</string>
     <string name="acc_phone_why">أضف رقم هاتفك ليتمكن المطوّر من التواصل معك عند الحاجة. هذا اختياري.</string>
     <string name="acc_phone_skip">تخطٍّ</string>
+    <string name="acc_notif_lic_title">%1$s لم يتصل بالسيارة</string>
     <string name="acc_notif_title">%1$s يحتاج بريدك</string>
     <string name="acc_notif_text">افتح التطبيق وأدخل بريدك ليتصل بالسيارة.</string>
 </resources>

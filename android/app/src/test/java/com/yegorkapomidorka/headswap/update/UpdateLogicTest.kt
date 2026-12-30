@@ -147,6 +147,27 @@ class UpdateLogicTest {
         assertTrue(UpdateLogic.shouldNotify("4.1.1-hog.58", notified = "4.1.1-hog.57", dismissed = "4.1.1-hog.57"))
     }
 
+    private fun rel(n: Int, sha: String? = "aa") =
+        UpdateLogic.Release("4.1.1-hog.$n", "v4.1.1-hog.$n", "https://example.test/$n", 10, sha, "", "")
+
+    // CAPA-3: сохранённый релиз сверяется с GitHub перед скачиванием
+    @Test
+    fun withdrawnReleaseIsNotInstalled() {
+        val bad = rel(76)
+        // hog.76 отозван, последний снова 75 - ставить нечего; с установленной 74 - ставим 75, а не 76
+        assertEquals(null, UpdateLogic.toInstall(bad, rel(75), "4.1.1-hog.75"))
+        assertEquals(rel(75), UpdateLogic.toInstall(bad, rel(75), "4.1.1-hog.74"))
+        // вышло исправление - ставим его
+        assertEquals(rel(77), UpdateLogic.toInstall(bad, rel(77), "4.1.1-hog.75"))
+    }
+
+    @Test
+    fun sameReleaseKeepsKnownChecksumWhenApiIsLimited() {
+        assertEquals(rel(76), UpdateLogic.toInstall(rel(76), rel(76, sha = null), "4.1.1-hog.75"))
+        // APK перезалили под тем же тегом - верим свежему хэшу
+        assertEquals(rel(76, "bb"), UpdateLogic.toInstall(rel(76), rel(76, "bb"), "4.1.1-hog.75"))
+    }
+
     // HOG (09 R12): уведомления выключены (приложение или канал) - версия не помечается, придёт после разрешения
     @Test
     fun versionIsMarkedNotifiedOnlyWhenNotificationIsVisible() {

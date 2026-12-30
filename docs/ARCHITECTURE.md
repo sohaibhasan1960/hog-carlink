@@ -60,7 +60,7 @@
 | `$P/apps/` | HOG: установка приложений каталога «для магнитолы» из их релизов GitHub (`CarApps`, `CarAppInstaller`): SHA-256, пакет и сертификат автора до установки. |
 | `src/debug`, `src/release` | `DebugTransport.kt`: в debug — TCP к эмулятору ГУ, в release — заглушка. |
 | `pc-headunit/` | Python. `hu.py` — AA-ГУ для ПК (эталоны `golden.txt` для тестов). `carlife_hu.py` — эмулятор ГУ CarLife для проверки моста. |
-| `tools/` | `logdiag.py` + `logdiag_rules.json` (причина обрыва по логу), `logdigest.py` (сводка лога). |
+| `tools/` | `logdiag.py` + `logdiag_rules.json` (причина обрыва по логу), `logdigest.py` (сводка лога). `release_check.sh` — проверка опубликованного релиза (`release-check.yml`). |
 | `.claude/skills/` | Навыки Claude: `stand` (стенд) и методика управления проектом владельца, вход — `project-manager`, привязка к этому репо — `project-manager/references/hog-carlink.md` (ADR 0096). |
 
 Три файла-ядра большие: `AaBridge.kt` (~3800 строк), `CarLifeSession.kt` (~1800), `BridgeService.kt` (~2200).

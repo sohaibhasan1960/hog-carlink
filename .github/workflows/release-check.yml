@@ -1,0 +1,29 @@
+# HOG CarLink: checks a published release (docs/RUNBOOK.md, docs/quality/capa.md CAPA-4). Read-only: a failed run mails the
+# owner; it changes nothing in the release. Prereleases are skipped by the script.
+name: release-check
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v4.1.1-hog.75"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Files and tests of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: tools/release_check.sh "$TAG"
