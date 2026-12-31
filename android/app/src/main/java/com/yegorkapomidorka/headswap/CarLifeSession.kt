@@ -263,15 +263,25 @@ class CarLifeSession(
         }
         CarLifeState.setStatus("соединено, жду HU_PROTOCOL_VERSION", com.yegorkapomidorka.headswap.ui.StatusText.CONNECTING)
         transport.start(::dispatch, ::logTx, ::close)
-        sched.scheduleWithFixedDelay({ tick() }, 1, 1, TimeUnit.SECONDS)
-        sched.scheduleWithFixedDelay({ pauseHeartbeat() }, PAUSE_HEARTBEAT_MS, PAUSE_HEARTBEAT_MS, TimeUnit.MILLISECONDS)
-        sched.scheduleWithFixedDelay({ adaptBitrate() }, 1000, BITRATE_POLL_MS, TimeUnit.MILLISECONDS)
-        sched.scheduleWithFixedDelay({ mobisKeepalive() }, MOBIS_KEEPALIVE_POLL_MS, MOBIS_KEEPALIVE_POLL_MS, TimeUnit.MILLISECONDS)
+        // ГУ может закрыть соединение, пока мы ещё здесь: нить транспорта уже прошла close() и погасила sched (падение 2026-12-29)
+        try {
+            sched.scheduleWithFixedDelay({ tick() }, 1, 1, TimeUnit.SECONDS)
+            sched.scheduleWithFixedDelay({ pauseHeartbeat() }, PAUSE_HEARTBEAT_MS, PAUSE_HEARTBEAT_MS, TimeUnit.MILLISECONDS)
+            sched.scheduleWithFixedDelay({ adaptBitrate() }, 1000, BITRATE_POLL_MS, TimeUnit.MILLISECONDS)
+            sched.scheduleWithFixedDelay({ mobisKeepalive() }, MOBIS_KEEPALIVE_POLL_MS, MOBIS_KEEPALIVE_POLL_MS, TimeUnit.MILLISECONDS)
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            AppLog.i("сессия: закрылась во время старта, таймеры не ставлю")
+            return
+        }
         val callsOn = calls.start { state ->
             try {
                 sched.execute { onCallState(state) }
             } catch (_: java.util.concurrent.RejectedExecutionException) {   // сессия уже закрывается
             }
+        }
+        if (closed.get()) {      // close() мог пройти раньше подписки: его calls.stop() её не застал
+            calls.stop()
+            return
         }
         AppLog.i("звонки: ${if (callsOn) "слежу (VW CNS2 Delphi${if (calls.reportToHu) "" else " - только с флажком"} / VW ID.6: сообщаю ГУ MODULE_STATUS PHONE + TELE_STATE)" else "не слежу (флажок выкл или нет READ_PHONE_STATE)"}")
     }
