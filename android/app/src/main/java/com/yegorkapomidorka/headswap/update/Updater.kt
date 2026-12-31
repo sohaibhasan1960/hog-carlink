@@ -350,19 +350,29 @@ object Updater {
         }
     }
 
-    private fun download(app: Context, rel: UpdateLogic.Release) {
+    /** [saved] сначала сверяется с GitHub: отозванный релиз не ставим, хотя ссылка на его APK ещё может работать (ADR 0063). */
+    private fun download(app: Context, saved: UpdateLogic.Release) {
         synchronized(this) {
             if (step != Step.IDLE) return
             step = Step.DOWNLOADING
             progress = 0
             error = null
         }
-        AppLog.i("обновление: скачиваю ${rel.version} ${rel.apkUrl}")
         Thread({
             val f = try {
+                val latest = fetchLatest(app)
+                val rel = UpdateLogic.toInstall(saved, latest, installedVersion(app))
+                val p = UpdatePrefs(app)
+                p.lastCheck = System.currentTimeMillis()
+                p.save(rel ?: latest)      // отозван - плашка уходит: сохранённый релиз больше не новее установленного
+                if (rel == null) {
+                    fail(app, UiText.res(R.string.upd_withdrawn), "обновление: ${saved.version} отозван, на GitHub ${latest.version}", null)
+                    return@Thread
+                }
+                AppLog.i("обновление: скачиваю ${rel.version} ${rel.apkUrl}" + if (rel.tag != saved.tag) " (вместо ${saved.version})" else "")
                 fetchApk(app, rel).also { checkApk(app, it) }
             } catch (e: Exception) {
-                fail(app, UiText.res(R.string.upd_err_download, reason(e)), "обновление: не скачать ${rel.version}", e)
+                fail(app, UiText.res(R.string.upd_err_download, reason(e)), "обновление: не скачать ${saved.version}", e)
                 return@Thread
             }
             step = Step.INSTALLING

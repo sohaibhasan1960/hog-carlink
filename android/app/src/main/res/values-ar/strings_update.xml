@@ -23,6 +23,7 @@
     <string name="upd_unknown_title">السماح بتثبيت التحديثات</string>
     <string name="upd_unknown_message">ستُفتح إعدادات Android: فعّل «السماح من هذا المصدر» لتطبيق HOG CarLink، ثم ارجع واضغط «تحديث» مرة أخرى.</string>
 
+    <string name="upd_withdrawn">سُحب هذا الإصدار. لديك أحدث إصدار متاح.</string>
     <string name="upd_err_check">تعذّر البحث: %1$s</string>
     <string name="upd_err_download">تعذّر تنزيل التحديث: %1$s</string>
     <string name="upd_err_install">تعذّر تثبيت التحديث: %1$s</string>

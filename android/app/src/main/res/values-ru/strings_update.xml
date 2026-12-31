@@ -23,6 +23,7 @@
     <string name="upd_unknown_title">Разрешите установку обновлений</string>
     <string name="upd_unknown_message">Откроются настройки Android: включите для HOG CarLink «Разрешить установку из этого источника», вернитесь и нажмите «Обновить» ещё раз.</string>
 
+    <string name="upd_withdrawn">Эта версия отозвана. У вас последняя доступная версия.</string>
     <string name="upd_err_check">Не удалось проверить: %1$s</string>
     <string name="upd_err_download">Не удалось скачать обновление: %1$s</string>
     <string name="upd_err_install">Не удалось установить обновление: %1$s</string>

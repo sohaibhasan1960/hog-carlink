@@ -80,6 +80,17 @@ object UpdateLogic {
 
     fun tagPage(tag: String) = "https://github.com/$REPO/releases/tag/$tag"
 
+    /**
+     * Перед скачиванием: [saved] - релиз с экрана (проверка до 6 часов назад), [latest] - что GitHub считает последним сейчас.
+     * Возвращает, что ставить; null - релиз отозван, новее установленной [installed] ничего нет. Запасной путь GitHub не
+     * знает размера и SHA-256: для того же тега берём сохранённые.
+     */
+    fun toInstall(saved: Release, latest: Release, installed: String): Release? = when {
+        !isNewer(latest.version, installed) -> null
+        latest.tag == saved.tag && latest.sha256 == null -> saved
+        else -> latest
+    }
+
     /** Описание релиза для диалога: без \r и лишних пустых строк, не длиннее MAX_NOTES. */
     fun notes(body: String?): String {
         val t = (body ?: "").replace("\r", "").replace(Regex("\n{3,}"), "\n\n").trim()

@@ -35,17 +35,22 @@
    - إن كان `v3` = `false`: سجّله ولا تغيّر الإعداد في هذا الإصدار. تفعيل v3 قرار يُكتب بعد القياس.
      قياس 2026-12-12 على 4.1.1-hog.56 بالإعداد الحالي: v2 فقط (v1 وv3 = `false`).
 5. الشهادات داخل الـ APK: `unzip -l app/build/outputs/apk/release/app-release.apk | grep assets/aa/hur` يُظهر الملفين.
-6. انسخ الـ APK إلى `hog-carlink-<versionName>.apk`.
+6. انسخ الـ APK نفسه إلى اسمين: `hog-carlink-<versionName>.apk` (للتحديث من داخل التطبيق) و`HOG-CarLink.apk` (لرابط
+   «مشاركة التطبيق»، `HomeScreen.SHARE_URL`). غياب الثاني يعطّل الرابط عند الجميع.
 7. **احفظ `mapping.txt` مع الـ APK على Drive** في مجلد الإصدار (معلّق للمالك: مكان الرفع). بدونه لا تُقرأ أرقام الأسطر
    في تتبّع أعطال ذلك الإصدار.
 
 ## 2. النشر
 
 1. `gh release list --repo sohaibhasan1960/hog-carlink`: إن وُجدت مسودّة للوسم نفسه فانشرها، ولا تنشئ إصداراً جديداً.
-2. إصدار عادي:
-   `gh release create v<ver> hog-carlink-<ver>.apk --repo sohaibhasan1960/hog-carlink --title "HOG CarLink <ver>" --notes-file <الملاحظات>`
-3. نسخة تجريبية (`-test1` وما شابهها): **دائماً** `--prerelease`، فلا يعرضها التطبيق.
-4. الملاحظات بالعربية، ومعها بصمة SHA-256 من الخطوة 1.4.
+2. **انتظر نجاح الاختبارات على الالتزام نفسه** بعد دفعه إلى `main`، ولا تنشر قبله:
+   `gh run list --repo sohaibhasan1960/hog-carlink --workflow tests.yml --commit <sha>` يجب أن يُظهر `success`.
+3. إصدار عادي، بالملفين معاً:
+   `gh release create v<ver> hog-carlink-<ver>.apk HOG-CarLink.apk --repo sohaibhasan1960/hog-carlink --title "HOG CarLink <ver>" --notes-file <الملاحظات>`
+4. نسخة تجريبية (`-test1` وما شابهها): **دائماً** `--prerelease`، فلا يعرضها التطبيق.
+5. الملاحظات بالعربية، ومعها بصمة SHA-256 من الخطوة 1.4.
+6. بعد النشر: `tools/release_check.sh v<ver>` يجب أن يطبع `ok`. ويعمل الفحص نفسه تلقائياً على GitHub
+   (`release-check.yml`)، وفشله يعني إصداراً ناقصاً: ارفع الملف الناقص بـ `gh release upload`.
 
 ## 3. إصدار سيئ
 
@@ -67,6 +72,9 @@
    - بعد الحذف يفشل التنزيل بخطأ ظاهر، فلا يُثبَّت شيء.
    - والفحص التالي يكتب الإصدار السابق فوق المحفوظ، فيختفي الشريط.
    - هذا حذف دائم لملف منشور: يقرّره المالك، والنسخة على Drive هي الأصل بعده.
+
+   - **بعد hog.75** يسأل التطبيق GitHub قبل كل تنزيل فلا يثبّت إصداراً مسحوباً (ADR 0063، تعديل 2026-12-31). لكن
+     النسخ حتى hog.75 لا تفعل ذلك، فيبقى حذف الملف لازماً ما دامت مستعملة.
 
 ### 3.2 أصلح للأمام فقط
 - **لا رجوع لمن حدّث:** `Updater.checkApk` يرفض `versionCode` أقل، وAndroid يمنع الرجوع دون إزالة التطبيق. والإزالة تمسح الإعدادات.

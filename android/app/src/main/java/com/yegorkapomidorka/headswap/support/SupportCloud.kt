@@ -1,6 +1,7 @@
 package com.yegorkapomidorka.headswap.support
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.yegorkapomidorka.headswap.AppLog
 import org.json.JSONArray
 import org.json.JSONObject
@@ -20,8 +21,12 @@ import java.util.UUID
  * (создаётся один раз кодом владельца, проверка в правилах Firestore). Ключ API не секрет: защищают правила.
  * Все сетевые вызовы блокирующие - только не с главной нити.
  */
-class SupportCloud(ctx: Context) {
-    private val sp = ctx.applicationContext.getSharedPreferences("support", Context.MODE_PRIVATE)
+class SupportCloud internal constructor(
+    private val sp: SharedPreferences,
+    /** Подмена сети в тестах: (метод, адрес, тело) -> ответ; null - настоящая сеть. */
+    private val fakeNet: ((String, String, String?) -> String)? = null,
+) {
+    constructor(ctx: Context) : this(ctx.applicationContext.getSharedPreferences("support", Context.MODE_PRIVATE))
 
     data class Request(
         val id: String,
@@ -59,9 +64,15 @@ class SupportCloud(ctx: Context) {
 
     // ---------------- вход ----------------
 
+    /**
+     * Замок - на процесс ([ACCOUNT_LOCK]), а не на экземпляр: экран активации, UsageSeen, SupportJob и отчёты создают
+     * свои SupportCloud. С замком на экземпляре двое сразу заводили два анонимных аккаунта на один телефон, и запросы
+     * могли остаться у того, чей uid перезаписан (docs/quality/capa.md, CAPA-1).
+     */
     @Throws(IOException::class)
-    @Synchronized
-    fun token(): String {
+    fun token(): String = synchronized(ACCOUNT_LOCK) { tokenLocked() }
+
+    private fun tokenLocked(): String {
         val now = System.currentTimeMillis()
         val cached = sp.getString(K_ID_TOKEN, null)
         if (cached != null && sp.getLong(K_EXPIRES, 0) - now > REFRESH_MARGIN_MS) return cached
@@ -134,8 +145,9 @@ class SupportCloud(ctx: Context) {
      * войти в тот аккаунт: видны его запросы, статус владельца проверяется заново.
      */
     @Throws(IOException::class)
-    @Synchronized
-    fun signInWithGoogle(googleIdToken: String) {
+    fun signInWithGoogle(googleIdToken: String) = synchronized(ACCOUNT_LOCK) { signInWithGoogleLocked(googleIdToken) }
+
+    private fun signInWithGoogleLocked(googleIdToken: String) {
         val post = "id_token=" + URLEncoder.encode(googleIdToken, "UTF-8") + "&providerId=google.com"
         fun body(link: Boolean): String {
             val o = JSONObject().put("postBody", post).put("requestUri", "http://localhost")
@@ -466,7 +478,7 @@ class SupportCloud(ctx: Context) {
         var attempt = 0
         while (true) {
             try {
-                return rawOnce(method, url, body, token, form)
+                return fakeNet?.invoke(method, url, body) ?: rawOnce(method, url, body, token, form)
             } catch (e: IOException) {
                 val again = when (e) {
                     is HttpError -> retryable(e.code)
@@ -509,6 +521,9 @@ class SupportCloud(ctx: Context) {
     }
 
     companion object {
+        /** Один на процесс: выдача и смена аккаунта Firebase ([token], [signInWithGoogle]). */
+        private val ACCOUNT_LOCK = Any()
+
         /** Ответы securetoken, после которых refresh-токен уже не оживить (только тогда новый анонимный аккаунт). */
         private val DEAD_REFRESH = listOf("TOKEN_EXPIRED", "INVALID_REFRESH_TOKEN", "USER_NOT_FOUND", "USER_DISABLED", "MISSING_REFRESH_TOKEN")
 
