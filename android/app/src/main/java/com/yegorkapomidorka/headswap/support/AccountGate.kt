@@ -29,29 +29,12 @@ object AccountGate {
 
     /**
      * ADR 0091: мост не поднят, потому что почты нет (обновились и не открыли приложение) - позвать в приложение, а не
-     * молчать. Почта есть, но у продавца нет действующей подписки - назвать эту причину, а не просить почту; и сверить
-     * подписку с сервером: продление могло ещё не дойти до телефона (CAPA-1).
+     * молчать. Только когда не хватает именно почты: у продавца с почтой и ожидающей подпиской этот текст был бы неправдой.
      */
-    fun notifyBlocked(ctx: Context) {
-        if (!signInRequired(ctx)) {
-            val text = licenceNotice(Licensing.cached(ctx)) ?: return
-            SupportJob.notify(ctx, SupportJob.NOTIF_ACCOUNT, ctx.getString(R.string.acc_notif_lic_title, AppBrand.name),
-                ctx.getString(text), openSupport = false, alertOnce = true)
-            Licensing.refreshInBackground(ctx)
-            return
-        }
+    fun notifyNeedEmail(ctx: Context) {
+        if (!signInRequired(ctx)) return
         SupportJob.notify(ctx, SupportJob.NOTIF_ACCOUNT, ctx.getString(R.string.acc_notif_title, AppBrand.name),
             ctx.getString(R.string.acc_notif_text), openSupport = false)
-    }
-
-    /** Чистая логика для тестов: чем объяснить, что подписка не даёт подключиться; null - подписка в порядке. */
-    fun licenceNotice(state: Licensing.State): Int? = when (state) {
-        Licensing.State.OK -> null
-        Licensing.State.PENDING -> R.string.acc_lic_pending
-        Licensing.State.SUSPENDED -> R.string.acc_lic_suspended
-        Licensing.State.EXPIRED -> R.string.acc_lic_expired
-        Licensing.State.NONE -> R.string.acc_lic_offline
-        Licensing.State.REFUSED -> R.string.acc_lic_refused
     }
 
     /** Активация прошла - убрать уведомление «нужна почта». */

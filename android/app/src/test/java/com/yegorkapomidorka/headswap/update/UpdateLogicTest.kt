@@ -150,7 +150,7 @@ class UpdateLogicTest {
     private fun rel(n: Int, sha: String? = "aa") =
         UpdateLogic.Release("4.1.1-hog.$n", "v4.1.1-hog.$n", "https://example.test/$n", 10, sha, "", "")
 
-    // CAPA-3: сохранённый релиз сверяется с GitHub перед скачиванием
+    // CAPA-2: сохранённый релиз сверяется с GitHub перед скачиванием
     @Test
     fun withdrawnReleaseIsNotInstalled() {
         val bad = rel(76)

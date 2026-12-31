@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Published release check (docs/RUNBOOK.md, CAPA-4): both APK names are there with the same content, and the tests passed
+# Published release check (docs/RUNBOOK.md, CAPA-3): both APK names are there with the same content, and the tests passed
 # for the released commit. Read-only. Usage: tools/release_check.sh v4.1.1-hog.75   (needs gh)
 set -euo pipefail
 tag="${1:?tag}"

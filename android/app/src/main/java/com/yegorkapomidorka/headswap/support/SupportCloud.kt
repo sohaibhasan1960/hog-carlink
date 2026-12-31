@@ -66,8 +66,8 @@ class SupportCloud internal constructor(
 
     /**
      * Замок - на процесс ([ACCOUNT_LOCK]), а не на экземпляр: экран активации, UsageSeen, SupportJob и отчёты создают
-     * свои SupportCloud. С замком на экземпляре двое сразу заводили два анонимных аккаунта на один телефон, и лицензия
-     * могла остаться у того, чей uid перезаписан (docs/quality/capa.md, CAPA-2).
+     * свои SupportCloud. С замком на экземпляре двое сразу заводили два анонимных аккаунта на один телефон, и запросы
+     * могли остаться у того, чей uid перезаписан (docs/quality/capa.md, CAPA-1).
      */
     @Throws(IOException::class)
     fun token(): String = synchronized(ACCOUNT_LOCK) { tokenLocked() }

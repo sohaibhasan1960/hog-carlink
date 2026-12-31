@@ -81,8 +81,7 @@ object Licensing {
 
     /** То же без исключений: сеть недоступна - по кэшу, отказ сервера - REFUSED. */
     fun refreshQuietly(ctx: Context): State = try {
-        // продлили - уведомление «подписка закончилась» больше не правда (почты нет - его не трогаем, оно о почте)
-        refresh(ctx).also { if (it == State.OK && !AccountGate.signInRequired(ctx)) AccountGate.clearNotice(ctx) }
+        refresh(ctx)
     } catch (e: SupportCloud.HttpError) {
         AppLog.i("лицензия: сервер отказал (${e.code}): ${e.body.take(200)}", true)
         if (e.code == 403) State.REFUSED else cached(ctx)

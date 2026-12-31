@@ -9,7 +9,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** CAPA-2: экран активации и фоновая задача просят токен одновременно, каждый своим SupportCloud. */
+/** CAPA-1: экран активации и фоновая задача просят токен одновременно, каждый своим SupportCloud. */
 class SupportAccountRaceTest {
     @Test
     fun parallelFirstUseCreatesOneAccount() {

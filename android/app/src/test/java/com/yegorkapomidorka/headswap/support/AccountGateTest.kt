@@ -1,6 +1,5 @@
 package com.yegorkapomidorka.headswap.support
 
-import com.yegorkapomidorka.headswap.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,14 +28,6 @@ class AccountGateTest {
         assertFalse(AccountGate.required("a@b.co", "", seller = true, licenseOk = true))
         assertFalse(AccountGate.required("", "a@b.co", seller = true, licenseOk = true))
         assertTrue(AccountGate.required("", "", seller = true, licenseOk = true))
-    }
-
-    @Test
-    fun everyLicenceBlockHasItsOwnReason() {
-        // CAPA-1: подписка не пускает к машине - причина названа всегда, и только когда не пускает
-        for (s in Licensing.State.values()) assertEquals(s.name, s == Licensing.State.OK, AccountGate.licenceNotice(s) == null)
-        assertEquals(R.string.acc_lic_expired, AccountGate.licenceNotice(Licensing.State.EXPIRED))
-        assertEquals(R.string.acc_lic_suspended, AccountGate.licenceNotice(Licensing.State.SUSPENDED))
     }
 
     @Test

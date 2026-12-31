@@ -108,7 +108,6 @@
     <string name="acc_phone_bad">Check the phone number (7 to 15 digits), or leave it empty.</string>
     <string name="acc_phone_why">Add a phone number so the developer can reach you if needed. This is optional.</string>
     <string name="acc_phone_skip">Skip</string>
-    <string name="acc_notif_lic_title">%1$s did not connect to the car</string>
     <string name="acc_notif_title">%1$s needs your email</string>
     <string name="acc_notif_text">Open the app and enter your email so it can connect to the car.</string>
 </resources>

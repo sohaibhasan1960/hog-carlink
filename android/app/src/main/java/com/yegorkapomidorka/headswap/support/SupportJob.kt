@@ -89,8 +89,7 @@ class SupportJob : JobService() {
             }
         }
 
-        internal fun notify(ctx: Context, id: Int, title: String, text: String, openSupport: Boolean = true,
-                            alertOnce: Boolean = false) {
+        internal fun notify(ctx: Context, id: Int, title: String, text: String, openSupport: Boolean = true) {
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.sup_title), NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(
@@ -107,7 +106,6 @@ class SupportJob : JobService() {
             val n = android.app.Notification.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_headswap)
                 .setContentTitle(title)
-                .setOnlyAlertOnce(alertOnce)      // ACL и CDM приходят парой: второй раз не звенеть
                 .setContentText(text)
                 .setStyle(android.app.Notification.BigTextStyle().bigText(text))
                 .setContentIntent(open)

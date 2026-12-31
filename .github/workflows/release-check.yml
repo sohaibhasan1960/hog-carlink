@@ -1,4 +1,4 @@
-# HOG CarLink: checks a published release (docs/RUNBOOK.md, docs/quality/capa.md CAPA-4). Read-only: a failed run mails the
+# HOG CarLink: checks a published release (docs/RUNBOOK.md, docs/quality/capa.md CAPA-3). Read-only: a failed run mails the
 # owner; it changes nothing in the release. Prereleases are skipped by the script.
 name: release-check
 

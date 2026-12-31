@@ -24,7 +24,7 @@ object CarTrigger {
             AppLog.i("$source: машина рядом, но приложение не активировано - мост не запускаю")
             WLog.ev(WLog.TRIGGER, "no-account", "src" to source)
             // ADR 0091: после обновления почта нужна и тем, кто раньше обходился без неё - не молчать, позвать в приложение
-            com.yegorkapomidorka.headswap.support.AccountGate.notifyBlocked(ctx)
+            com.yegorkapomidorka.headswap.support.AccountGate.notifyNeedEmail(ctx)
             return false
         }
         var started = false

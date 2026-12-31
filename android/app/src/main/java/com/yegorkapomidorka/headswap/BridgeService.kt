@@ -381,7 +381,7 @@ class BridgeService : Service() {
             }
             if (com.yegorkapomidorka.headswap.support.AccountGate.required(this)) {
                 AppLog.i("сервис: перезапуск системой, но приложение не активировано")
-                com.yegorkapomidorka.headswap.support.AccountGate.notifyBlocked(this)      // ADR 0091
+                com.yegorkapomidorka.headswap.support.AccountGate.notifyNeedEmail(this)      // ADR 0091
                 finish()
                 return START_NOT_STICKY
             }
@@ -394,7 +394,7 @@ class BridgeService : Service() {
         if (intent.action != ACTION_STOP && intent.action != ACTION_WIFI_B_AUTO_OFF &&
             com.yegorkapomidorka.headswap.support.AccountGate.required(this)) {
             AppLog.i("сервис: приложение не активировано, мост не запускаю (${intent.action})")
-            com.yegorkapomidorka.headswap.support.AccountGate.notifyBlocked(this)      // ADR 0091
+            com.yegorkapomidorka.headswap.support.AccountGate.notifyNeedEmail(this)      // ADR 0091
             if (session == null && host == null && !linkWaiting) {
                 finish()
                 return START_NOT_STICKY
